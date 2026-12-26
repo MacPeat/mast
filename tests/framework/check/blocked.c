@@ -3,4 +3,5 @@
 
 #include <windows.h>
 __declspec(dllimport) int helper(void);
-int main(void) { UserHandleGrantAccess(0, 0, 0); return helper(); }
+__declspec(dllimport) LONG WINAPI NtResetWriteWatch(HANDLE, void *, SIZE_T);
+int main(void) { UserHandleGrantAccess(0, 0, 0); NtResetWriteWatch(GetCurrentProcess(), 0, 0); return helper(); }

@@ -20,10 +20,11 @@ MAST_CONTAINERS="$PWD/$out/containers" "$out/api" "$out/programs"
 # mast check: a program that needs user32, which Mast hasn't yet, and a DLL beside it, whose imports count too.
 mkdir -p "$out/check"
 x86_64-w64-mingw32-gcc -shared "$here/check/helper.c" -o "$out/check/helper.dll"
-x86_64-w64-mingw32-gcc "$here/check/blocked.c" -L"$out/check" -lhelper -luser32 -o "$out/check/blocked.exe"
+x86_64-w64-mingw32-gcc "$here/check/blocked.c" -L"$out/check" -lhelper -luser32 -lntdll -o "$out/check/blocked.exe"
 mast=$framework/Helpers/mast
 code=0; "$mast" check "$out/check/blocked.exe" > "$out/check/report.txt" || code=$?
 grep -q "^absent      user32.dll UserHandleGrantAccess  in blocked.exe$" "$out/check/report.txt"
+grep -q "^stub        ntdll.dll NtResetWriteWatch  in blocked.exe$" "$out/check/report.txt"
 grep -q "kernel32.dll GetTickCount64  in helper.dll$" "$out/check/report.txt"
 grep -q "^implemented helper.dll helper  in blocked.exe$" "$out/check/report.txt"
 [ "$code" = 2 ] || { echo "mast check: exit $code, not 2"; exit 1; }

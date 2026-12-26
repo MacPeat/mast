@@ -748,6 +748,10 @@ def build(clang):
                 lines.append('%s\t%s\t%s\n' % (library.name.lower(), name, found))
         lines += ['%s\t%s\timplemented\n' % (library.name.lower(), name) for name in library.data]
         lines += ['%s\t#%d\t%s\n' % (library.name.lower(), number, status(library, name)) for name, number in library.ordinals.items()]
+    # For services without a signature, image gives only 64-bit programs a stub by its Nt name.
+    for name in SERVICES:
+        if name not in libraries['ntdll.dll'].exports:
+            lines += ['ntdll.dll\t%s\tstub\n' % name, 'x86/ntdll.dll\t%s\t-\n' % name]
     # What is otherwise for 32-bit and ARM64 programs: the exports that they alone have, and `-` for those that they lack.
     for library in libraries.values():
         thinner, name = narrowed(library, code32), 'x86/' + library.name.lower()
