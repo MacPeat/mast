@@ -49,6 +49,7 @@ width() {
   one program.exe engine "$(cat "$out/port")" > engine.txt; grep -q "^engine: done, 0 failed" engine.txt && echo "$kind engine: ok" || { bad engine; cat engine.txt; }
   for part in rights delay; do one admin.exe $part > admin-$part.txt; grep -q "^$part: done, 0 failed" admin-$part.txt && echo "$kind admin $part: ok" || { bad "admin $part"; cat admin-$part.txt; }; done
   one program.exe run 'apart\uses.exe' > uses.txt; grep -q "^from the cache, 1.2.3.4" uses.txt && echo "$kind uses: ok" || { bad uses; cat uses.txt; tail -3 errors.txt; }
+  one program.exe launch 'apart\uses.exe' > launch.txt; grep -q "^from the cache, 1.2.3.4" launch.txt && echo "$kind launch: ok" || { bad launch; cat launch.txt; tail -3 errors.txt; }
   one program.exe unfusion > un.txt; grep -q "done, 0 failed" un.txt && echo "$kind unfusion: ok" || { bad unfusion; cat un.txt; }
   if [ $kind = x86_64 ]; then
     $kind-w64-mingw32-gcc -O1 -static -Wl,--image-base,0x100000000 -Wl,--disable-dynamicbase -Wl,--disable-reloc-section -s "$here/program.c" -o base.exe -ladvapi32 -lcrypt32 -lsetupapi -lole32 -luuid || return 1

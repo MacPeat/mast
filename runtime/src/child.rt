@@ -724,7 +724,7 @@ pub fn wait_to_go(s: &Mac, m: u64, nt: u64) -> u64 {
     let b = s.p(BIRTH);
     let waits = b != 0 && peek(b) != 0 && peek(b) <= 0xFFFFFFFF;
     let t = s.thread();
-    let (start, entry) = (module::own(s, nt, b"RtlUserThreadStart"), peek(m + module::ENTRY));
+    let (start, entry) = (module::own(s, nt, b"RtlUserThreadStart"), module::told_entry(m));
     let (first, second) = if s.narrow() { (RAX, RBX) } else { (RCX, RDX) };
     let (pc, one, two) = (s.t(RIP), s.t(first), s.t(second));
     if waits {

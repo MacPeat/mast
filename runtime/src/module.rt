@@ -410,6 +410,13 @@ fn enter_file<S: Sys>(s: &S, at: Wide, file: u64) -> Result<u64, u64> {
     Ok(m)
 }
 
+/// The entry point that another process sees in the first thread of the program: what the file says also for one of .NET's code
+/// alone, which begins in mscoree instead.
+pub fn told_entry(m: u64) -> u64 {
+    let base = peek(m + BASE);
+    if peek(m + STATE) & ONLY_IL == 0 { peek(m + ENTRY) } else { base + peek32(base + peek32(base + 0x3C) + 40) }
+}
+
 /// Whether a file is the program or a DLL of this process, which can't be deleted then: DeleteFile's page.
 pub fn holds<S: Sys>(s: &S, id: u64, volume: u64) -> bool {
     let mut i = 0u64;

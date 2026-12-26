@@ -272,8 +272,29 @@ static void engine(const char *port) {
     }
 }
 
+// Starts a program of .NET's as Steam starts a game: its first thread begins in code that was put there, which goes on to where it stood.
+static int launch(char *line) {
+    STARTUPINFOA s = { sizeof s }; PROCESS_INFORMATION i; DWORD x = 99; CONTEXT c; memset(&c, 0, sizeof c); c.ContextFlags = CONTEXT_FULL;
+    if (!CreateProcessA(NULL, line, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &s, &i)) { printf("not started: %lu\n", GetLastError()); return 1; }
+    CHECK(GetThreadContext(i.hThread, &c));
+#ifdef _WIN64
+    BYTE code[] = { 0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0 }; void **where = (void **)(code + 2); ULONG_PTR entry = c.Rcx; DWORD64 *pc = &c.Rip;
+#else
+    BYTE code[] = { 0xB9, 0, 0, 0, 0, 0xFF, 0xE1 }; void **where = (void **)(code + 1); ULONG_PTR entry = c.Eax; DWORD *pc = &c.Eip;
+#endif
+    void *to = (void *)*pc; memcpy(where, &to, sizeof to);
+    CHECK(entry);
+    void *at = VirtualAllocEx(i.hProcess, NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    CHECK(at && WriteProcessMemory(i.hProcess, at, code, sizeof code, NULL));
+    *pc = (ULONG_PTR)at;
+    CHECK(SetThreadContext(i.hThread, &c));
+    ResumeThread(i.hThread); WaitForSingleObject(i.hProcess, INFINITE); GetExitCodeProcess(i.hProcess, &x);
+    return failed ? 1 : (int)x;
+}
+
 int main(int argc, char **argv) {
     const char *p = argc > 1 ? argv[1] : "";
+    if (!strcmp(p, "launch")) return launch(argv[2]);
     if (!strcmp(p, "run")) { /* run PROGRAM ARGUMENTS */
         char l[600] = ""; for (int i = 2; i < argc; i++) { strcat(l, argv[i]); strcat(l, " "); }
         STARTUPINFOA s = { sizeof s }; PROCESS_INFORMATION i; DWORD x = 99; if (!CreateProcessA(NULL, l, NULL, NULL, TRUE, 0, NULL, NULL, &s, &i)) { printf("not started: %lu\n", GetLastError()); return 99; }
