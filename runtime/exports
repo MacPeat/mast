@@ -447,6 +447,7 @@ mast_k_base_GetNumaHighestNodeNumber runtime::api::k_base_GetNumaHighestNodeNumb
 mast_k_base_IsWow64Process runtime::api::k_base_IsWow64Process iii>i
 mast_k_base_Sleep runtime::api::k_base_Sleep ii>i
 mast_k_base_SleepEx runtime::api::k_base_SleepEx iii>i
+mast_k_base_BaseGetNamedObjectDirectory runtime::api::k_base_BaseGetNamedObjectDirectory ii>i
 mast_k_base_CreateEventW runtime::api::k_base_CreateEventW iiiii>i
 mast_k_base_CreateEventA runtime::api::k_base_CreateEventA iiiii>i
 mast_k_base_CreateEventExW runtime::api::k_base_CreateEventExW iiiii>i

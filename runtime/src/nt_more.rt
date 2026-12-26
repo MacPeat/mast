@@ -77,7 +77,7 @@ fn type_name(kind: u64) -> &'static [u8] {
     match kind {
         object::FILE => b"File", object::MUTANT => b"Mutant", object::SEMAPHORE => b"Semaphore", object::KEY => b"Key",
         object::PROCESS_OBJECT => b"Process", object::THREAD_OBJECT => b"Thread", object::SECTION => b"Section", object::TOKEN => b"Token",
-        object::TIMER => b"Timer", object::PORT => b"IoCompletion", object::DEBUG => b"DebugObject", _ => b"Event",
+        object::TIMER => b"Timer", object::PORT => b"IoCompletion", object::DEBUG => b"DebugObject", object::DIRECTORY => b"Directory", _ => b"Event",
     }
 }
 /// NtQueryObject: ObjectBasicInformation 0, ObjectNameInformation 1 and ObjectTypeInformation 2.
@@ -92,6 +92,7 @@ fn access_of<S: Sys>(s: &S, h: u64, o: u64) -> u64 {
         object::PROCESS_OBJECT | object::THREAD_OBJECT => 0x1FFFFF,
         object::TOKEN => 0xF01FF,
         object::DEBUG => 0x1F000F,
+        object::DIRECTORY => 0xF,
         _ => 0x1F0000,
     }
 }
@@ -114,6 +115,10 @@ pub fn NtQueryObject<S: Sys>(s: &S, h: u64, class: u64, to: u64, room: u64, got:
             let mut b = Buffer::new(s);
             match peek(o + object::TYPE) {
                 object::KEY => b.wide(crate::registry::path_of(s, peek(o + crate::registry::NODE))),
+                object::DIRECTORY => {
+                    if !crate::services::serves(s) { b.ascii(b"\\Sessions\\1"); }
+                    b.ascii(b"\\BaseNamedObjects");
+                }
                 object::FILE => {
                     let full = Wide { at: peek(o + crate::file::FULL), count: peek(o + crate::file::FULL + 8) };
                     // `\??\C:\folder` is `\Device\HarddiskVolume3\folder`.

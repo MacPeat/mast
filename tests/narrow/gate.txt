@@ -9,4 +9,5 @@ no device: 2, below it 3
 close an event: 00000000, and it is gone 1
 a debug object: 00000000, 00000000, DebugObject, 1 of them with 1 handles, wait 102, closed 1
 the length in the answer: 00000000, 1
+named objects: same 1, flags 0, access f, name 1, directory 1
 20000 of 20000

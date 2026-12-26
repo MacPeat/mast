@@ -932,6 +932,18 @@ pub fn LocalFlags<S: Sys>(s: &S, h: u64) -> Answer { if movable(s, h) { s.r64(h 
 
 // Locks, waiting and storage by thread.
 
+/// The process gets the same handle each time. Only the directory of its session, without enumeration.
+pub fn BaseGetNamedObjectDirectory<S: Sys>(s: &S, out: u64) -> Answer {
+    s.span(out, 8, WRITE)?;
+    let mut h = s.p(NAMED_DIRECTORY);
+    if object::get(s, h, object::DIRECTORY).is_err() {
+        h = object::open(s, object::new(object::DIRECTORY))?;
+        s.set_p(NAMED_DIRECTORY, h);
+    }
+    s.w64(out, h)?;
+    Ok(SUCCESS)
+}
+
 pub fn object_text<S: Sys>(s: &S, at: u64, narrow: bool) -> Result<Wide, Fault> { if narrow { maybe_narrow(s, at) } else { maybe_wide(s, at) } }
 pub fn made<S: Sys>(s: &S, r: Result<(u64, bool), u64>) -> Answer { match r { Ok((h, old)) => { set_last_error(s, if old { ERROR_ALREADY_EXISTS } else { 0 }); Ok(h) } Err(e) => refuse(s, e) } }
 /// The bInheritHandle of a SECURITY_ATTRIBUTES, read before anything is made.
