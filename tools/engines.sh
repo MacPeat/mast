@@ -34,7 +34,9 @@ if [ "$what" = fetch ]; then
     [ -z "$only" ] || [ "$only" = "$name" ] || continue
     [ ! -e "src/$name" ] || { echo "$name: src/$name is there already"; continue; }
     git clone -q --no-checkout --single-branch --branch "$branch" "$address" "src/$name"
-    git -C "src/$name" cat-file -e "$base" 2> /dev/null || git -C "src/$name" fetch -q origin "$base"
+    for at in ${base//,/ }; do
+      git -C "src/$name" cat-file -e "$at" 2> /dev/null || git -C "src/$name" fetch -q origin "$at"
+    done
     git -C "src/$name" fetch -q "$PWD/src/engines/$name.bundle" mast
     [ "$(git -C "src/$name" rev-parse FETCH_HEAD)" = "$commit" ] || { echo "$name: the bundle isn't of $commit" >&2; exit 1; }
     git -C "src/$name" checkout -q -B mast "$commit"
@@ -45,7 +47,7 @@ if [ "$what" = fetch ]; then
 fi
 if [ "$what" = save ]; then
   mkdir -p src/engines
-  echo "# The engines in src/, by tools/engines.sh save: folder|repository|its branch|the commit of it that Mast's stand on|Mast's commit" > src/engines.lock
+  echo "# The engines in src/, by tools/engines.sh save: folder|repository|its branch|the commits of it that Mast's stand on|Mast's commit" > src/engines.lock
 fi
 for engine in $engines; do
   IFS=: read -r name branch bridges <<< "$engine"
@@ -69,9 +71,14 @@ for engine in $engines; do
     [ -z "$(git -C "src/$name" status --porcelain --untracked-files=no)" ] || { echo "$name has changes that aren't committed"; exit 1; }
     commit=$(git -C "src/$name" rev-parse mast)
     base=$(git -C "src/$name" merge-base mast "$(newest "$name" "$branch")")
-    git -C "src/$name" bundle create -q "$PWD/src/engines/$name.bundle" "$base..mast"
+    # An engine that is a fork: what it took from the project it comes from stays there, and only its commit is named.
+    range=("$base..mast")
+    if from=$(git -C "src/$name" merge-base mast refs/remotes/upstream/main 2> /dev/null) && ! git -C "src/$name" merge-base --is-ancestor "$from" "$base"; then
+      range+=("^$from"); base=$base,$from
+    fi
+    git -C "src/$name" bundle create -q "$PWD/src/engines/$name.bundle" "${range[@]}"
     echo "$name|$(git -C "src/$name" remote get-url origin)|$branch|$base|$commit" >> src/engines.lock
-    echo "$name: $(git -C "src/$name" rev-list --count "$base..mast") commits, $(($(stat -f %z "src/engines/$name.bundle") / 1024)) KB" ;;
+    echo "$name: $(git -C "src/$name" rev-list --count "${range[@]}") commits, $(($(stat -f %z "src/engines/$name.bundle") / 1024)) KB" ;;
   *) sed -n '9,13s/^#   //p' "$0"; exit 1 ;;
   esac
 done
