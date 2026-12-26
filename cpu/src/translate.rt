@@ -273,6 +273,8 @@ pub struct T {
     /// out, and those that the instruction uses, see `wide`.
     pub uppers: [u64; 8],
     pub cleared: u64,
+    /// The guest's registers whose upper halves the state hasn't got yet.
+    pub dirty: u64,
     pub turn: u64,
     pub busy: u64,
 }
@@ -446,7 +448,7 @@ impl T {
             fixed: false, image: 0, places: 0, relocations: [0u64; 64], relocation_count: 0, mxcsr_plain: false, low: false, stack: float_stack::nothing(), wide: false, mmx: 0, flags_dead: false, parity: true, carry: true, fused: false, condition: 0, borrowed: false, returns: false, inner: 0, inner_end: 0, inner_bytes: [0u64; 4], unlocked: false, image_end: 0, held: [0u64; 32], lazy: false, cpu: 0, next: 0, left: 0, hold: 0, single: 0, turned: false, early: false, owes: [0u64; MOST_STUBS as usize], values: [0u64; MOST_STUBS as usize], late: false, owed: 0, owed_a: 0, owed_b: 0, owed_value: 0, owed_wide: false,
             read_from: [0u64; 21], read_to: [0u64; 21], write_from: [0u64; 21], write_to: [0u64; 21], lasts_of: [0u64; 21], at_place: NOWHERE, at_offset: 0, forked: false, steady: false, kept: [0u64; 4], kept_at: [0u64; 4], kept_next: 0, split: false, at_held: 0,
             pairs: [0u64; 4], pair: 0, wants: [0u64; 160], backs: [0u64; 160], reached: [UNREACHED; 48], surveyed: 0, number: 0,
-            alternate: crate::host::alternate() != 0, ends: crate::host::ends() != 0, uppers: [wide::NONE; 8], cleared: 0, turn: 0, busy: 0 }
+            alternate: crate::host::alternate() != 0, ends: crate::host::ends() != 0, uppers: [wide::NONE; 8], cleared: 0, dirty: 0, turn: 0, busy: 0 }
     }
     /// The places of guest addresses in four words, for `jit::ahead`.
     pub fn relocation_count(&self) -> u64 { self.relocation_count }
@@ -749,6 +751,7 @@ impl T {
         self.mmx = 0;
         self.uppers = [wide::NONE; 8];
         self.cleared = 0;
+        self.dirty = 0;
         self.fused = false;
         self.borrowed = false;
         self.owed = 0;
@@ -3472,15 +3475,17 @@ pub fn block(cpu: Cpu, t: &mut T, rip: u64, most: u64) -> u64 {
     t.put(memory(3, LOAD, 16, STATE, SAFEPOINT));
     t.to_stub(branch_zero(0, 0, 16, true), rip, EXIT_SAFEPOINT);
     loop {
-        if t.hold == 0 && (!t.c.room(ROOM * 2) || t.stubs + 20 > MOST_STUBS || t.c.here().wrapping_sub(start) > LONG) { t.release(); t.repay(); t.settle(); t.go(rip, pc); break; }
+        if t.hold == 0 && (!t.c.room(ROOM * 2) || t.stubs + 20 > MOST_STUBS || t.c.here().wrapping_sub(start) > LONG) { wide::keep(t); t.release(); t.repay(); t.settle(); t.go(rip, pc); break; }
         let insn = match if count != 0 && after.at == pc && after.op != ops::INVALID { Ok(after) } else { decode_at(cpu, pc) } { Ok(insn) => insn, Err(_) => {
             if count == 0 { t.c.at = start; t.stubs = 0; return 0; }
+            wide::keep(t);
             t.release();
             t.repay();
             t.settle();
             t.leave(pc, EXIT_INTERPRET);
             break;
         } };
+        if !wide::quiet(&insn) { wide::keep(t); }
         t.number = count.wrapping_sub(base);
         t.forked = false;
         t.split = false;
@@ -3599,11 +3604,24 @@ pub fn block(cpu: Cpu, t: &mut T, rip: u64, most: u64) -> u64 {
         if !t.lazy && insn.op != ops::NOP { t.release(); }
         t.next = insn.next;
         t.left = most.wrapping_sub(count);
-        let mark = t.c.here();
+        let mut mark = t.c.here();
         t.at_place = NOWHERE;
+        let (uppers, cleared, dirty, turn) = (t.uppers, t.cleared, t.dirty, t.turn);
         t.steady = insn.op == ops::MOV || insn.op == ops::ALU || insn.op == ops::UNARY || insn.op == ops::LEA || insn.op == ops::PUSH || insn.op == ops::POP
             || insn.op == ops::LEAVE;
-        let good = instruction(t, &insn);
+        let mut good = instruction(t, &insn);
+        if dirty != 0 && (!good || t.stubs != stubs) {
+            // It may leave the block after all, so the state has to have the upper halves before it.
+            t.back(mark, stubs);
+            t.uppers = uppers;
+            t.cleared = cleared;
+            t.dirty = dirty;
+            t.turn = turn;
+            wide::keep(t);
+            mark = t.c.here();
+            t.at_place = NOWHERE;
+            good = instruction(t, &insn);
+        }
         t.lazy = false;
         if !good {
             t.back(mark, stubs);
@@ -3621,7 +3639,7 @@ pub fn block(cpu: Cpu, t: &mut T, rip: u64, most: u64) -> u64 {
         if t.hold != 0 { t.hold = t.hold.wrapping_sub(1); }
         pc = insn.next;
         count = count.wrapping_add(1);
-        if count >= most { t.release(); t.repay(); t.settle(); t.go(rip, pc); break; }
+        if count >= most { wide::keep(t); t.release(); t.repay(); t.settle(); t.go(rip, pc); break; }
     }
     t.finish();
     if t.fail || !t.c.room(0) { t.c.at = start; return 0; }

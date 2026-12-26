@@ -8,8 +8,9 @@
 //! register that isn't the guest's, then on the lower ones. So whatever goes to the interpreter does it before anything
 //! of the guest has changed. The new upper half is stored after that.
 //!
-//! In 64-bit code v16 to v23 keep upper halves that the block has seen, as `T::uppers` says; the state always has them
-//! too. In 32-bit code those registers are x87's and MMX's, and each instruction loads what it needs. `T::cleared` has a
+//! In 64-bit code v16 to v23 keep upper halves that the block has seen, as `T::uppers` says. The state has them too, but for
+//! those of `T::dirty`: a new upper half is stored when an instruction comes that may leave the block, see `quiet` and `keep`,
+//! and never if another has taken its place by then. In 32-bit code those registers are x87's and MMX's, and each instruction loads what it needs. `T::cleared` has a
 //! bit for each upper half that is known to be 0, so that the many instructions of 128 bits or one lane, which make it 0,
 //! store that once a block.
 
@@ -36,8 +37,34 @@ fn free(t: &mut T) -> u64 {
         if (t.busy >> (t.turn as u32)) & 1 == 0 { break; }
     }
     t.busy |= 1 << (t.turn as u32);
+    keep_one(t, t.turn);
     t.uppers[t.turn as usize] = NONE;
     16 + t.turn
+}
+/// The upper half in the register 16 + `i` goes to the state if that hasn't got it yet.
+fn keep_one(t: &mut T, i: u64) {
+    let g = t.uppers[i as usize];
+    if g >= NONE || (t.dirty >> (g as u32)) & 1 == 0 { return; }
+    t.put(fp_memory(4, false, 16 + i, STATE, place_of(g)));
+    t.dirty &= !(1 << (g as u32));
+}
+/// All of them. Before whatever may leave the block, or looks at the state.
+pub fn keep(t: &mut T) {
+    let mut i = 0u64;
+    while t.dirty != 0 && i < 8 { keep_one(t, i); i = i.wrapping_add(1); }
+}
+/// Whether the instruction can't leave the block, and finds upper halves by `upper` alone. `translate::block` sees to it
+/// that one with a stub isn't taken for that.
+pub fn quiet(insn: &Insn) -> bool {
+    if insn.op == ops::CLEAR_UPPER { return true; }
+    if insn.vex != 2 || !insn.direct { return false; }
+    match insn.op {
+        ops::PACKED | ops::PAIRWISE | ops::PMADDWD | ops::PMADDUBSW | ops::PSADBW | ops::SHIFT_BYTES | ops::PACK | ops::UNPCK | ops::PSHUFB | ops::PALIGNR
+            | ops::PSHUF | ops::SHUFP | ops::BLEND | ops::BLENDV | ops::BROADCAST | ops::PERMUTE_LANES | ops::PERMUTE_WORDS | ops::PERMUTE_QUADS
+            | ops::PERMUTE_HALVES | ops::SHIFT_EACH | ops::VMOV => true,
+        ops::VSHIFT => insn.x != 0,
+        _ => false,
+    }
 }
 /// The register that has the upper half of the guest's `g`: in 32-bit code `spare`.
 fn upper(t: &mut T, g: u64, spare: u64) -> u64 {
@@ -57,6 +84,7 @@ fn upper(t: &mut T, g: u64, spare: u64) -> u64 {
 fn forget(t: &mut T, g: u64) {
     let mut i = 0u64;
     while i < 8 { if t.uppers[i as usize] == g { t.uppers[i as usize] = NONE; } i = i.wrapping_add(1); }
+    t.dirty &= !(1 << (g as u32));
 }
 /// The upper half of `g` is now what `q` has, any register.
 fn store_upper(t: &mut T, g: u64, q: u64) {
@@ -66,8 +94,11 @@ fn store_upper(t: &mut T, g: u64, q: u64) {
 }
 /// The same with one that `free` gave, which goes on to have it.
 fn set_upper(t: &mut T, g: u64, q: u64) {
-    store_upper(t, g, q);
-    if !t.low { t.uppers[(q - 16) as usize] = g; }
+    if t.low { store_upper(t, g, q); return; }
+    forget(t, g);
+    t.uppers[(q - 16) as usize] = g;
+    t.cleared &= !(1 << (g as u32));
+    t.dirty |= 1 << (g as u32);
 }
 fn clear_upper(t: &mut T, g: u64) {
     if (t.cleared >> (g as u32)) & 1 != 0 { return; }
@@ -93,6 +124,7 @@ fn clear(t: &mut T, insn: &Insn) -> bool {
         i = i.wrapping_add(1);
     }
     t.cleared = all;
+    t.dirty = 0;
     let mut i = 0u64;
     while i < 8 { t.uppers[i as usize] = NONE; i = i.wrapping_add(1); }
     true

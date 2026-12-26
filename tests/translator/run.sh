@@ -47,6 +47,14 @@ for kind in x86_64 i686; do
   MAST_INTERPRET=1 "$mast" run "$out/avx-$kind.exe" 6
 done
 
+# Random sequences of AVX2 with faults, jumps and SSE between: all registers, and what a handler finds, as the interpreter has them.
+x86_64-w64-mingw32-gcc -O1 -Wall -static "$here/uppers.c" -o "$out/uppers.exe"
+"$mast" run "$out/uppers.exe" 30000 > "$out/uppers.txt"
+MAST_INTERPRET=1 "$mast" run "$out/uppers.exe" 30000 > "$out/uppers-interpreted.txt"
+cmp "$out/uppers.txt" "$out/uppers-interpreted.txt"
+[ "$(wc -l < "$out/uppers.txt")" -eq 10 ] || { echo "uppers.exe: it didn't reach its end"; exit 1; }
+echo "uppers.exe: $(tail -1 "$out/uppers.txt" | tr -d '\r')"
+
 # Addresses that no program can have, also with the table of pages elsewhere than at the end of the process's addresses.
 x86_64-w64-mingw32-gcc -O1 -Wall -Wno-format -static "$here/addresses.c" -o "$out/addresses.exe"
 "$mast" run "$out/addresses.exe"

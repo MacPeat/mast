@@ -2,8 +2,8 @@
 
 # Performance
 
-**Mast beside native arm64 code, and beside Wine with FEX.** Measured on 25 December 2026 on an Apple M6 with macOS 27.4. Wine is MetalSharp-Wine 17.0 with
-FEX; Mast is a development build for Apple silicon.
+**Mast beside native arm64 code, and beside Wine with FEX.** Measured on 25 December 2026, and the first table again on 26 December, on an Apple M6 with macOS 27.4. Wine is MetalSharp-Wine 17.0 with
+FEX; Mast is a development build for Apple silicon, newer than 1.0.1: there the AVX2 row takes 1.27× as long as native code.
 
 > [!NOTE]
 > Mast is in early development. These numbers are from one Mac and change from build to build. The build for Rosetta 2 has speeds of its own, which are still to be measured.
@@ -17,26 +17,26 @@ Mac; **2.00×** takes twice as long. The faster of the two is bold; a tie has no
 
 | Test | Native arm64 | Mast | | Wine with FEX | |
 | --- | --: | --: | --: | --: | --: |
-| Integer, dependent | 1.055 ns | 1.064 ns | 1.01× | 1.068 ns | 1.01× |
-| Integer, side by side | 0.092 ns | 0.093 ns | **1.01×** | 0.094 ns | 1.02× |
-| FP64 | 0.316 ns | 0.314 ns | **0.99×** | 0.318 ns | 1.01× |
-| FP32 | 0.306 ns | 0.314 ns | 1.03× | 0.316 ns | 1.03× |
-| FP32, shuffled | 0.424 ns | 0.503 ns | **1.19×** | 0.530 ns | 1.25× |
-| AVX2 i32x8 | 1.689 ns | 1.889 ns | **1.12×** | 2.614 ns | 1.55× |
-| Branches | 0.442 ns | 0.454 ns | **1.03×** | 0.481 ns | 1.09× |
-| Memory read | 0.211 ns | 0.219 ns | 1.04× | 0.217 ns | **1.03×** |
-| Memory write | 0.105 ns | 0.107 ns | 1.02× | 0.106 ns | **1.00×** |
-| Pointer chase | 6.205 ns | 6.538 ns | 1.05× | 6.539 ns | 1.05× |
-| Call | 0.632 ns | 0.640 ns | 1.01× | 0.638 ns | 1.01× |
-| Indirect call | 0.633 ns | 1.313 ns | **2.07×** | 1.443 ns | 2.28× |
-| Atomic, one thread | 1.298 ns | 1.294 ns | 1.00× | 1.296 ns | 1.00× |
-| Atomic, contended | 22.84 ns | 23.14 ns | 1.01× | 23.15 ns | 1.01× |
-| Thread-local | 0.739 ns | 0.369 ns | **0.50×** | 0.452 ns | 0.61× |
-| 4 threads | 0.117 ns | 0.120 ns | **1.02×** | 0.125 ns | 1.07× |
-| 10 threads | 0.167 ns | 0.172 ns | **1.03×** | 0.179 ns | 1.07× |
+| Integer, dependent | 1.049 ns | 1.057 ns | 1.01× | 1.060 ns | 1.01× |
+| Integer, side by side | 0.092 ns | 0.092 ns | **1.00×** | 0.092 ns | 1.01× |
+| FP64 | 0.312 ns | 0.312 ns | **1.00×** | 0.317 ns | 1.01× |
+| FP32 | 0.305 ns | 0.313 ns | 1.03× | 0.313 ns | 1.03× |
+| FP32, shuffled | 0.424 ns | 0.499 ns | **1.18×** | 0.527 ns | 1.24× |
+| AVX2 i32x8 | 1.680 ns | 1.696 ns | **1.01×** | 2.610 ns | 1.55× |
+| Branches | 0.440 ns | 0.448 ns | **1.02×** | 0.480 ns | 1.09× |
+| Memory read | 0.210 ns | 0.218 ns | 1.04× | 0.217 ns | **1.03×** |
+| Memory write | 0.105 ns | 0.106 ns | 1.01× | 0.105 ns | **1.00×** |
+| Pointer chase | 6.199 ns | 6.410 ns | 1.03× | 6.404 ns | 1.03× |
+| Call | 0.629 ns | 0.637 ns | 1.01× | 0.637 ns | 1.01× |
+| Indirect call | 0.629 ns | 1.185 ns | **1.88×** | 1.354 ns | 2.15× |
+| Atomic, one thread | 1.290 ns | 1.289 ns | 1.00× | 1.290 ns | 1.00× |
+| Atomic, contended | 22.10 ns | 21.83 ns | 0.99× | 21.81 ns | 0.99× |
+| Thread-local | 0.726 ns | 0.376 ns | **0.52×** | 0.435 ns | 0.60× |
+| 4 threads | 0.116 ns | 0.119 ns | **1.02×** | 0.123 ns | 1.06× |
+| 10 threads | 0.166 ns | 0.172 ns | **1.03×** | 0.182 ns | 1.09× |
 
 - Each number is the median of seven rounds.
-- **Indirect call** swings with FEX: 1.90× to 2.62× between rounds. With Mast it was 2.06× to 2.08×.
+- **Indirect call** swings with FEX: 1.86× to 2.63× between rounds. With Mast it was 1.87× to 1.90×.
 - **Thread-local** is below 1.00× because the two compilers build that loop differently.
 
 ## Opening a window
