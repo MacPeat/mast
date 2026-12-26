@@ -43,6 +43,7 @@ IMPORT int8_t Small(int32_t);
 IMPORT void Nothing(void);
 IMPORT int32_t MakeThing(int32_t, const GUID *, void **);
 IMPORT Thing *GiveThing(int32_t);
+IMPORT int32_t UseFolded(Guest *, Guest *);
 IMPORT int32_t MakeNewer(int32_t, Thing **);
 IMPORT double CallTyped(Typed, int32_t);
 IMPORT int64_t CallPlain(Plain, void *, int64_t);
@@ -72,6 +73,7 @@ static int32_t guest_query(Guest *g, const GUID *iid, void **out) { if (IsEqualG
 static uint32_t guest_add(Guest *g) { return ++g->count; }
 static uint32_t guest_release(Guest *g) { return --g->count; }
 static int32_t guest_sum(Guest *g, int32_t a, double b) { return (int32_t)(a * 10 + b * 100) + g->count; }
+static int32_t folded(void) { return 0; }
 static __typeof__(*((Guest *)0)->v) guest_table = { guest_query, guest_add, guest_release, guest_sum };
 
 static double typed(int32_t a, double b, float c, const int32_t *d, int32_t e, float f) { return a + b * 10 + c * 100 + d[0] * 1000 + d[3] * 10000 + e + f; }
@@ -161,6 +163,9 @@ int main(void) {
     Guest guest = { &guest_table, 1 };
     int used = t->v->Use(t, &guest);
     CHECK(used == 302 && guest.count == 1, "%d %d", used, guest.count);
+    // Linkers make one function of those that do nothing.
+    __typeof__(guest_table) takes = { guest_query, guest_add, guest_release, (void *)folded }, asks = { (void *)folded, guest_add, guest_release, guest_sum };
+    CHECK(UseFolded(&(Guest){ &takes, 1 }, &(Guest){ &asks, 1 }) == 0);
     CHECK(t->v->Release(t) == 0);
     // A newer interface's method on an object that came as the older one, without asking: on Windows both are one object.
     t = 0;

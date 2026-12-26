@@ -362,6 +362,8 @@ static uint64_t pair(uint64_t a, uint64_t b) { return ((a * 0x9E3779B97F4A7C15ul
 static Table by_function;           // a native function's address: its number, plus 1
 static Table by_vtable;             // a native vtable, by its address and interface: 1
 static Table by_guest;              // a function of the guest's: its Types
+static Table by_method;             // a guest's vtable and a function in it: the Types, plus 1 if methods with other types are the same function
+static Table guest_shared;          // a function of the guest's that was seen with different types: 1
 
 // What a name means to its bridge, and else to any other: the names are Windows', and a bridge may describe an interface without all
 // that its methods take.
@@ -845,6 +847,18 @@ static void see_object(uint64_t object, const mbi_interface *of, Scope *scope) {
     if (new && DOORED) see_newer_ones(object, vtable, of->method_count);
 }
 // An object of the guest's goes to native code: its methods' types are known when native code calls them.
+static int same_types(const Types *a, const Types *b) { return a == b || !strcmp(a->text, b->text); }
+// Linkers make one function of all whose code is the same, those that do nothing above all: then its address doesn't say what it is given.
+static void put_guest(uint64_t function, const Types *types) {
+    uint64_t *there = table_find(&by_guest, function);
+    if (there && !same_types((const Types *)*there, types)) table_put(&guest_shared, function, 1);
+    table_put(&by_guest, function, (uint64_t)types);
+}
+static void put_method(uint64_t vtable, uint64_t function, const Types *types) {
+    uint64_t key = pair(vtable, function), *there = table_find(&by_method, key);
+    if (!there) table_put(&by_method, key, (uint64_t)types);
+    else if (!same_types((const Types *)(*there & ~1ull), types)) *there |= 1;
+}
 static void see_guest_object(uint64_t object, const mbi_interface *of, Scope *scope) {
     if (!object || object & 7 || !of || !guests(object) || !(page_of(object) & PAGE_READ)) return;
     uint64_t vtable = *(uint64_t *)object;
@@ -858,7 +872,7 @@ static void see_guest_object(uint64_t object, const mbi_interface *of, Scope *sc
         for (uint32_t i = 0; i < of->method_count; i++) {
             const Types *types = types_of(of->methods[i].types, of->methods[i].refs, scope);
             uint64_t function = ((uint64_t *)vtable)[i];
-            if (types && function && !is_door(function)) table_put(&by_guest, function, (uint64_t)types);
+            if (types && function && !is_door(function)) { put_guest(function, types); put_method(vtable, function, types); }
             if (i < count) doors[i] = function && !is_door(function) ? door(function, (uint64_t)mast_guest_entry, function) : 0;
         }
         some = count;
@@ -1445,12 +1459,23 @@ static uint64_t arm_call(uint64_t t, uint64_t function, const uint64_t *register
     }
     return mast_bridge_ask(t, ASK_CALL, function, (uint64_t)values, 8 + words, 0);
 }
-// Objects that a function of the program's gave: native code calls their methods next.
-static void see_given(const Types *types, const uint64_t *values, uint64_t result) {
+// Whether there is memory at an address that may be no address at all.
+static int is_there(uint64_t at) {
+    uint64_t word;
+    return guests(at) ? (page_of(at) & PAGE_READ) != 0 : peeked(at & ~7ull, &word);
+}
+static int is_object(uint64_t at) {
+    uint64_t vtable;
+    return !(at & 7) && (guests(at) || (peeked(at, &vtable) && is_there(vtable)));
+}
+// Objects that a function of the program's gave: native code calls their methods next. `unsure`: the function may have been called as one with
+// other types, whose arguments are anything.
+static void see_given(const Types *types, const uint64_t *values, uint64_t result, int unsure) {
     if (!types->after || (types->result == 'i' && (int32_t)result < 0)) return;
     uint64_t last = 0;
     for (int i = 0; i < types->count; i++) {
         char kind = types->a[i].kind;
+        if (unsure && strchr("qQo{", kind) && !is_there(values[i])) continue;
         if (kind == 'q') last = values[i];
         else if ((kind == 'o' || (kind == '{' && types->a[i].ref && types->a[i].way != 'i')) && values[i]) see_guest_object(*(uint64_t *)values[i], types->a[i].ref, types->scope);
         else if (kind == 'Q' && values[i] && last) see_guest_object(*(uint64_t *)values[i], asked_for((const uint8_t *)last, types), types->scope);
@@ -1463,6 +1488,17 @@ static void from_native(uint64_t function, uint64_t *registers) {
     // One that it hooked a method with, see BRIDGE_TABLE.
     if (!there && known_count && !bridge_narrow) { see_hooks(0, ~0ull); there = table_find(&by_guest, function); }
     const Types *types = there ? (const Types *)*there : NULL;
+    int unsure = 0;
+    if (there && !bridge_narrow && table_find(&guest_shared, function)) {
+        // The object that it is called for says which of them it is.
+        uint64_t object = registers[0];
+#if defined(__x86_64__)
+        if (types->windows) object = registers[3];
+#endif
+        uint64_t *method = !(object & 7) && guests(object) && page_of(object) & PAGE_READ ? table_find(&by_method, pair(*(uint64_t *)object, function)) : NULL;
+        if (method) types = (const Types *)(*method & ~1ull);
+        unsure = !method || *method & 1;
+    }
     os_unfair_lock_unlock(&tables);
     uint64_t values[MOST_ARGUMENTS], wholes[MOST_ARGUMENTS][4], reals[4];
     int count = types ? types->count : 8;
@@ -1474,7 +1510,7 @@ static void from_native(uint64_t function, uint64_t *registers) {
         registers[8] = r.real;
         return;
     }
-    for (int i = 0; types && i < count; i++) if (types->a[i].kind == 'O') see_object(values[i], types->a[i].ref, types->scope);
+    for (int i = 0; types && i < count; i++) if (types->a[i].kind == 'O' && (!unsure || is_object(values[i]))) see_object(values[i], types->a[i].ref, types->scope);
     if (count > 16) bridge_say("a bridge called a function of the program's with more than 16 arguments");
     for (int i = 0; i < 4 && i < count; i++) reals[i] = values[i];
     uint64_t stack[MOST_ARGUMENTS * 4 + 1] = {0}, result;
@@ -1494,7 +1530,7 @@ static void from_native(uint64_t function, uint64_t *registers) {
     uint64_t real = FIELD(t, XMM0);
     mast_runtime_unlock();
     bridge_current = t;
-    if (types) see_given(types, values, result);
+    if (types) see_given(types, values, result, unsure);
     if (types)
         switch (types->result) {
         case 'b': result = (uint32_t)(int32_t)(int8_t)result; break;
@@ -1751,7 +1787,7 @@ static mbi_status host_describe_program_function(mbi_addr function, const char *
     Scope *scope = CALLERS_SCOPE();
     os_unfair_lock_lock(&tables);
     const Types *types = types_of(text, refs, scope);
-    if (types) table_put(&by_guest, function, (uint64_t)types);
+    if (types) put_guest(function, types);
     os_unfair_lock_unlock(&tables);
     return types ? MBI_OK : MBI_BAD_ARGUMENT;
 }
@@ -1809,7 +1845,7 @@ static void called(void *at) {
         mast_runtime_unlock();
         bridge_current = t;
         // Others find out as native code calls what isn't described. Here nothing tells.
-        see_given(types, c->arguments, c->result);
+        see_given(types, c->arguments, c->result, 0);
         if (types->result == 'O') see_guest_object(c->result, types->result_ref, types->scope);
         return;
     }
@@ -1826,7 +1862,7 @@ static void called(void *at) {
 #if defined(__x86_64__)
     // As for an ARM64 program.
     if (given) {
-        see_given(given, c->arguments, c->result);
+        see_given(given, c->arguments, c->result, 0);
         if (given->result == 'O') see_guest_object(c->result, given->result_ref, given->scope);
     }
 #endif

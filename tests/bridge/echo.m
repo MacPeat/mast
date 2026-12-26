@@ -88,6 +88,12 @@ static const mbi_function guest_methods[] = { UNKNOWN, { "Sum", "ipid", 0 } };
 const mbi_interface thing_interface = { { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x71 }, "IThing", thing_methods, 8 };
 const mbi_interface other_interface = { { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x71 }, "IOther", other_methods, 4 };
 const mbi_interface guest_interface = { { 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x71 }, "IGuest", guest_methods, 4 };
+// One whose method is the same function of the program's as another object's QueryInterface, and gets numbers that are no addresses.
+static const mbi_function folded_methods[] = { UNKNOWN, { "Take", "ipll", 0 } };
+static const mbi_interface folded_interface = { { 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x71 }, "IFolded", folded_methods, 4 };
+static const void *const to_folded[] = { &folded_interface, &guest_interface };
+typedef struct Folded { const struct { void *unknown[3]; int32_t (*take)(struct Folded *, int64_t, int64_t); } *v; } Folded;
+static int32_t use_folded(Folded *f, Guest *other) { (void)other; return f->v->take(f, 0x12345678912E, 1); }
 // IThing2 : IThing, which a function gives as an IThing.
 static int32_t thing_newer(Thing *t, int32_t by) { return t->value * by; }
 static const mbi_function newer_methods[] = { UNKNOWN, { "Set", "ipif", 0 }, { "Get", "ip", 0 }, { "Clone", "ipo", to_thing }, { "Describe", "vpp", 0 }, { "Use", "ipO", to_guest }, { "Newer", "ipi", 0 } };
@@ -424,7 +430,7 @@ static const mbi_export exports[] = {
     { "GetFunction", get_function, "Lp", 0, 0 }, { "Facts", facts, "ipI", 0, 0 }, { "CallBackThrough", call_back_through, "Lpp", 0, 0 },
     { NULL, added, "lll", 0, 42 },
     { "SumThings", sum_things, "iI{in:IThing*0}", 0, 0 }, { "MakeThings", make_things, "ip{out:IThing*@0}", 0, 0 }, { "AsBase", as_base, "OO", to_base_and_thing, 0 },
-    { "KeepGuest", keep_guest, "vO", to_guest, 0 }, { "KeptGuest", kept_guest, "O", to_guest, 0 }, { "FailWith", fail_with, "io{out:Item}i", to_thing, 0 },
+    { "UseFolded", use_folded, "iOO", to_folded, 0 }, { "KeepGuest", keep_guest, "vO", to_guest, 0 }, { "KeptGuest", kept_guest, "O", to_guest, 0 }, { "FailWith", fail_with, "io{out:Item}i", to_thing, 0 },
     { "ReadItem", read_item, "L{in:Item}", 0, 0 }, { "FillItems", fill_items, "iI{out:Item*0}", 0, 0 }, { "HandleNumber", handle_number, "Ik", 0, 0 },
     { "WordNow", word_now, "I", 0, 0 }, { "ReadWhole", read_whole, "l{io:Whole}", 0, 0 }, { "Chain", chain, "i{io:LinkA}", 0, 0 },
     { "MapBuffer", map_buffer, "iI{out:Mapped}", 0, 0 }, { "GpuFill", gpu_fill, "III", 0, 0 }, { "LowBuffer", low_buffer, "pI", 0, 0 },
