@@ -100,6 +100,25 @@ static void fibers(void) {
     say("fibers %u, data %d, own %d, freed %u %u, right %d, back %d\r\n", (DWORD)sum, data == MARK, same, after, freed, right, ConvertFiberToThread());
 }
 
+static DWORD WINAPI own_id(void *given) { (void)given; return GetCurrentThreadId(); }
+static void thread_id(void) {
+    typedef LONG (WINAPI *Create)(HANDLE *, DWORD, void *, HANDLE, LPTHREAD_START_ROUTINE, void *, DWORD, SIZE_T, SIZE_T, SIZE_T, void *);
+    Create create = (void *)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtCreateThreadEx");
+    SIZE_T id[3] = { 0, 0, GUARD }, length[2] = { 0, GUARD };
+    SIZE_T list[5] = { sizeof list, 0x10003, 2 * sizeof *id, (SIZE_T)id, (SIZE_T)length };
+    HANDLE t = NULL;
+    if (!create || create(&t, SYNCHRONIZE | THREAD_QUERY_INFORMATION | THREAD_SUSPEND_RESUME, NULL, GetCurrentProcess(), own_id, NULL, 1, 0, 0, 0, list)) return;
+    DWORD n = GetThreadId(t), code = 0;
+    HANDLE other = OpenThread(THREAD_QUERY_INFORMATION, FALSE, (DWORD)id[1]);
+    ResumeThread(t);
+    WaitForSingleObject(t, 5000);
+    GetExitCodeThread(t, &code);
+    say("thread id %d %d, open %d, end %d, whole %d\r\n", id[0] == GetCurrentProcessId(), id[1] == n, other && GetThreadId(other) == n, code == n,
+        length[0] == 2 * sizeof *id && id[2] == GUARD && length[1] == GUARD);
+    if (other) CloseHandle(other);
+    CloseHandle(t);
+}
+
 static ULONG_PTR told;
 static void CALLBACK apc(ULONG_PTR given) { told += given; }
 static HANDLE ready;
@@ -259,6 +278,7 @@ void start(void) {
     }
     pool();
     fibers();
+    thread_id();
     apcs();
     lists();
     memory();

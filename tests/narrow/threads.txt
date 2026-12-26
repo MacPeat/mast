@@ -1,6 +1,7 @@
 pool 20 1 1 1, right 1
 queues 2, made 1 1, gone 1, right 1
 fibers 6048, data 1, own 1, freed 5 8, right 1, back 1
+thread id 1 1, open 1, end 1, whole 1
 apc 1 1, context 1 0 1 1: 1 1, whole 1, end 6
 lists 1 1 1, whole 1
 modules 1 1, 1 1 1, from 1 1
