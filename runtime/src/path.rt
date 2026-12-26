@@ -111,7 +111,19 @@ pub fn full<S: Sys>(s: &S, path: Wide) -> Wide {
 /// What a full path names. It may have `\\?\`, `\\.\` or `\??\` before it.
 pub fn locate<S: Sys>(s: &S, path: Wide) -> Result<Spot, u64> {
     let prefixed = path.starts(b"\\??\\") || path.starts(b"\\\\?\\") || path.starts(b"\\\\.\\");
-    let rest = if prefixed { path.from(4) } else { path };
+    let mut rest = if prefixed { path.from(4) } else { path };
+    // A program can open a file by the name of the volume that QueryDosDevice gave it.
+    if prefixed && rest.starts(b"GLOBALROOT\\") { rest = rest.from(10); }
+    if rest.starts(b"\\Device\\HarddiskVolume") {
+        let name = rest.from(8);
+        let end = name.find(SLASH);
+        if let Some(drive) = crate::disk::named(s, name.first(end)) {
+            if end == name.count { return Ok(Spot { drive: DISK_DEVICE, path: drive, full: name }); }
+            let mut b = Buffer::new(s);
+            b.unit(drive); b.unit(58); b.wide(name.from(end));
+            rest = b.done();
+        }
+    }
     if rest.count == 0 { return Err(OBJECT_NAME_INVALID); }
     if prefixed || rest.count < 3 {
         let d = device(rest);

@@ -232,6 +232,17 @@ static void volumes() {
     CHECK(FindVolumeClose(h));
     CHECK(QueryDosDeviceA("C:", t, sizeof t) != 0);
     CHECK(!strncmp(t, "\\Device\\", 8));
+    // The program itself, by its volume.
+    CHECK(QueryDosDeviceA(self.substr(0, 2).c_str(), t, sizeof t) != 0);
+    std::string file = std::string("\\\\?\\GLOBALROOT") + t + self.substr(2);
+    h = CreateFileA(file.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    CHECK(h != INVALID_HANDLE_VALUE);
+    if (h != INVALID_HANDLE_VALUE) {
+        WORD magic = 0;
+        CHECK(ReadFile(h, &magic, 2, &n, NULL));
+        IS(magic, IMAGE_DOS_SIGNATURE);
+        CloseHandle(h);
+    }
     CHECK(DefineDosDeviceA(DDD_RAW_TARGET_PATH, "M:", "\\Device\\Mast"));
     CHECK(QueryDosDeviceA("M:", t, sizeof t) != 0);
     CHECK(!strcmp(t, "\\Device\\Mast"));
