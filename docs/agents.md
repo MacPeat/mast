@@ -50,6 +50,9 @@ after a full build and the suites with it, `tools/dev test --all --with main`.
 A full build works on a copy of the sources, so editing goes on meanwhile. It is stopped when under 8 % of the Mac's memory is
 free, because a Mac without memory restarts. Do nothing else that is heavy beside it.
 
+One step takes 18 GB for two minutes, which a Mac of 16 GB has only as swap: leave 12 GB free on the internal disk, even when the
+checkout is on another one.
+
 ```sh
 tools/dev build full          # says the job's name
 tools/dev jobs
