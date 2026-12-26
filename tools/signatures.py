@@ -333,6 +333,10 @@ def image(library, code, place=None, tables32=None, arm=False, libraries=None):
     it is the one of 32-bit programs, PE32, whose number that is, and with `arm` the one of ARM64 programs."""
     if place is not None:
         library = narrowed(library, code)
+    elif arm and library.arm_without:
+        library = copy.copy(library)
+        library.exports = {n: row for n, row in library.exports.items() if n not in library.arm_without}
+        library.ordinals = {n: o for n, o in library.ordinals.items() if n in library.exports}
     if library.name in ('ntdll.dll', 'msvcrt.dll'):
         library = rooted(library, libraries, (lambda other: other) if place is None else (lambda other: narrowed(other, code)))
     text, data, places = bytearray(), bytearray(), {}
@@ -744,13 +748,14 @@ def build(clang):
                 lines.append('%s\t%s\t%s\n' % (library.name.lower(), name, found))
         lines += ['%s\t%s\timplemented\n' % (library.name.lower(), name) for name in library.data]
         lines += ['%s\t#%d\t%s\n' % (library.name.lower(), number, status(library, name)) for name, number in library.ordinals.items()]
-    # What is otherwise for 32-bit programs, under `x86/`: the exports that they alone have, and `-` for those that they lack.
+    # What is otherwise for 32-bit and ARM64 programs: the exports that they alone have, and `-` for those that they lack.
     for library in libraries.values():
         thinner, name = narrowed(library, code32), 'x86/' + library.name.lower()
         for export, row in thinner.exports.items():
             if export not in library.exports:
                 lines.append('%s\t%s\t%s\n' % (name, export, status(thinner, export) or 'implemented'))
         lines += ['%s\t%s\t-\n' % (name, export) for export in library.exports if export not in thinner.exports]
+        lines += ['arm64/%s\t%s\t-\n' % (library.name.lower(), export) for export in library.arm_without]
     write(os.path.join(BUILD, 'resources/signatures.db'), ''.join(sorted(lines, key=lambda l: l.encode())))
     write(os.path.join(BUILD, 'signatures.json'), '[\n' + ',\n'.join(json.dumps(r) for r in rows) + '\n]\n')
     print('%d functions, %s' % (len(functions), ', '.join('%s %d' % (l.name, len(l.exports)) for l in libraries.values())))

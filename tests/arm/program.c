@@ -46,6 +46,9 @@ static void callbacks(void) {
 // Real numbers among the arguments, which go by a count of their own.
 static void numbers(void) {
     PART("numbers");
+    HMODULE crt = LoadLibraryA("api-ms-win-crt-math-l1-1-0.dll");
+    CHECK(crt && !GetProcAddress(crt, "_get_FMA3_enable") && !GetProcAddress(crt, "_set_FMA3_enable"));
+    if (crt) FreeLibrary(crt);
     char text[200];
     snprintf(text, sizeof text, "%d %.2f %s %.1f %lld %.3f %d %.1f %d %.1f", 1, 2.25, "x", 3.5, 4LL, 5.125, 6, 7.5, 8, 9.5);
     CHECK(!strcmp(text, "1 2.25 x 3.5 4 5.125 6 7.5 8 9.5"));

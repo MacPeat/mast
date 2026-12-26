@@ -124,6 +124,7 @@ message.
 | `cdecl NAME …` | These are `__cdecl` |
 | `stdcall NAME …`, `eax NAME …` | In a C runtime, those that are `__stdcall`, and those that get an argument in `EAX` |
 | `only64 NAME …` | 32-bit Windows doesn't export these |
+| `onlyx64 NAME …` | Only x86-64 Windows exports these |
 | `export32 NAME = OTHER` | A name that only 32-bit Windows exports, for the function `OTHER` |
 | `export32 NAME = own RESULT(KIND,…) [cdecl]` | The same, for a function in `narrow_own.rt` |
 | `export32 NAME = guest` | The same, for code in `guest32.s` |
