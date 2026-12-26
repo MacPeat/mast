@@ -338,13 +338,14 @@ def image(library, code, place=None, tables32=None, arm=False, libraries=None):
     text, data, places = bytearray(), bytearray(), {}
     rows = list(library.exports.values())
     if library.name == 'ntdll.dll':
-        # Windows' stubs of services stand in the order of their numbers. Programs learn the numbers from the places
-        # of the Nt or the Zw names, so even a service that Mast lacks has both.
+        # Programs learn the numbers of services from the places of the Zw names, or on 64 bits also the Nt names.
+        # On 32 bits a stub without a signature wouldn't know how many arguments to take off the stack.
         first, extra, code = [], {}, dict(code)
         for number, name in enumerate(SERVICES):
             row = library.exports.get(name)
             if row is None:
-                row = extra[name] = extra['Zw' + name[2:]] = Function(name, 'service', 'void', [])
+                row = extra['Zw' + name[2:]] = Function(name, 'service', 'void', [])
+                if place is None: extra[name] = row
                 row.guest, row.service = True, number
                 code[name] = stub_arm(number) if arm else stub(row) if place is None else bytes.fromhex('b8 02 00 00 c0 c3')
             first.append(row)

@@ -52,10 +52,9 @@ void start(void) {
     int all = 0;
     image = (BYTE *)GetModuleHandleA("ntdll.dll");
     table = (IMAGE_EXPORT_DIRECTORY *)(image + ((IMAGE_NT_HEADERS *)(image + ((IMAGE_DOS_HEADER *)image)->e_lfanew))->OptionalHeader.DataDirectory[0].VirtualAddress);
-    int close = rank("ZwClose", &all), query = rank("ZwQueryInformationProcess", &all), memory = rank("ZwAllocateVirtualMemory", &all);
+    int close = rank("ZwClose", &all), query = rank("ZwQueryInformationProcess", &all);
+    int memory = rank(sizeof(void *) == 8 ? "NtAllocateVirtualMemory" : "ZwAllocateVirtualMemory", &all);
     say("%d services; close %x, query %x, allocate %x\n", all, close, query, memory);
-    int nt = rank("NtAllocateVirtualMemory", &all);
-    say("%d Nt names; allocate %x\n", all, nt);
     place = VirtualAlloc(NULL, 4096, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     for (unsigned i = 0; i < sizeof code; i++) place[i] = code[i];
 #ifdef _WIN64
