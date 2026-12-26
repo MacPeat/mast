@@ -149,6 +149,7 @@ _ftime64_s reference/ftime-s-ftime32-s-ftime64-s
 _fullpath reference/fullpath-wfullpath
 _futime32 reference/futime-futime32-futime64
 _futime64 reference/futime-futime32-futime64
+_get_FMA3_enable reference/get-fma3-enable-set-fma3-enable
 _get_daylight reference/get-daylight
 _get_doserrno reference/get-doserrno
 _get_dstbias reference/get-dstbias
@@ -259,6 +260,7 @@ _rotr64 reference/rotl-rotl64-rotr-rotr64
 _scalb reference/scalb
 _seh_filter_dll reference/seh-filter-dll-seh-filter-exe
 _seh_filter_exe reference/seh-filter-dll-seh-filter-exe
+_set_FMA3_enable reference/get-fma3-enable-set-fma3-enable
 _set_abort_behavior reference/set-abort-behavior
 _set_app_type set-app-type
 _set_doserrno reference/set-doserrno

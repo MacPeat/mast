@@ -373,6 +373,7 @@ data MastCxxTypes 1664
 ??_V@YAXPEAX_K@Z = msvcrt.operator_delete_sized
 
 same ucrtbase.dll
+without _get_FMA3_enable _set_FMA3_enable
 
 module crt_more crt
 sscanf i32(str,str) partial

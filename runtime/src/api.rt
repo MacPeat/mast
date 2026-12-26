@@ -1678,6 +1678,8 @@ pub fn crt____lc_locale_name_func(t: u64) -> u64 { let s = Mac { thread: t }; le
 pub fn crt__control87(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_control87(&s, a0, a1); finish(&s, m, r) }
 pub fn crt__controlfp(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_controlfp(&s, a0, a1); finish(&s, m, r) }
 pub fn crt__controlfp_s(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_controlfp_s(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn crt__get_FMA3_enable(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_get_FMA3_enable(&s); finish(&s, m, r) }
+pub fn crt__set_FMA3_enable(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_set_FMA3_enable(&s, a0); finish(&s, m, r) }
 pub fn crt__statusfp(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_statusfp(&s); finish(&s, m, r) }
 pub fn crt__clearfp(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_clearfp(&s); finish(&s, m, r) }
 pub fn crt__fpreset(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt::_fpreset(&s); finish(&s, m, r) }

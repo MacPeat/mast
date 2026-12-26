@@ -2,8 +2,12 @@
 # A longer name comes before a shorter one. What isn't here belongs to a later milestone.
 api-ms-win-crt-                 ucrtbase.dll
 api-ms-win-core-                kernelbase.dll
+api-ms-win-core-heap-l2-        kernel32.dll
+api-ms-win-core-registry-l2-    advapi32.dll
 api-ms-win-core-rtlsupport-     ntdll.dll
 api-ms-win-eventing-            advapi32.dll
+api-ms-win-eventlog-legacy-     advapi32.dll
+api-ms-win-mm-time-             winmm.dll
 api-ms-win-security-            advapi32.dll
 api-ms-win-core-com-            combase.dll
 api-ms-win-core-winrt-          combase.dll

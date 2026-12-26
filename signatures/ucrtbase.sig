@@ -122,6 +122,8 @@ ___lc_locale_name_func ptr() implemented
 _control87 u32(u32,u32) partial
 _controlfp u32(u32,u32) partial
 _controlfp_s i32(ptr,u32,u32) partial
+_get_FMA3_enable i32() partial
+_set_FMA3_enable i32(i32) partial
 _statusfp u32() implemented
 _clearfp u32() implemented
 _fpreset void() implemented

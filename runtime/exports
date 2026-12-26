@@ -1704,6 +1704,8 @@ mast_crt____lc_locale_name_func runtime::api::crt____lc_locale_name_func i>i
 mast_crt__control87 runtime::api::crt__control87 iii>i
 mast_crt__controlfp runtime::api::crt__controlfp iii>i
 mast_crt__controlfp_s runtime::api::crt__controlfp_s iiii>i
+mast_crt__get_FMA3_enable runtime::api::crt__get_FMA3_enable i>i
+mast_crt__set_FMA3_enable runtime::api::crt__set_FMA3_enable ii>i
 mast_crt__statusfp runtime::api::crt__statusfp i>i
 mast_crt__clearfp runtime::api::crt__clearfp i>i
 mast_crt__fpreset runtime::api::crt__fpreset i>i

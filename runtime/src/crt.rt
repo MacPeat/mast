@@ -43,6 +43,7 @@ pub const CONSOLE_WIDE_BACK: u64 = 0x180;
 const OLD_FILE_MODE: u64 = 0x188;
 /// _set_output_format's.
 pub const OUTPUT_FORMAT: u64 = 0x190;
+const FMA3: u64 = 0x198;
 
 // The guest's block.
 pub const ERRNO: u64 = 0x00;
@@ -103,6 +104,7 @@ pub fn record<S: Sys>(s: &S) -> u64 {
     poke(r + SHARED, g);
     poke(r + SEED, 1);
     poke(r + ABORTS, 3);
+    if !s.narrow() && !s.arm() { poke(r + FMA3, 1); }
     poke32(g + FILE_MODE, 0x4000);
     set_locale(s, 0);
     crt_io::set_up(s, r, g);
@@ -773,6 +775,15 @@ pub fn ___lc_locale_name_func<S: Sys>(s: &S) -> Answer {
     let at = guest(s, 48);
     if page(s) != 0 { let w = ascii(s, b"en-US"); let name = guest(s, 12); copy(name, w.at, 12); let mut i = 0u64; while i < 6 { poke_word(s, at + word(s) * i, name); i += 1; } }
     Ok(at)
+}
+
+/// Mast's x86-64 processor has FMA3. Partial: the choice is the program's, but the Mac's math functions
+/// have no second implementation to switch to.
+pub fn _get_FMA3_enable<S: Sys>(s: &S) -> Answer { Ok(c(s, FMA3)) }
+pub fn _set_FMA3_enable<S: Sys>(s: &S, flag: u64) -> Answer {
+    let enabled = if !s.narrow() && !s.arm() && flag & 0xFFFFFFFF != 0 { 1 } else { 0 };
+    set_c(s, FMA3, enabled);
+    Ok(enabled)
 }
 
 // The floating-point environment, in the terms of `_controlfp`.

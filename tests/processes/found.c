@@ -23,6 +23,11 @@ static void math(void) {
     CHECK(tan_ && fabs(tan_(1.0) - 1.5574077246549023) < 1e-14); CHECK(pow_ && pow_(2.0, 10.0) == 1024.0);
     CHECK(powf_ && powf_(3.0f, 2.0f) == 9.0f); CHECK(sinf_ && fabsf(sinf_(1.0f) - 0.8414710f) < 1e-6f);
 #endif
+#ifdef __x86_64__
+    CHECK(find("api-ms-win-crt-math-l1-1-0.dll", "_set_FMA3_enable"));
+#elif defined(__i386__)
+    CHECK(!find("api-ms-win-crt-math-l1-1-0.dll", "_set_FMA3_enable"));
+#endif
     (void)isnanf_; (void)finitef_;
 }
 static void libraries(void) {
@@ -35,6 +40,14 @@ static void libraries(void) {
     HRESULT (WINAPI *composition)(void *, const GUID *, void **) = (void *)find("dcomp.dll", "DCompositionCreateDevice"); void *none = NULL;
     CHECK(composition && composition(NULL, &mine, &none) == E_NOTIMPL);
     CHECK(find("api-ms-win-downlevel-shell32-l1-1-0.dll", "CommandLineToArgvW") == find("shell32.dll", "CommandLineToArgvW"));
+    CHECK(find("api-ms-win-core-heap-l2-1-0.dll", "GlobalAlloc"));
+    CHECK(find("api-ms-win-core-registry-l2-1-0.dll", "RegConnectRegistryA"));
+    CHECK(find("api-ms-win-mm-time-l1-1-0.dll", "timeBeginPeriod"));
+    CHECK(find("api-ms-win-mm-time-l1-1-0.dll", "timeEndPeriod"));
+    CHECK(find("api-ms-win-mm-time-l1-1-0.dll", "timeGetTime"));
+    CHECK(find("api-ms-win-eventlog-legacy-l1-1-0.dll", "RegisterEventSourceW"));
+    CHECK(find("api-ms-win-eventlog-legacy-l1-1-0.dll", "ReportEventW"));
+    CHECK(find("api-ms-win-eventlog-legacy-l1-1-0.dll", "DeregisterEventSource"));
     CHECK(find("winusb.dll", "WinUsb_ReadIsochPipeAsap"));
     HMODULE m = LoadLibraryA("mmdevapi.dll");
     if (m) CHECK(GetProcAddress(m, (char *)17) && GetProcAddress(m, (char *)17) == GetProcAddress(m, "ActivateAudioInterfaceAsync"));
