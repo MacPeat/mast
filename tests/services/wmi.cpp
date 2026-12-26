@@ -263,7 +263,7 @@ static void programs() {
             HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_INFORMATION, FALSE, _wtoi(id.c_str()));
             check(h != nullptr, "the process is there");
             all = ask((L"SELECT CommandLine, Name FROM Win32_Process WHERE Handle = '" + id + L"' AND Name LIKE 'WMI%'").c_str());
-            if (number(all.size(), 1, "the new process")) same_text(all[0], L"CommandLine", L"(null)");     // it is told of the asking process only
+            if (number(all.size(), 1, "the new process")) same_text(all[0], L"CommandLine", q);
             drop(all);
             IWbemClassObject *result = nullptr, *reason = nullptr, *with = nullptr;
             ok(c->GetMethod(L"Terminate", 0, &reason, nullptr), "GetMethod"); ok(reason->SpawnInstance(0, &with), "SpawnInstance");
