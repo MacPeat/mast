@@ -1,7 +1,7 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// System calls that a program makes itself: the numbers of the services from the places of the Zw names, and 64-bit code
+// System calls that a program makes itself: the numbers of the services from the places of the Nt or Zw names, and 64-bit code
 // that makes the calls, which a 32-bit program enters by a far call to the selector 0x33.
 #include <windows.h>
 
@@ -41,7 +41,7 @@ static int rank(const char *name, int *all) {
     int n = 0, below = 0;
     for (DWORD i = 0; i < table->NumberOfNames; i++) {
         const char *s = (const char *)(image + names[i]);
-        if (s[0] != 'Z' || s[1] != 'w') continue;
+        if (s[0] != name[0] || s[1] != name[1]) continue;
         n++;
         if (functions[numbers[i]] < at) below++;
     }
@@ -54,6 +54,8 @@ void start(void) {
     table = (IMAGE_EXPORT_DIRECTORY *)(image + ((IMAGE_NT_HEADERS *)(image + ((IMAGE_DOS_HEADER *)image)->e_lfanew))->OptionalHeader.DataDirectory[0].VirtualAddress);
     int close = rank("ZwClose", &all), query = rank("ZwQueryInformationProcess", &all), memory = rank("ZwAllocateVirtualMemory", &all);
     say("%d services; close %x, query %x, allocate %x\n", all, close, query, memory);
+    int nt = rank("NtAllocateVirtualMemory", &all);
+    say("%d Nt names; allocate %x\n", all, nt);
     place = VirtualAlloc(NULL, 4096, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     for (unsigned i = 0; i < sizeof code; i++) place[i] = code[i];
 #ifdef _WIN64
