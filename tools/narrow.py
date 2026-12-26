@@ -268,7 +268,7 @@ class Narrow:
         for f in functions:
             f.narrow, f.narrow_flags, f.narrow_out = None, 0, False
         for library in libraries.values():
-            library.narrow_names, library.narrow_without = {}, set()
+            library.narrow_names, library.narrow_without, library.arm_without = {}, set(), set()
         library, alike = None, []
         for number, line in list(lines('narrow')) + list(lines('narrow-com')) + list(lines('narrow-crt')):
             words = line.split(None, 2)
@@ -305,8 +305,9 @@ class Narrow:
                         self.stop('narrow', number, 'no function ' + name)
                     row.narrow_flags |= CDECL
                 continue
-            if words[0] == 'only64':
+            if words[0] in ('only64', 'onlyx64'):
                 library.narrow_without.update(line.split()[1:])
+                if words[0] == 'onlyx64': library.arm_without.update(line.split()[1:])
                 continue
             if words[0] == 'same32':
                 # The 32-bit names of another DLL: all, those named, or all `without` those named.

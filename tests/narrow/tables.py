@@ -261,6 +261,7 @@ class Narrow:
                     self.problems.append('%s: %s has no row for %s' % (where, dll, name))
                 return dll, name
 
+            if words[0] == 'onlyx64': words[0] = 'only64'
             if words[0] in ('stdcall', 'eax'):
                 self.special.update((dll, n) for n in words[1:])
             elif words[0] == 'same32':

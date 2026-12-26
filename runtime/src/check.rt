@@ -4,7 +4,7 @@
 //! `mast check` and `mast_check`: which functions a program imports, from Mast or from DLLs beside it, and whether
 //! Mast has each. It reads files and runs nothing. `Resources/signatures.db`, which `tools/signatures.py` makes from
 //! the signature table, has a line `dll<tab>name<tab>status` for each export, in byte order, with forwarders
-//! followed to the function they lead to. What 32-bit programs alone have or lack is under `x86/dll`.
+//! followed to the function they lead to. What differs for 32-bit and ARM64 programs is under `x86/dll` and `arm64/dll`.
 
 use crate::effects::*;
 use crate::host;
@@ -142,12 +142,13 @@ impl Database {
         let i = self.first(b.at, b.size);
         i < self.count && order(peek(self.lines + 8 * i), b.at, b.size) == 1
     }
-    /// A 32-bit program's DLLs differ in what has a line under `x86/`.
-    fn status(&self, s: &Mac, dll: u64, name: u64, size: u64, wide: bool) -> u64 {
-        let mut own = !wide;
+    /// What differs for this processor comes first.
+    fn status(&self, s: &Mac, dll: u64, name: u64, size: u64, image: &Image) -> u64 {
+        let arm = image.h.machine == 0xAA64;
+        let mut own = !image.wide || arm;
         loop {
             let mut b = Buffer::new(s);
-            if own { b.text(b"x86/"); }
+            if own { if arm { b.text(b"arm64/"); } else { b.text(b"x86/"); } }
             b.bytes(dll, length(dll));
             b.byte(9);
             b.bytes(name, size);
@@ -292,12 +293,12 @@ fn imports(s: &Mac, db: &Database, folder: u64, i: Image, image_name: u64, found
                 let t = found.text(b.at, b.size);
                 // The database has `#N` for what Mast's DLLs export by a number that Windows fixes. One beside the
                 // program may have anything.
-                { let n = b.ended(); (t, if by_bridge { bridge_status(dll, n) } else if system { db.status(s, dll, n, length(n), i.wide) } else { IMPLEMENTED }) }
+                { let n = b.ended(); (t, if by_bridge { bridge_status(dll, n) } else if system { db.status(s, dll, n, length(n), &i) } else { IMPLEMENTED }) }
             } else {
                 match i.text((entry & 0x7FFFFFFF) + 2) {
                     Some((name_at, count)) => {
                         let t = found.text(name_at, count);
-                        (t, if by_bridge { let mut b = Buffer::new(s); b.bytes(name_at, count); bridge_status(dll, b.ended()) } else if system { db.status(s, dll, name_at, count, i.wide) } else { IMPLEMENTED })
+                        (t, if by_bridge { let mut b = Buffer::new(s); b.bytes(name_at, count); bridge_status(dll, b.ended()) } else if system { db.status(s, dll, name_at, count, &i) } else { IMPLEMENTED })
                     }
                     None => break,
                 }

@@ -1007,7 +1007,7 @@ CoQueryClientBlanket i32(ptr,ptr,out:ptr,ptr,ptr,out:ptr,ptr)
 
 # Real numbers in the x87's registers, for the compiler's own calls of these functions, and in SSE2's since Visual C++ 2012.
 dll ucrtbase.dll
-only64 _get_FMA3_enable _set_FMA3_enable
+onlyx64 _get_FMA3_enable _set_FMA3_enable
 _except1 f64(u32,i32,f64,f64,i64)
 export32 _CIacos = x87 acos
 export32 _CIasin = x87 asin
