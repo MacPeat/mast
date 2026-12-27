@@ -21,7 +21,7 @@ on:
         description: The number that tools/release-pack.sh said for the workflow, which is SHA256SUMS' own
         required: true
       only:
-        description: Make one image alone, when the draft has the other
+        description: Make one image alone, when the release has the other
         type: choice
         options: [both, arm64, x86_64]
         default: both
@@ -56,13 +56,15 @@ jobs:
       version: ${{ steps.files.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
+      ONLY: ${{ inputs.only }}
     steps:
       - name: Check the four files
         id: files
         run: |
           [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "::error::A tag is like v0.2.0 or v0.2.0-alpha.1, and a SHA-256 has 64 digits"; exit 1; }
           version=${TAG#v}
-          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] || { echo "::error::$TAG isn't a draft"; exit 1; }
+          # One image alone may also take the place of one that is out already.
+          [ "$ONLY" != both ] || [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] || { echo "::error::$TAG isn't a draft"; exit 1; }
           mkdir "$RUNNER_TEMP/files" && cd "$RUNNER_TEMP/files"
           gh release download "$TAG"
           echo "$SHA256  SHA256SUMS" | sha256sum --check

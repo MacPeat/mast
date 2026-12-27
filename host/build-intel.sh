@@ -142,6 +142,8 @@ for name in mast Headers Libraries Helpers Resources Bridges; do ln -s "Versions
 # Everything gets an ad-hoc signature, which needs no certificate, no entitlement and nothing of the Keychain: under Rosetta memory that
 # is made into code needs no right of its own. MAST_SIGN_RELEASE names a certificate for a release, and MAST_VERSION its number.
 # Apple notarizes only what has the hardened runtime, and that asks for the rights in host/intel/release.entitlements. They need no profile.
+# One of them is that libraries aren't validated: without it macOS doesn't run code from pages of a file without a signature, and a
+# Windows program's image is such pages, as the processes of a session share it (runtime/src/pe.rt, `sharable`).
 cp host/Info.plist "$app/Contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 15.0 "$app/Contents/Info.plist"
 xattr -cr "$framework"

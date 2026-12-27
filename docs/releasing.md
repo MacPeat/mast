@@ -30,6 +30,12 @@ Each has a `.sha256` beside it. Mast's own updates look for these names.
    tools/release-pack.sh 0.2.0
    ```
 
+   Then test what it signed, as the hardened runtime of a release refuses things that the build for tests may do:
+
+   ```sh
+   tools/dev test --all --with build/release/x86_64/mast.framework
+   ```
+
 3. **Make a draft** with them:
 
    ```sh
@@ -56,7 +62,7 @@ password for notarizing changes. The workflow runs from `main` alone, in the env
 `tools/protect-main.sh` has set that.
 
 `tools/release-sign.sh` does the signing, and works on any Mac with the certificate. It leaves Apple's Metal Shader Converter as Apple
-signed it, and stops at anything else that the build didn't sign. The build for Rosetta 2 has the hardened runtime with the three rights in
+signed it, and stops at anything else that the build didn't sign. The build for Rosetta 2 has the hardened runtime with the four rights in
 `host/intel/release.entitlements`, which need no profile.
 
 ---

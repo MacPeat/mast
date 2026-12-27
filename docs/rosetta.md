@@ -44,7 +44,9 @@ The script looks for all that it needs before it begins, and says what is missin
 | mingw-w64, for x86-64 and i686 | Most suites' programs | The package builds, and those suites stop at once |
 
 Every binary gets an ad-hoc signature. For a release `MAST_SIGN_RELEASE` names a certificate and `MAST_VERSION` its number. Memory that
-becomes code needs no entitlement under Rosetta, and the main build's one use of the Keychain, the key of its
+becomes code needs no entitlement under Rosetta. A release has the hardened runtime, and with it the rights in `host/intel/release.entitlements`:
+without `disable-library-validation` macOS doesn't run code from the file that processes share a program's image in. The main
+build runs no code of the program itself, and doesn't need it. And the main build's one use of the Keychain, the key of its
 [translation cache](translator.md), isn't in this build, which translates nothing. `tests/intel/plain.sh` checks both.
 
 The Mac may still ask the person, as for any app: at a program's first notification, its first use of the microphone, and its first look
