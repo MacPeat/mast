@@ -100,7 +100,7 @@ fn offset_of<S: Sys>(s: &S, at: u64) -> Result<Option<u64>, Fault> { if at == 0 
 /// What ends an NtReadFile or NtWriteFile: the IO_STATUS_BLOCK, the event, the packet for the file's completion port
 /// with `context` as its OVERLAPPED, and the APC `routine(context, io, 0)`. A failure at once does none but the
 /// first, as on Windows.
-fn io_done<S: Sys>(s: &S, o: u64, event: u64, routine: u64, context: u64, io: u64, status: u64, n: u64) -> Answer {
+pub fn io_done<S: Sys>(s: &S, o: u64, event: u64, routine: u64, context: u64, io: u64, status: u64, n: u64) -> Answer {
     let r = io_status(s, io, status, n)?;
     if status == SUCCESS || status == END_OF_FILE || status == BUFFER_OVERFLOW {
         crate::port::finished(s, o, context, status, n, 0);

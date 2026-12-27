@@ -207,6 +207,21 @@ void start(void) {
     c = FindFirstChangeNotificationW(in(L"nowhere"), FALSE, FILE_NOTIFY_CHANGE_FILE_NAME);
     say("nowhere %d %u\r\n", c == INVALID_HANDLE_VALUE, GetLastError());
 
+    // A native request leaves the IO_STATUS_BLOCK alone until the change.
+    LONG (NTAPI *notify)(HANDLE, HANDLE, void *, void *, void *, void *, ULONG, ULONG, BYTE) =
+        (void *)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtNotifyChangeDirectoryFile");
+    d = folder(FILE_FLAG_OVERLAPPED);
+    SetEvent(event);
+    ULONG_PTR io[2] = { 55, 123 };
+    LONG status = notify(d, event, NULL, NULL, io, other, sizeof other, FILE_NOTIFY_CHANGE_FILE_NAME, FALSE);
+    BOOL pending = status == 0x103 && WaitForSingleObject(event, 0) == WAIT_TIMEOUT && io[0] == 55 && io[1] == 123;
+    put(L"one", "one");
+    done = WaitForSingleObject(event, 5000) == 0;
+    say("native %d %d %d\r\n", pending, done && io[0] == 0 && io[1] == 18,
+        other[1] == FILE_ACTION_ADDED && other[2] == 6 && CompareStringOrdinal((WCHAR *)(other + 3), 3, L"one", 3, FALSE) == CSTR_EQUAL);
+    CloseHandle(d);
+    DeleteFileW(in(L"one"));
+
     static const WCHAR *const names[] = { L"old.txt", L"between.txt", L"waited.txt", L"too long for it.txt", L"told.txt", L"sub\\unheard.txt", L"sub\\deep \x00E4\x4E2D.txt" };
     for (int i = 0; i < 7; i++) DeleteFileW(in(names[i]));
     RemoveDirectoryW(in(L"sub"));
