@@ -35,6 +35,9 @@ printf 'choices 1\n# a remark\nlibrary %s\n\ngame\nbridges none\nset MULLION_A=a
 expect "a game's own" 0 "$game"
 has "$last" "program $common/Game/bin/game.exe" "a game's own"; has "$last" "asked DXVK,MetalVulkan" "a game's own"; has "$last" "got DXVK" "a game's own"
 has "$last" "set MULLION_A=this one # too" "a game's own"; lacks "$last" "DXVK_B\|DYLD\|mullion_c\|all games" "a game's own"
+# From a program that has been at work for a while.
+x86_64-w64-mingw32-gcc -O1 -Wall -static tests/processes/busy.c -o "$common/Game/bin/busy.exe" || exit 1
+perl -e 'alarm 120; exec @ARGV' "$mast" run "$common/Game/bin/busy.exe" > "$out/log" 2>&1 || { echo "a program that was at work: $(tail -1 "$out/log")"; bad=1; }
 expect "all games'" 3 "$two"
 expect "a setup of a runtime" 0 "$setup"
 expect "the launcher itself" 0 "D:\\start.exe"

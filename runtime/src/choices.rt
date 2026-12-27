@@ -666,6 +666,9 @@ pub fn environment<S: Sys>(s: &S, given: u64, program: u64, first: bool, game: b
         watched(s, &c, &mut e);
     }
     // The engines' words for a detailed log. A game that a watched one starts has them too: the rest it has from that one.
+    // `variable` goes up to the end of a list, which this one hasn't got yet: it lies in memory that held other things before.
+    e.u64(0);
+    e.size -= 8;
     let watch = variable(e.at, b"MAST_WATCH");
     if watch != 0 && starts(watch, b"detail\0") {
         let folder = variable(e.at, b"MAST_LOGS");
