@@ -421,18 +421,20 @@ pub fn NtQueryTimerResolution<S: Sys>(s: &S, coarse: u64, fine: u64, now: u64) -
     Ok(SUCCESS)
 }
 
-/// Partial: DefaultHardErrorMode 12 is kept. The base priority, the affinity, priority classes, the I/O and page
-/// priorities, critical processes and the like are accepted. The rest is refused.
+/// Partial: the error mode, working set watch and instrumentation callback are kept. The base priority, the
+/// affinity, priority classes, the I/O and page priorities, critical processes and the like are accepted.
 pub fn NtSetInformationProcess<S: Sys>(s: &S, h: u64, class: u64, from: u64, size: u64) -> Answer {
-    match object::get(s, h, object::PROCESS_OBJECT) { Ok(_) => {}, Err(e) => return Ok(e) }
+    let p = match crate::door::process(s, h) { Ok(p) => p, Err(e) => return Ok(e) };
     match class & 0xFFFFFFFF {
         12 => { if size & 0xFFFFFFFF != 4 { return Ok(0xC0000004); } let mode = s.r32(from)?; s.set_p(crate::state::ERROR_MODE, mode ^ 1); Ok(0) }
+        // ProcessWorkingSetWatch, only of this process.
+        15 => if p == 0 { crate::k_memory::watch_working_set(s) } else { Ok(ACCESS_DENIED) },
         // ProcessInstrumentationCallback: an address, or since Windows 10 a structure of a version, a reserved word and the address.
         // Only for another process is a privilege needed, which no program has here. See `dispatch::instrumented`.
         40 => {
             let at = match size & 0xFFFFFFFF { 8 => s.r64(from)?, 16 => s.r64(from + 8)?, _ => return Ok(0xC0000004) };
             if size & 0xFFFFFFFF == 16 && s.r64(from)? != 0 { return Ok(INVALID_PARAMETER); }
-            if crate::door::process(s, h) != Ok(0) { return Ok(0xC0000061); }
+            if p != 0 { return Ok(0xC0000061); }
             s.set_p(crate::state::INSTRUMENT, at);
             Ok(0)
         }

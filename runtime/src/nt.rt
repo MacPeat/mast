@@ -454,6 +454,8 @@ pub fn NtQueryVirtualMemory<S: Sys>(s: &S, handle: u64, at: u64, class: u64, to:
     let p = match door::process(s, handle) { Ok(p) => p, Err(e) => return Ok(e) };
     // MemoryRegionInformation, which QueryVirtualMemoryInformation gives too.
     if class & 0xFFFFFFFF == 3 { return region_information(s, p, at, to, size, got); }
+    // MemoryWorkingSetExInformation. The addresses are in the array itself.
+    if class & 0xFFFFFFFF == 4 && p == 0 { return crate::k_memory::working_set_ex(s, to, size, got); }
     // MemoryMappedFilenameInformation, a UNICODE_STRING and its text, which GetMappedFileName gives too. Partial: only of this process's images.
     if class & 0xFFFFFFFF == 2 && p == 0 {
         let Some(m) = module::containing(s, at) else { return Ok(INVALID_ADDRESS); };
@@ -939,6 +941,7 @@ pub fn NtQueryInformationProcess<S: Sys>(s: &S, handle: u64, class: u64, to: u64
         }
         // ProcessDebugPort: all bits with a debugger.
         7 => word(&mut b, if crate::debug::on(s) { 0xFFFFFFFFFFFFFFFF } else { 0 }),
+        15 | 42 => return crate::k_memory::working_set_changes(s, to, size & 0xFFFFFFFF, got, class == 42),
         // The PEB of a 32-bit program under 64-bit Windows, or 0.
         26 => word(&mut b, if s.narrow() { crate::narrow_process::peb(s) } else { 0 }),
         // ProcessDebugObjectHandle: no handle, how long one is, and STATUS_PORT_NOT_SET.

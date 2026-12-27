@@ -106,9 +106,13 @@ pub fn K32QueryWorkingSet<S: Sys>(s: &S, h: u64, to: u64, size: u64) -> Answer {
 /// its protection, 15 shared.
 pub fn K32QueryWorkingSetEx<S: Sys>(s: &S, h: u64, list: u64, size: u64) -> Answer {
     if let Err(e) = own(s, h) { return refuse(s, e); }
+    let r = working_set_ex(s, list, size & 0xFFFFFFFF, 0)?;
+    if r == SUCCESS { Ok(1) } else { fail(s, 24) }
+}
+pub fn working_set_ex<S: Sys>(s: &S, list: u64, size: u64, got: u64) -> Answer {
     let word = s.word(list);
-    let count = (size & 0xFFFFFFFF) / (2 * word);
-    if count == 0 { return fail(s, 24); }
+    let count = size / (2 * word);
+    if count == 0 { return Ok(INFO_LENGTH_MISMATCH); }
     let p = s.span(list, 2 * word * count, WRITE)?;
     let mut i = 0u64;
     while i < count {
@@ -119,7 +123,66 @@ pub fn K32QueryWorkingSetEx<S: Sys>(s: &S, h: u64, list: u64, size: u64) -> Answ
         s.wp(p + 2 * word * i + word, value)?;
         i += 1;
     }
-    Ok(1)
+    // The native service counts the whole buffer. A 32-bit caller gets the size of the complete entries.
+    s.wantp(got, if word == 4 { 2 * word * count } else { size })?;
+    Ok(SUCCESS)
+}
+
+// ProcessWorkingSetWatch. One buffer for the process: the count, then instruction, page and thread for each entry.
+// The count includes pages that didn't fit. A successful query empties it.
+const WATCH_ROOM: u64 = 4095;
+pub fn watch_working_set<S: Place>(s: &S) -> Answer {
+    if s.p(WORKING_WATCH) != 0 { return Ok(0xC0000048); } // STATUS_PORT_ALREADY_SET
+    let w = keep(8 + 24 * WATCH_ROOM);
+    if w == 0 { return Ok(NO_MEMORY); }
+    s.set_p(WORKING_WATCH, w);
+    Ok(SUCCESS)
+}
+/// As in QueryWorkingSet, a page enters on commit. Partial: the instruction is the guest's at the service,
+/// as the host doesn't report faults that bring pages into memory.
+pub fn entered_working_set<S: Place>(s: &S, at: u64, end: u64) {
+    let w = s.p(WORKING_WATCH);
+    if w == 0 || s.t(RIP) == 0 { return; }
+    let end = if s.narrow() { least(end, s.p(NARROW)) } else { end };
+    if at >= end { return; }
+    let (n, pc, thread) = (peek(w), s.t(RIP), s.t(THREAD_ID));
+    let whole = n + (end - at) / PAGE;
+    let mut i = n;
+    while i < least(whole, WATCH_ROOM) {
+        poke(w + 8 + 24 * i, pc);
+        poke(w + 16 + 24 * i, at + PAGE * (i - n));
+        poke(w + 24 + 24 * i, thread);
+        i += 1;
+    }
+    poke(w, whole);
+}
+pub fn working_set_changes<S: Sys>(s: &S, to: u64, size: u64, got: u64, extended: bool) -> Answer {
+    let w = s.p(WORKING_WATCH);
+    if w == 0 { return Ok(UNSUCCESSFUL); }
+    let word = s.word(to);
+    let count = least(peek(w), WATCH_ROOM);
+    if count == 0 && word == 8 { return Ok(NO_MORE_ENTRIES); }
+    let stride = if extended { 4 * word } else { 2 * word };
+    let need = stride * (count + 1);
+    if size < need { s.want32(got, need)?; return Ok(BUFFER_TOO_SMALL); }
+    s.span(to, need, WRITE)?;
+    let mut i = 0u64;
+    while i < count {
+        let p = to + stride * i;
+        s.wp(p, peek(w + 8 + 24 * i))?;
+        s.wp(p + word, peek(w + 16 + 24 * i))?;
+        if extended {
+            s.wp(p + 2 * word, peek(w + 24 + 24 * i))?;
+            s.wp(p + 3 * word, 0)?;
+        }
+        i += 1;
+    }
+    // A null instruction ends the list. Its second word counts the pages lost.
+    s.clear(to + need - stride, stride)?;
+    s.wp(to + need - stride + word, peek(w) - count)?;
+    s.want32(got, need)?;
+    poke(w, 0);
+    Ok(SUCCESS)
 }
 
 /// K32GetMappedFileNameW: the file behind an address, by its device: that of an image. Partial: a view of a file
