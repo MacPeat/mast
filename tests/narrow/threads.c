@@ -100,6 +100,30 @@ static void fibers(void) {
     say("fibers %u, data %d, own %d, freed %u %u, right %d, back %d\r\n", (DWORD)sum, data == MARK, same, after, freed, right, ConvertFiberToThread());
 }
 
+static DWORD WINAPI own_id(void *given) { (void)given; return GetCurrentThreadId(); }
+static BOOL thread_id(SIZE_T words) {
+    typedef LONG (WINAPI *Create)(HANDLE *, DWORD, void *, HANDLE, LPTHREAD_START_ROUTINE, void *, DWORD, SIZE_T, SIZE_T, SIZE_T, void *);
+    Create create = (void *)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtCreateThreadEx");
+    SIZE_T id[3] = { 0, 0, GUARD }, length[2] = { 0, GUARD };
+    SIZE_T list[5] = { sizeof list, 0x10003, words * sizeof *id, (SIZE_T)id, (SIZE_T)length };
+    HANDLE t = NULL;
+    if (!create) return FALSE;
+    LONG status = create(&t, SYNCHRONIZE | THREAD_QUERY_INFORMATION | THREAD_SUSPEND_RESUME, NULL, GetCurrentProcess(), own_id, NULL, 1, 0, 0, 0, list);
+    // On Windows 11 only the 64-bit call rejects the wrong size for a CLIENT_ID.
+    BOOL wrong = sizeof(void *) == 8 && words != 2;
+    if (status) return wrong && status == (LONG)0xC000000D && !t && !id[0] && !id[1] && !length[0];
+    DWORD n = GetThreadId(t), code = 0;
+    HANDLE other = OpenThread(THREAD_QUERY_INFORMATION, FALSE, (DWORD)id[1]);
+    ResumeThread(t);
+    WaitForSingleObject(t, 5000);
+    GetExitCodeThread(t, &code);
+    BOOL right = !wrong && id[0] == GetCurrentProcessId() && id[1] == n && other && GetThreadId(other) == n && code == n &&
+        length[0] == 2 * sizeof *id && id[2] == GUARD && length[1] == GUARD;
+    if (other) CloseHandle(other);
+    CloseHandle(t);
+    return right;
+}
+
 static ULONG_PTR told;
 static void CALLBACK apc(ULONG_PTR given) { told += given; }
 static HANDLE ready;
@@ -259,6 +283,7 @@ void start(void) {
     }
     pool();
     fibers();
+    say("thread id %d, short %d, long %d\r\n", thread_id(2), thread_id(1), thread_id(3));
     apcs();
     lists();
     memory();
