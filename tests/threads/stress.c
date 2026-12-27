@@ -561,6 +561,46 @@ static int waitable_timers(void) {
 // Completion ports: packets between threads, a timeout, several at once, and a file's operations.
 static HANDLE port;
 static volatile LONG64 port_sum;
+static HANDLE waiting_on_port;
+static OVERLAPPED *port_result;
+static DWORD WINAPI wait_on_port(void *arg) {
+    DWORD bytes;
+    SetEvent(waiting_on_port);
+    return GetQueuedCompletionStatus(port, &bytes, arg, &port_result, 5000) ? 0 : GetLastError();
+}
+// A suspended waiter can't write the results yet. A key that went away during the wait costs one packet.
+static int port_wait(void) {
+    port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+    waiting_on_port = CreateEventW(NULL, FALSE, FALSE, NULL);
+    ULONG_PTR *key = VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    CHECK(port && waiting_on_port && key, "port setup");
+    HANDLE h = start(wait_on_port, key);
+    CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no waiter");
+    Sleep(50);
+    CHECK(SuspendThread(h) == 0, "suspend the waiter");
+    CONTEXT c = { .ContextFlags = CONTEXT_CONTROL };
+    CHECK(GetThreadContext(h, &c), "the waiter didn't stop");
+    OVERLAPPED o = { 0 };
+    CHECK(PostQueuedCompletionStatus(port, 7, 11, &o), "post to the waiter");
+    Sleep(50);
+    BOOL untouched = *key == 0 && port_result == NULL;
+    CHECK(ResumeThread(h) == 1 && WaitForSingleObject(h, 5000) == 0, "resume the waiter");
+    CloseHandle(h);
+    CHECK(untouched && *key == 11 && port_result == &o, "completion while suspended");
+    h = start(wait_on_port, key);
+    CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no second waiter");
+    Sleep(50);
+    DWORD old, code;
+    CHECK(VirtualProtect(key, 4096, PAGE_NOACCESS, &old), "protect the key");
+    CHECK(PostQueuedCompletionStatus(port, 8, 12, &o), "post with no key");
+    CHECK(WaitForSingleObject(h, 5000) == 0 && GetExitCodeThread(h, &code), "second waiter didn't end");
+    CHECK(code == ERROR_NOACCESS && port_result == NULL, "bad key gave %lu", code);
+    ULONG_PTR other;
+    CHECK(!GetQueuedCompletionStatus(port, &code, &other, &port_result, 0) && GetLastError() == WAIT_TIMEOUT, "packet left over");
+    VirtualFree(key, 0, MEM_RELEASE);
+    CloseHandle(h); CloseHandle(waiting_on_port); CloseHandle(port);
+    return 1;
+}
 static DWORD WINAPI port_worker(void *arg) {
     for (;;) {
         DWORD bytes; ULONG_PTR key; OVERLAPPED *ov;
@@ -832,7 +872,7 @@ static const struct { const char *name; int (*run)(void); } checks[] = {
     { "crt_threads", crt_threads }, { "code_under_threads", code_under_threads }, { "many_threads", many_threads },
     { "waitable_timers", waitable_timers }, { "completion_ports", completion_ports }, { "vista_pool", vista_pool },
     { "legacy_pool", legacy_pool }, { "fiber_switches", fiber_switches }, { "contexts", contexts },
-    { "thread_details", thread_details },
+    { "thread_details", thread_details }, { "port_wait", port_wait },
 };
 
 int main(int argc, char **argv) {

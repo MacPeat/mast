@@ -300,6 +300,11 @@ fn wait_in<S: Sys>(s: &S, list: u64, count: u64, all: bool, end: u64, alertable:
         poke32(s.thread() + WAKE, 0);
         if !on { on = true; enlist(s, list, count, true); }
         s.block(s.thread() + WAKE, units);
+        // A suspended waiter must not take the packet until it resumes. Leave the wait before ending the thread.
+        while s.t(SUSPENDED) != 0 && s.t(TERMINATING) == 0 {
+            poke32(s.thread() + WAKE, 0);
+            if s.t(SUSPENDED) != 0 { s.block(s.thread() + WAKE, FOREVER); }
+        }
         if s.t(TERMINATING) != 0 { leave(s, list, count, on, false); }
         crate::threads::check_end(s);
     };
