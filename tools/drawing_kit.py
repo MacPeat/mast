@@ -289,7 +289,7 @@ class Page:
                 self.block(at, self.y + 3, room * low / most, 14)
                 if high > low:
                     self.frame(at + room * low / most, self.y + 3, room * (high - low) / most, 14, 'path')
-                self.text(at + room * high / most + 9, self.y + 15, ('%g to %g %s' % (low, high, unit)) if high > low else '%g %s' % (low, unit), 13)
+                self.text(at + room * high / most + 9, self.y + 15, ('%g to %g %s' % (low, high, unit)) if high > low else '%.2f\u00d7' % low if unit == '\u00d7' else '%g %s' % (low, unit), 13)
                 self.y += h
             self.y += 12
 

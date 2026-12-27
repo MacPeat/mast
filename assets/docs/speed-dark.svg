@@ -1,40 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 344" width="860" height="344" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 368" width="860" height="368" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
 <title>Translated code beside native code</title>
 <rect width="100%" height="100%" fill="#0d1117"/>
 <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1,1 L8,5 L1,9" fill="none" stroke="#8f9bff" stroke-width="1.6"/></marker></defs>
 <text x="8" y="22" font-size="14" fill="#e8eaf0" font-weight="600">Time for the same work, native code = 1</text>
 <text x="8" y="48" font-size="13" fill="#9ba1af">Integers</text>
-<rect x="258" y="37" width="123.2" height="14" fill="#8f9bff"/>
-<text x="390.2" y="49" font-size="13" fill="#e8eaf0">0.88 ×</text>
+<rect x="258" y="37" width="212.1" height="14" fill="#8f9bff"/>
+<text x="479.1" y="49" font-size="13" fill="#e8eaf0">1.01×</text>
 <text x="8" y="72" font-size="13" fill="#9ba1af">Doubles</text>
-<rect x="258" y="61" width="134.4" height="14" fill="#8f9bff"/>
-<text x="401.4" y="73" font-size="13" fill="#e8eaf0">0.96 ×</text>
+<rect x="258" y="61" width="210" height="14" fill="#8f9bff"/>
+<text x="477" y="73" font-size="13" fill="#e8eaf0">1.00×</text>
 <text x="8" y="96" font-size="13" fill="#9ba1af">Branches</text>
-<rect x="258" y="85" width="138.6" height="14" fill="#8f9bff"/>
-<text x="405.6" y="97" font-size="13" fill="#e8eaf0">0.99 ×</text>
+<rect x="258" y="85" width="214.2" height="14" fill="#8f9bff"/>
+<text x="481.2" y="97" font-size="13" fill="#e8eaf0">1.02×</text>
 <text x="8" y="120" font-size="13" fill="#9ba1af">Locked addition</text>
-<rect x="258" y="109" width="138.6" height="14" fill="#8f9bff"/>
-<text x="405.6" y="121" font-size="13" fill="#e8eaf0">0.99 ×</text>
+<rect x="258" y="109" width="210" height="14" fill="#8f9bff"/>
+<text x="477" y="121" font-size="13" fill="#e8eaf0">1.00×</text>
 <text x="8" y="144" font-size="13" fill="#9ba1af">Ten threads</text>
-<rect x="258" y="133" width="142.8" height="14" fill="#8f9bff"/>
-<text x="409.8" y="145" font-size="13" fill="#e8eaf0">1.02 ×</text>
+<rect x="258" y="133" width="216.3" height="14" fill="#8f9bff"/>
+<text x="483.3" y="145" font-size="13" fill="#e8eaf0">1.03×</text>
 <text x="8" y="168" font-size="13" fill="#9ba1af">A small call</text>
-<rect x="258" y="157" width="148.4" height="14" fill="#8f9bff"/>
-<text x="415.4" y="169" font-size="13" fill="#e8eaf0">1.06 ×</text>
+<rect x="258" y="157" width="212.1" height="14" fill="#8f9bff"/>
+<text x="479.1" y="169" font-size="13" fill="#e8eaf0">1.01×</text>
 <text x="8" y="192" font-size="13" fill="#9ba1af">Following pointers</text>
-<rect x="258" y="181" width="154" height="14" fill="#8f9bff"/>
-<text x="421" y="193" font-size="13" fill="#e8eaf0">1.1 ×</text>
+<rect x="258" y="181" width="216.3" height="14" fill="#8f9bff"/>
+<text x="483.3" y="193" font-size="13" fill="#e8eaf0">1.03×</text>
 <text x="8" y="216" font-size="13" fill="#9ba1af">Writing memory</text>
-<rect x="258" y="205" width="224" height="14" fill="#8f9bff"/>
-<text x="491" y="217" font-size="13" fill="#e8eaf0">1.6 ×</text>
-<text x="8" y="240" font-size="13" fill="#9ba1af">Floats in vectors</text>
-<rect x="258" y="229" width="225.4" height="14" fill="#8f9bff"/>
-<text x="492.4" y="241" font-size="13" fill="#e8eaf0">1.61 ×</text>
-<text x="8" y="264" font-size="13" fill="#9ba1af">Reading memory</text>
-<rect x="258" y="253" width="233.8" height="14" fill="#8f9bff"/>
-<text x="500.8" y="265" font-size="13" fill="#e8eaf0">1.67 ×</text>
-<text x="8" y="288" font-size="13" fill="#9ba1af">A call by pointer</text>
-<rect x="258" y="277" width="393.4" height="14" fill="#8f9bff"/>
-<text x="660.4" y="289" font-size="13" fill="#e8eaf0">2.81 ×</text>
-<text x="8" y="310" font-size="13" fill="#9ba1af">Shorter is faster. One C file, compiled for x86-64 and run in Mast, and compiled for arm64 and run by itself. On an M6.</text>
+<rect x="258" y="205" width="212.1" height="14" fill="#8f9bff"/>
+<text x="479.1" y="217" font-size="13" fill="#e8eaf0">1.01×</text>
+<text x="8" y="240" font-size="13" fill="#9ba1af">Reading memory</text>
+<rect x="258" y="229" width="218.4" height="14" fill="#8f9bff"/>
+<text x="485.4" y="241" font-size="13" fill="#e8eaf0">1.04×</text>
+<text x="8" y="264" font-size="13" fill="#9ba1af">AVX2</text>
+<rect x="258" y="253" width="212.1" height="14" fill="#8f9bff"/>
+<text x="479.1" y="265" font-size="13" fill="#e8eaf0">1.01×</text>
+<text x="8" y="288" font-size="13" fill="#9ba1af">Floats, shuffled</text>
+<rect x="258" y="277" width="247.8" height="14" fill="#8f9bff"/>
+<text x="514.8" y="289" font-size="13" fill="#e8eaf0">1.18×</text>
+<text x="8" y="312" font-size="13" fill="#9ba1af">A call by pointer</text>
+<rect x="258" y="301" width="394.8" height="14" fill="#8f9bff"/>
+<text x="661.8" y="313" font-size="13" fill="#e8eaf0">1.88×</text>
+<text x="8" y="334" font-size="13" fill="#9ba1af">Shorter is faster. One C file, compiled for x86-64 and run in Mast, and compiled for arm64 and run by itself. On an M6.</text>
 </svg>

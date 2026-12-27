@@ -2,11 +2,11 @@
 
 # Speed
 
-**Much of a program's own code runs as fast in Mast as native code does.** Calls through pointers and memory cost more. All numbers are from an M6.
+**Much of a program's own code runs as fast in Mast as native code does.** Calls through pointers cost more. All numbers are from an M6.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/docs/speed-dark.svg">
-  <img src="../assets/docs/speed-light.svg" width="100%" alt="Translated code beside native code, as times for the same work with native code at 1. Integers 0.88, doubles 0.96, branches and locked additions 0.99, ten threads 1.02, a call of a small function 1.06, following pointers 1.10, writing memory 1.60, floats in vectors 1.61, reading memory 1.67, a call through a pointer 2.81.">
+  <img src="../assets/docs/speed-light.svg" width="100%" alt="Translated code beside native code, as times for the same work with native code at 1. Doubles and locked additions 1.00, integers, small calls, writing memory and AVX2 1.01, branches 1.02, ten threads and following pointers 1.03, reading memory 1.04, shuffled floats 1.18, a call through a pointer 1.88.">
 </picture>
 
 ## Calls of Windows
