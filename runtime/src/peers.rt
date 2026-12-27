@@ -258,13 +258,26 @@ pub fn CreateToolhelp32Snapshot<S: Sys>(s: &S, flags: u64, process: u64) -> Answ
     }
     // The session's records, by name.
     let (names, size) = match s.session() { Ok(folder) => s.list(folder).unwrap_or((0, 0)), Err(_) => (0, 0) };
-    let mut most = 4 + s.p(THREAD_COUNT) + s.p(MODULE_COUNT);
+    // Both lists, ours and a door's, start at the newest thread. Windows 11 gives the oldest first.
+    // Take ours before asking the other processes, while no thread can come or go.
+    let mut n = 0u64;
+    if flags & 4 != 0 {
+        let mut t = s.p(THREADS);
+        while t != 0 { n += 1; t = peek(t + NEXT_THREAD); }
+    }
+    let mut most = 4 + n + s.p(MODULE_COUNT);
     let mut m = others.0;
     while m < others.1 { most += 1; m = crate::door::next_module(m); }
     let mut i = 0u64;
     while i < size { if peek8(names + i + 1) == 114 { most += 2; } i += 1 + crate::own::size_of_text(names + i + 1) + 1; }
     let mut list = keep(ENTRY_SIZE * most);
-    let mut n = 0u64;
+    let mut k = n;
+    let mut t = s.p(THREADS);
+    while k != 0 {
+        k -= 1;
+        add(list, k, KIND_THREAD, peek(t + THREAD_ID), me, 0, 0, 0, 0, Wide { at: 0, count: 0 });
+        t = peek(t + NEXT_THREAD);
+    }
     if flags & 2 != 0 {
         add(list, n, KIND_PROCESS, 0, 0, 0, 1, 0, 0, crate::own::ascii(s, b"[System Process]"));
         add(list, n + 1, KIND_PROCESS, 4, 0, 0, 1, 0, 0, crate::own::ascii(s, b"System"));
@@ -293,22 +306,18 @@ pub fn CreateToolhelp32Snapshot<S: Sys>(s: &S, flags: u64, process: u64) -> Answ
                         give_back(list);
                         list = wider;
                         most += count;
-                        let mut k = 0u64;
-                        while k < count { add(list, n, KIND_THREAD, if at == 0 { number + 4 } else { peek(at + 8 * k) }, number, 0, 0, 0, 0, Wide { at: 0, count: 0 }); n += 1; k += 1; }
+                        let mut k = count;
+                        while k != 0 {
+                            k -= 1;
+                            add(list, n, KIND_THREAD, if at == 0 { number + 4 } else { peek(at + 8 * k) }, number, 0, 0, 0, 0, Wide { at: 0, count: 0 });
+                            n += 1;
+                        }
                     }
                 }
                 if o > 1 { object::release(s, o); }
             }
         }
         i += 1 + length + 1;
-    }
-    if flags & 4 != 0 {
-        let mut t = s.p(THREADS);
-        while t != 0 && n < most {
-            add(list, n, KIND_THREAD, peek(t + THREAD_ID), me, 0, 0, 0, 0, Wide { at: 0, count: 0 });
-            n += 1;
-            t = peek(t + NEXT_THREAD);
-        }
     }
     let mut m = others.0;
     while m < others.1 && n < most {
