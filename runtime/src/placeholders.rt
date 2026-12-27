@@ -94,7 +94,7 @@ fn allocate<S: Sys>(s: &S, process: u64, at: u64, size: u64, kind: u64, protect:
 pub fn VirtualAlloc2<S: Sys>(s: &S, process: u64, at: u64, size: u64, kind: u64, protect: u64, more: u64, count: u64) -> Answer {
     // No process is this one.
     match allocate(s, if process == 0 { CURRENT } else { process }, at, size, kind, protect, more, count)? {
-        Ok((at, whole)) => { if kind & 0x200000 != 0 { crate::k_memory::watch(s, at, whole); } Ok(at) }
+        Ok((at, _)) => Ok(at),
         Err(e) => k_base::refuse(s, e),
     }
 }
