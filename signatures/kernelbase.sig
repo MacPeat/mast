@@ -111,6 +111,7 @@ IsWow64Process bool(handle,ptr) implemented
 module k_base synchapi
 Sleep void(u32) implemented
 SleepEx u32(u32,bool) implemented
+BaseGetNamedObjectDirectory status(ptr) partial -
 CreateEventW handle(ptr,bool,bool,wstr) partial
 CreateEventA handle(ptr,bool,bool,str) partial
 CreateEventExW handle(ptr,wstr,u32,u32) partial

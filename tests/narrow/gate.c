@@ -131,6 +131,18 @@ void start(void) {
     ((LONG (WINAPI *)(HANDLE *, DWORD, void *, ULONG))GetProcAddress((HMODULE)image, "NtCreateDebugObject"))(&again, 0x1F000F, NULL, 0);
     LONG over = ((Query)GetProcAddress((HMODULE)image, "NtQueryObject"))(again, 2, type, sizeof type, type + sizeof(void *) / 4);
     say("the length in the answer: %08x, %d\n", over, type[sizeof(void *) / 4] == (sizeof(void *) == 8 ? 128 : 120));
+    // Both DLLs give the same directory of named objects.
+    typedef LONG (WINAPI *Directory)(HANDLE *);
+    Directory get = (Directory)GetProcAddress(GetModuleHandleA("kernel32.dll"), "BaseGetNamedObjectDirectory");
+    Directory other = (Directory)GetProcAddress(GetModuleHandleA("kernelbase.dll"), "BaseGetNamedObjectDirectory");
+    Query info = (Query)GetProcAddress((HMODULE)image, "NtQueryObject");
+    HANDLE a = NULL, b = NULL;
+    DWORD flags = 0, rights[14] = { 0 };
+    if (get && other && !get(&a) && !other(&b) && GetHandleInformation(a, &flags) && !info(a, 0, rights, sizeof rights, NULL)) {
+        int named = !info(a, 1, type, sizeof type, NULL) && !lstrcmpW(*(WCHAR **)(type + sizeof(void *) / 4), L"\\Sessions\\1\\BaseNamedObjects");
+        int directory = !info(a, 2, type, sizeof type, NULL) && !lstrcmpW(*(WCHAR **)(type + sizeof(void *) / 4), L"Directory");
+        say("named objects: same %d, flags %x, access %x, name %d, directory %d\n", a == b, flags, rights[1], named, directory);
+    }
     base = 0;
     for (int i = 0; i < 20000; i++) { c.number = close; c.a[0] = 0x12344; enter(&c); base += (DWORD)c.result == 0xC0000008; }
     say("%d of 20000\n", base);
