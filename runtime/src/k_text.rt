@@ -592,14 +592,18 @@ pub fn zone_values<S: Sys>(s: &S, key: u64) {
     b.wide(zone_called(s));
     b.unit(0);
     put(b"TimeZoneKeyName", 1, b.at, b.size);
-    for (name, at) in [(b"StandardName" as &[u8], 4u64), (b"DaylightName", 88)].iter() {
+    let mut at = 4u64;
+    while at <= 88 {
         let mut n = 0u64;
-        while n < 31 && peek16(p + *at + 2 * n) != 0 { n += 1; }
-        put(*name, 1, p + *at, 2 * n + 2);
+        while n < 31 && peek16(p + at + 2 * n) != 0 { n += 1; }
+        if at == 4 { put(b"StandardName", 1, p + at, 2 * n + 2); } else { put(b"DaylightName", 1, p + at, 2 * n + 2); }
+        at += 84;
     }
-    for (name, at, kind, size) in [(b"Bias" as &[u8], 0u64, 4u64, 4u64), (b"StandardBias", 84, 4, 4), (b"DaylightBias", 168, 4, 4), (b"StandardStart", 68, 3, 16), (b"DaylightStart", 152, 3, 16)].iter() {
-        put(*name, *kind, p + *at, *size);
-    }
+    put(b"Bias", 4, p, 4);
+    put(b"StandardBias", 4, p + 84, 4);
+    put(b"DaylightBias", 4, p + 168, 4);
+    put(b"StandardStart", 3, p + 68, 16);
+    put(b"DaylightStart", 3, p + 152, 16);
     let n = scratch(s, 8);
     poke(n, bias & 0xFFFFFFFF);
     put(b"ActiveTimeBias", 4, n, 4);
