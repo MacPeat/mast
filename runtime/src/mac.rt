@@ -54,9 +54,16 @@ pub fn large(size: u64) -> u64 { host::mmap(0, size, READ_WRITE, PRIVATE | NORES
 impl Vm for Mac {
     fn commit(&self, at: u64, size: u64) -> bool { host::mprotect(at, size, READ_WRITE) & 0xFFFFFFFF == 0 }
     fn decommit(&self, at: u64, size: u64) { reserve(at, size); }
+    fn touched(&self, at: u64, size: u64, to: u64) {
+        let good = host::mincore(at, size, to) & 0xFFFFFFFF == 0;
+        // 0x80 says that the memory is no file's. All else is of a page that is there, or that the Mac put away.
+        let mut i = 0u64;
+        while i < size / 4096 { poke8(to + i, if good { peek8(to + i) & 0x7F } else { 1 }); i += 1; }
+    }
     fn renew(&self, at: u64, size: u64) { host::mmap(at, size, READ_WRITE, PRIVATE | FIXED | NORESERVE | ANONYMOUS, FAILED, 0); }
     fn breaks(&self, list: u64, count: u64) { if !self.arm() { host::x86_breaks(self.thread, list, count); } }
     fn forget_code(&self, at: u64, size: u64) { if self.arm() { crate::arm::forget(self, at, size); } else { host::x86_forget(self.thread, at, size); } }
+    fn rights(&self, at: u64, size: u64, value: u64) -> bool { !self.arm() && host::x86_rights(self.thread, at, size, value) != 0 }
     fn guard(&self, at: u64, size: u64, value: u64) {
         // Translated code looks at a table of its own first.
         if !self.arm() { host::x86_plain(self.thread, at, size); return; }
@@ -96,9 +103,10 @@ impl Vm for Mac {
         self.tell(b.at, b.size);
     }
     fn loaded_images(&self, from: u64) { crate::translations::loaded_later(self, from); }
-    fn map_file(&self, at: u64, size: u64, file: u64, offset: u64, shared: bool) -> bool {
-        // MAP_SHARED.
-        host::mmap(at, size, READ_WRITE, if shared { 1 } else { PRIVATE } | FIXED, file, offset) == at
+    fn hash_image(&self, base: u64, size: u64, to: u64) -> bool { crate::translations::hash_image(self, base, size, to) }
+    fn map_file(&self, at: u64, size: u64, file: u64, offset: u64, how: u64) -> bool {
+        // MAP_SHARED. A file that is open for reading only can't be mapped so with PROT_WRITE.
+        host::mmap(at, size, if how == vm::VIEW_READS { 1 } else { READ_WRITE }, if how == vm::VIEW_OWN { PRIVATE } else { 1 } | FIXED, file, offset) == at
     }
     // MS_SYNC.
     fn flush_view(&self, at: u64, size: u64) -> bool {
@@ -141,8 +149,28 @@ fn stat_at(b: u64) -> Stat {
 const BENEATH: u64 = 0x1000 | 0x1000000;
 const AT_BENEATH: u64 = 0x2000;
 const AT_FOLDER: u64 = 0x80;
+const AT_ITSELF: u64 = 0x20;
+/// The kind of a link.
+const LINK_KIND: u64 = 10;
+/// What is told of a link itself: no size, and that it is one.
+fn as_link(stat: Stat, folder: bool) -> Stat {
+    let mut stat = stat;
+    stat.kind = if folder { FOLDER } else { PLAIN };
+    stat.size = 0;
+    stat.allocated = 0;
+    stat.flags = stat.flags & 0xFFFFFFFF & !crate::file::HAS_MORE | crate::file::LINK;
+    stat.writable = true;
+    stat
+}
 
 fn zero_ended(text: &[u8], to: u64) { for i in 0..text.len() { poke8(to + i as u64, text[i] as u64); } poke8(to + text.len() as u64, 0); }
+
+/// The attributes of Windows' that the Mac has no flag for, above the flags that it has.
+fn more(s: &Mac, file: u64) -> u64 {
+    let b = scratch(s, 8);
+    poke(b, 0);
+    if s.attribute(file, crate::file::MORE, b, 4) == Ok(4) { peek32(b) << 32 } else { 0 }
+}
 
 impl Fs for Mac {
     fn open(&self, root: u64, path: u64, flags: u64) -> Done { done32(host::openat(root, path, flags | BENEATH, 0o644)) }
@@ -186,21 +214,57 @@ impl Fs for Mac {
     fn stat(&self, root: u64, path: u64) -> Result<Stat, u64> {
         let b = scratch(self, 144);
         done32(host::fstatat(root, path, b, AT_BENEATH))?;
-        Ok(stat_at(b))
+        let mut stat = stat_at(b);
+        if stat.flags & crate::file::HAS_MORE != 0 {
+            if let Ok(file) = self.open(root, path, 0) { stat.flags |= more(self, file); self.close(file); }
+        }
+        Ok(stat)
+    }
+    fn stat_itself(&self, root: u64, path: u64) -> Result<Stat, u64> {
+        let b = scratch(self, 144);
+        done32(host::fstatat(root, path, b, AT_BENEATH | AT_ITSELF))?;
+        let mut stat = stat_at(b);
+        if stat.kind == LINK_KIND {
+            // Whether it leads to a folder is told also where no path of a program's may follow it, and no more than that.
+            let folder = host::fstatat(root, path, b, 0) & 0xFFFFFFFF == 0 && stat_at(b).kind == FOLDER;
+            return Ok(as_link(stat, folder));
+        }
+        if stat.flags & crate::file::HAS_MORE != 0 {
+            if let Ok(file) = self.open(root, path, 0) { stat.flags |= more(self, file); self.close(file); }
+        }
+        Ok(stat)
+    }
+    fn link_text(&self, path: u64) -> Done {
+        let to = scratch(self, 1032);
+        let n = done(host::readlink(path, to, 1024))?;
+        poke8(to + n, 0);
+        Ok(to)
     }
     fn stat_open(&self, file: u64) -> Result<Stat, u64> {
         let b = scratch(self, 144);
         done32(host::fstat(file, b))?;
-        Ok(stat_at(b))
+        let mut stat = stat_at(b);
+        // One that was opened itself. `file::facts` knows whether it leads to a folder.
+        if stat.kind == LINK_KIND { return Ok(as_link(stat, false)); }
+        if stat.flags & crate::file::HAS_MORE != 0 { stat.flags |= more(self, file); }
+        Ok(stat)
     }
     fn resize(&self, file: u64, size: u64) -> Done { done32(host::ftruncate(file, size)) }
+    fn punch(&self, file: u64, from: u64, size: u64) -> Done {
+        let b = scratch(self, 24);
+        poke(b, 0);
+        poke(b + 8, from);
+        poke(b + 16, size);
+        // F_PUNCHHOLE.
+        done32(host::fcntl(file, 99, b))
+    }
     fn flush(&self, file: u64) -> Done { done32(host::fsync(file)) }
     fn make_folder(&self, root: u64, path: u64) -> Done { done32(host::mkdirat(root, path, 0o755)) }
     fn remove(&self, root: u64, path: u64, folder: bool) -> Done {
         done32(host::unlinkat(root, path, AT_BENEATH | if folder { AT_FOLDER } else { 0 }))
     }
     fn rename(&self, root: u64, from: u64, to_root: u64, to: u64) -> Done { done32(host::renameat(root, from, to_root, to)) }
-    fn link(&self, root: u64, from: u64, to_root: u64, to: u64) -> Done { done32(host::linkat(root, from, to_root, to, 0)) }
+    fn link(&self, root: u64, from: u64, to_root: u64, to: u64) -> Done { done32(host::linkat(root, from, to_root, to, 0x40)) } // AT_SYMLINK_FOLLOW
     fn name_in_folder(&self, root: u64, path: u64) -> Option<u64> {
         let b = scratch(self, 768);
         if host::name_at(root, path, b) == 0 { None } else { Some(b) }
@@ -233,6 +297,11 @@ impl Fs for Mac {
         put_time(b + 16, written);
         done32(host::futimens(file, b))
     }
+    fn set_born(&self, file: u64, created: u64) -> Done {
+        let b = scratch(self, 16);
+        put_time(b, created);
+        done32(host::set_born(file, b))
+    }
     fn attribute(&self, file: u64, name: &[u8], to: u64, size: u64) -> Done {
         let n = scratch(self, 128);
         zero_ended(name, n);
@@ -246,7 +315,7 @@ impl Fs for Mac {
     fn terminal(&self, file: u64) -> bool { host::isatty(file) & 0xFFFFFFFF == 1 }
     fn minds_case(&self, file: u64) -> bool { host::fpathconf(file, 11) & 0xFFFFFFFF == 1 } // _PC_CASE_SENSITIVE
     fn set_mode(&self, file: u64, writable: bool) -> Done { done32(host::fchmod(file, if writable { 0o644 } else { 0o444 })) }
-    fn set_flags(&self, file: u64, flags: u64) -> Done { done32(host::fchflags(file, flags)) }
+    fn set_flags(&self, file: u64, flags: u64) -> Done { done32(host::fchflags(file, flags & 0xFFFFFFFF)) }
     fn lock(&self, file: u64, alone: bool) -> bool { host::flock(file, if alone { 2 } else { 1 } | 4) & 0xFFFFFFFF == 0 }
     fn unlock(&self, file: u64) { host::flock(file, 8); }
     fn space(&self, file: u64) -> (u64, u64) {
@@ -386,20 +455,29 @@ impl Machine for Mac {
     fn offline(&self) -> bool { host::mast_offline() != 0 }
     fn report(&self, text: u64, size: u64, told: u64) { host::mast_crash_report(text, size, told); }
     fn event(&self, kind: &[u8], text: u64, size: u64) {
-        let to = self.p(EVENTS);
-        if to == 0 { return; }
         let mut b = Buffer::new(self);
         b.text(kind);
         b.byte(32);
         let mut i = 0u64;
         while i < size { let c = peek8(text + i); b.byte(if c == 10 || c == 13 { 32 } else { c }); i += 1; }
         b.byte(10);
-        host::write(to - 1, b.at, b.size);
+        // Why a program doesn't start, also one that another program of the container starts.
+        // Those kinds begin with `no`.
+        if kind.len() > 4 && kind[0] == 110 && kind[1] == 111 { host::mast_cannot_start(b.at, b.size); }
+        let to = self.p(EVENTS);
+        if to != 0 { host::write(to - 1, b.at, b.size); }
     }
     fn id(&self) -> u64 { crate::child::number_of(host::getpid() & 0xFFFFFFFF) }
     fn processors(&self) -> u64 {
         let (all, wanted) = (system(self, b"hw.logicalcpu") & 0xFFFFFFFF, crate::options::cores(self));
         if wanted != 0 && wanted < all { wanted } else { all }
+    }
+    fn tell_processors(&self, count: u64) { host::tell_processors(count); }
+    fn processor(&self) -> u64 {
+        let at = scratch(self, 8);
+        poke(at, 0);
+        host::pthread_cpu_number_np(at);
+        peek(at)
     }
     fn memory(&self) -> u64 { system(self, b"hw.memsize") }
     fn fact(&self, name: &[u8]) -> u64 { system(self, name) }
@@ -500,6 +578,7 @@ impl Machine for Mac {
         poke(count, words);
         host::host_statistics64(host::mach_host_self() & 0xFFFFFFFF, kind, to, count) & 0xFFFFFFFF == 0
     }
+    fn processor_counts(&self, to: u64, most: u64) -> u64 { host::processor_counts(to, most) }
     fn usage_of(&self, id: u64, to: u64) -> bool {
         fill(to, 0, 176);
         host::proc_pid_rusage(id & 0xFFFFFFFF, 2, to) & 0xFFFFFFFF == 0
@@ -605,9 +684,12 @@ impl Threads for Mac {
     }
     fn wake(&self, at: u64) { self.set_p(WAKES, self.p(WAKES) + 1); host::mast_wake(at); }
     fn exchange(&self, at: u64, size: u64, old: u64, new: u64) -> bool { host::mast_exchange(at, size, old, new) != 0 }
+    fn brief_lock(&self, at: u64) -> bool { host::mast_lock_word(at) != 0 }
+    fn brief_unlock(&self, at: u64) { host::os_unfair_lock_unlock(at); }
     fn folder_begin(&self, kind: u64) -> u64 { host::mast_folder_begin(kind) }
     fn folder_block(&self, folder: u64, data: u64, packed: u64, plain: u64) -> u64 { host::mast_folder_block(folder, data, packed, plain) }
     fn folder_end(&self, folder: u64) { host::mast_folder_end(folder); }
+    fn pack(&self, from: u64, size: u64, to: u64, room: u64) -> u64 { host::mast_pack(from, size, to, room) }
     fn give_way(&self) {
         host::mast_runtime_unlock();
         host::sched_yield();
@@ -658,12 +740,16 @@ impl Children for Mac {
         if host::_NSGetExecutablePath(path, room) & 0xFFFFFFFF != 0 { Err(2) } else { Ok(path) }
     }
     fn real_path(&self, path: u64, to: u64) -> bool { host::realpath(path, to) != 0 }
-    fn wait_for_exit(&self, id: u64) -> u64 {
-        let status = scratch(self, 8);
+    fn wait_for_exit(&self, id: u64, used: u64) -> u64 {
+        // A struct rusage, whose first two parts are seconds and microseconds: of the program, and of the system.
+        let (status, usage) = (scratch(self, 8), scratch(self, 144));
         poke(status, 0);
+        fill(usage, 0, 144);
         loop {
-            let r = host::waitpid(id, status, 0) & 0xFFFFFFFF;
-            if r != 0xFFFFFFFF || number() != 4 { return peek32(status); }
+            let r = host::wait4(id, status, 0, usage) & 0xFFFFFFFF;
+            if r == 0xFFFFFFFF && number() == 4 { continue; }
+            for i in [0u64, 1].iter() { poke(used + 8 * *i, peek(usage + 16 * *i) * 10000000 + peek32(usage + 16 * *i + 8) * 10); }
+            return peek32(status);
         }
     }
     fn spawn(&self, program: u64, arguments: u64, environment: u64, fds: u64, count: u64) -> Done {
@@ -868,15 +954,29 @@ impl Children for Mac {
         !free
     }
     fn take(&self, socket: u64) -> Done {
+        let one = scratch(self, 8);
         let apart = self.t(LOCKS) != 0;
         if apart { host::mast_runtime_unlock(); }
         let r = loop {
-            let r = done32(host::accept(socket, 0, 0));
-            if r != Err(4) { break r; }
+            match done32(host::accept(socket, 0, 0)) {
+                Err(4) => {}
+                // It is one that `take_waiting` looked at. POLLIN.
+                Err(35) => { poke32(one, socket); poke32(one + 4, 1); host::poll(one, 1, 0xFFFFFFFF); }
+                r => break r,
+            }
         };
         if apart { host::mast_runtime_lock(); }
         let fd = r?;
-        prepare_socket(fd);
+        accepted(fd);
+        Ok(fd)
+    }
+    fn take_waiting(&self, socket: u64) -> Done {
+        // F_GETFL, F_SETFL and O_NONBLOCK. Another process may have the same socket and be in `take`, which knows of it.
+        let flags = host::fcntl(socket, 3, 0) & 0xFFFFFFFF;
+        if flags & 4 == 0 { host::fcntl(socket, 4, flags | 4); }
+        let r = loop { let r = done32(host::accept(socket, 0, 0)); if r != Err(4) { break r; } };
+        let fd = r?;
+        accepted(fd);
         Ok(fd)
     }
     fn peer(&self, file: u64) -> u64 {
@@ -909,6 +1009,7 @@ impl Children for Mac {
         host::close(guard);
         answer
     }
+    fn taped(&self) -> bool { host::mast_taped() != 0 }
     fn shares_images(&self) -> bool {
         // A tape has what each process reads itself.
         if host::mast_taped() != 0 { return false; }
@@ -1051,6 +1152,7 @@ impl Net for Mac {
             NET_SERVICE_BY_PORT => Ok(host::getservbyport(a, b)),
             NET_PROTOCOL_BY_NAME => Ok(host::getprotobyname(a)),
             NET_SOCKETS_OF => Ok(host::mast_sockets(a, b, c, d)),
+            NET_FACTS => Ok(host::mast_network(a, b, c, d)),
             NET_PROTOCOL_BY_NUMBER => Ok(host::getprotobynumber(a)),
             NET_TEXT_TO_ADDRESS => Ok(host::inet_pton(a, b, c) & 0xFFFFFFFF),
             NET_ADDRESS_TO_TEXT => { let r = host::inet_ntop(a, b, c, d); if r == 0 { Err(28) } else { Ok(r) } }
@@ -1108,6 +1210,12 @@ fn socket_of(s: &Mac) -> Done {
     Ok(fd)
 }
 /// Not to be passed on, no SIGPIPE, and room for 64 KB each way, as Windows gives a pipe.
+/// A connection that came: on the Mac it doesn't block if the socket that it came to doesn't.
+fn accepted(fd: u64) {
+    let flags = host::fcntl(fd, 3, 0) & 0xFFFFFFFF;
+    if flags & 4 != 0 { host::fcntl(fd, 4, flags & !4); }
+    prepare_socket(fd);
+}
 fn prepare_socket(fd: u64) {
     host::fcntl(fd, 2, 1);
     let v = keep(8);

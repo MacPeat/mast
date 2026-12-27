@@ -70,7 +70,9 @@ for c in x86_64 i686; do
   rm -f "$out/dock.log"
   MAST_DOCK_LOG="$PWD/$out/dock.log" MAST_FULL_SCREEN=window MAST_CONTAINERS="$PWD/$out/containers" timeout 60 "$mast" run "$out/program/dock-$c.exe" || code=$((code + 1))
   want="flash until active|flash no more|flash once|progress 1 0|progress 2 750|mark 32x32|progress 4 750|progress 4 500|progress 0 500|no mark|ramp on|ramp off|"
-  [ "$(tr '\n' '|' < "$out/dock.log")" = "$want" ] || { echo "FAIL: the Dock had $(cat "$out/dock.log")"; code=$((code + 1)); }
+  # With the screen locked no program is in front, which these lines are about.
+  if [[ "$(ioreg -n Root -d1)" == *'"CGSSessionScreenIsLocked"=Yes'* ]]; then echo "the screen is locked, so what the Dock shows isn't tested"
+  else [ "$(tr '\n' '|' < "$out/dock.log")" = "$want" ] || { echo "FAIL: the Dock had $(cat "$out/dock.log")"; code=$((code + 1)); }; fi
   # A window that is minimized and restored at once covers the screen after that.
   $c-w64-mingw32-gcc -O1 -Wall "$here/again.c" -o "$out/program/again-$c.exe" -lgdi32
   MAST_CONTAINERS="$PWD/$out/containers" timeout 60 "$mast" run "$out/program/again-$c.exe" || code=$((code + 1))
@@ -125,6 +127,14 @@ for c in x86_64 i686; do
   got=$(MAST_INPUT_SCRIPT="$PWD/$out/keys.script" MAST_CONTAINERS="$PWD/$out/containers" timeout 60 "$mast" run "$out/program/keys-$c.exe" 2> /dev/null | tr -d '\r')
   [ "$got" = "|$keys_want|31:02=49|41:1E=975A:2C=122" ] || { echo "FAIL: the Mac's keys, $c: $got"; code=$((code + 1)); }
 done
+# What a person does to a window beside typing: each step waits for the program's word on the one before it.
+for c in x86_64 i686; do
+  t="$PWD/$out/person-$c"
+  $c-w64-mingw32-gcc -O1 -Wall "$here/person.c" -o "$out/program/person-$c.exe"
+  printf '%s\n' "window Person" "wait 300" "size 500 300" "until $t.txt size 500x300" "hold a" "until $t.txt key 41, down 1" "away" "back" "until $t.txt in front, A down 0 0" \
+    "click 50 60" "until $t.txt hover 50 60" "out" "until $t.txt leave, tracked 0" "rclick 70 80" "until $t.txt menu 70 80" "power 4" "until $t.txt power 4" "power 0x12" "until $t.txt power 7" "key escape" > "$t.script"
+  MAST_INPUT_SCRIPT="$t.script" MAST_CONTAINERS="$PWD/$out/containers" timeout 120 "$mast" run "$out/program/person-$c.exe" > "$t.txt" 2> /dev/null || { echo "FAIL: a person and a window, $c: $(tail -3 "$t.txt")"; code=$((code + 1)); }
+done
 tray 64 x86_64-w64-mingw32-gcc || code=$((code + 1))
 tray 32 i686-w64-mingw32-gcc || code=$((code + 1))
 # What programs register to open and what the shell makes of files, in a container of its own for each width.
@@ -165,6 +175,7 @@ for bits in "" 32; do
     l="$m/My Library ö"
     mkdir -p "$l/steamapps"
     printf one > "$l/steamapps/one.acf"; printf v > "$l/libraryfolder.vdf"
+    ln -s steamapps "$l/beside"; ln -s "$(cd "$l" && pwd -P)/steamapps" "$l/elsewhere"
     MAST_PANEL_ANSWER="$l/libraryfolder.vdf|$l|$l" MAST_CONTAINERS="$f/containers" "$mast" run "$out/program/folders$bits.exe" || code=$((code + 1))
     MAST_CONTAINERS="$f/containers" "$mast" run "$out/program/folders$bits.exe" again || code=$((code + 1))
     [ "$(cat "$l/steamapps/common/made.txt" 2>/dev/null)" = made ] || { echo "FAIL: what a program makes in a picked folder isn't on the Mac"; code=$((code + 1)); }

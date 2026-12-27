@@ -21,6 +21,9 @@ Most have one of three reasons:
 | `SetWindowPlacement` | Sets the show state and the places, in no order it names | Shows a hidden window in its normal state before it places it, and places it first for the other states | Notepad++ lays out its toolbar when the size comes, and a hidden one measures 0 high |
 | `FlashWindowEx` | The title bar and the taskbar's button flash | The Dock icon bounces, once or until the program is in front | The Mac's way to say it |
 | `SetDeviceGammaRamp` | The display has the ramp until another is set | Only while the program is in front in full screen | The rest of the Mac keeps its colors |
+| `SystemParametersInfo`'s mouse, double click and accessibility keys | They change for the whole session | The program that sets them finds them again, and nothing else changes | A game shouldn't change how the Mac's own mouse and keyboard work |
+| `AddClipboardFormatListener` | Hears of each change | Hears of what the program itself copies at once, and of others' when the person comes back to the program | Nothing asks the Mac's clipboard over and over |
+| `PBT_APMSUSPEND` | The system waits up to two seconds for the programs | The Mac doesn't wait for them | They only hear that it sleeps |
 
 ## Dialogs and the shell
 
@@ -33,7 +36,7 @@ Most have one of three reasons:
 | --- | --- | --- | --- |
 | `IFileDialogEvents` | Called while the user is in the dialog | Called once the panel is done, before `Show` returns; a program's button closes the panel for the time of its event | The dialog is the Mac's own panel |
 | `SHBrowseForFolder` with a function | The function hears of each choice in the dialog, and can hold back OK | It hears of the choice once the panel is done, and its window is never shown | The dialog is the Mac's own panel |
-| Folders of the shell | Views, menus and the shell's own folders, as the bin | Those of files, and a desktop with the drives and what is in the Desktop folder | There is no Explorer |
+| Folders of the shell | Views, menus and the shell's own folders, as the bin | Those of files, and a desktop with the drives and what is in the Desktop folder. `explorer.exe` shows folders and files in Finder | There is no Explorer |
 
 ## Rich text
 

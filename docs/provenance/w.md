@@ -161,11 +161,22 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `WinVerifyTrust` | wintrust.dll | partial | `runtime/src/signed.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust) | – | Waits | Waits |
 | `WinVerifyTrustEx` | wintrust.dll | partial | `runtime/src/signed.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrustex) | – | Waits | Waits |
 | `WlanCloseHandle` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanclosehandle) | – | Waits | Waits |
+| `WlanConnect` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanconnect) | – | Waits | Waits |
+| `WlanDeleteProfile` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlandeleteprofile) | – | Waits | Waits |
+| `WlanDisconnect` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlandisconnect) | – | Waits | Waits |
 | `WlanEnumInterfaces` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanenuminterfaces) | – | Waits | Waits |
 | `WlanFreeMemory` | wlanapi.dll | implemented | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanfreememory) | – | Waits | Waits |
 | `WlanGetAvailableNetworkList` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlangetavailablenetworklist) | – | Waits | Waits |
+| `WlanGetInterfaceCapability` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlangetinterfacecapability) | – | Waits | Waits |
+| `WlanGetNetworkBssList` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlangetnetworkbsslist) | – | Waits | Waits |
+| `WlanGetProfile` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlangetprofile) | – | Waits | Waits |
+| `WlanGetProfileList` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlangetprofilelist) | – | Waits | Waits |
 | `WlanOpenHandle` | wlanapi.dll | implemented | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanopenhandle) | – | Waits | Waits |
+| `WlanQueryInterface` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanqueryinterface) | – | Waits | Waits |
 | `WlanRegisterNotification` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanregisternotification) | – | Waits | Waits |
+| `WlanScan` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanscan) | – | Waits | Waits |
+| `WlanSetInterface` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlansetinterface) | – | Waits | Waits |
+| `WlanSetProfile` | wlanapi.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlansetprofile) | – | Waits | Waits |
 | `WldpCanExecuteBuffer` | wldp.dll | implemented | `runtime/src/lockdown.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wldp/nf-wldp-wldpcanexecutebuffer) | – | Waits | Waits |
 | `WldpCanExecuteFile` | wldp.dll | implemented | `runtime/src/lockdown.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wldp/nf-wldp-wldpcanexecutefile) | – | Waits | Waits |
 | `WldpCanExecuteStream` | wldp.dll | implemented | `runtime/src/lockdown.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wldp/nf-wldp-wldpcanexecutestream) | – | Waits | Waits |
@@ -347,10 +358,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `WSARecvDisconnect` | ws2_32.dll | implemented | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsarecvdisconnect) | – | Waits | Waits |
 | `WSARecvEx` | wsock32.dll | partial | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/mswsock/nf-mswsock-wsarecvex) | – | Waits | Waits |
 | `WSARecvFrom` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsarecvfrom) | – | Waits | Waits |
+| `WSARecvMsg` | ws2_32.dll | partial | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/mswsock/nc-mswsock-lpfn_wsarecvmsg) | – | Waits | Waits |
 | `WSARemoveServiceClass` | ws2_32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsaremoveserviceclass) | – | Waits | Waits |
 | `WSASend` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsasend) | – | Waits | Waits |
 | `WSASendDisconnect` | ws2_32.dll | implemented | `runtime/src/net_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsasenddisconnect) | – | Waits | Waits |
-| `WSASendMsg` | ws2_32.dll | partial | `runtime/src/net_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsasendmsg) | – | Waits | Waits |
+| `WSASendMsg` | ws2_32.dll | implemented | `runtime/src/net_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsasendmsg) | – | Waits | Waits |
 | `WSASendTo` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsasendto) | – | Waits | Waits |
 | `WSASetBlockingHook` | ws2_32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-wsasetblockinghook) | – | Waits | Waits |
 | `WSASetLastError` | ws2_32.dll | conformant | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsasetlasterror) | 1 fields | Waits | Waits |

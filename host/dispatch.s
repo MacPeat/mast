@@ -17,6 +17,8 @@
 #define RECORD_SCRATCH 16
 // And the direct call that was being made when the run began, see mast_direct.
 #define RECORD_DIRECT 24
+// How far above where a function of a 32-bit program's began its own arguments reach.
+#define NARROW_REACH 64
 
 // mast_run_guest(thread): runs the guest from its registers on until the function that they enter returns, which
 // is a call of number 0. The stub with that call is the return address.
@@ -121,24 +123,20 @@ _mast_returned:
 
 // A 32-bit program's call: its arguments are on its stack, and all that it gets is in its registers afterwards.
 Lnarrow:
-    // 32-bit code leaves a function that Mast called by itself, with an exception or a longjmp: such runs are over when a
-    // call comes from above where they began, further than a function's own arguments reach.
-    ldr w12, [x19, #RSP]
-    mov x13, #64
-    bl Lleft
-    ldr x13, [x19, #THREAD_FRAME]
-    cmp x9, x13
-    b.eq 3f
-    bl Lover
-3:  mov x0, x19
+    bl Lnarrow_left
+    mov x0, x19
     mov x1, x22
     bl _mast_enter_narrow
     b _mast_returned
 
 // A function of a bridge's: the number has bit 30. mast_native lets the lock go while it runs.
 Lnative:
+    ldr x9, [x19, #CPU_NARROW]
+    cbnz x9, 1f
     bl Labandoned
-    mov x0, x19
+    b 2f
+1:  bl Lnarrow_left
+2:  mov x0, x19
     and w1, w22, #0x3FFFFFFF
     bl _mast_native
     mov x9, x0
@@ -214,6 +212,19 @@ Labandoned:
     cmp x9, x13
     b.ne Lover
 2:  ret
+
+// 32-bit code leaves a function that Mast called by itself, with an exception or a longjmp: such runs are over when a
+// call comes from above where they began, further than a function's own arguments reach.
+Lnarrow_left:
+    mov x24, x30
+    ldr w12, [x19, #RSP]
+    mov x13, #NARROW_REACH
+    bl Lleft
+    mov x30, x24
+    ldr x13, [x19, #THREAD_FRAME]
+    cmp x9, x13
+    b.ne Lover
+    ret
 
 // Finds the innermost run that isn't over, if the guest goes on at the stack pointer x12: x9 is its record. Those that
 // began x13 or more below it on the same stack are, and what they called with them. Runs that began on the stacks of
@@ -413,7 +424,7 @@ _mast_direct:
     cmp w16, #1
     b.eq Lfree
     b.lo 3f
-    // An export of Mast's that needs no lock either has bit 62 in its row, and 1 to 3 for what it is.
+    // An export of Mast's that needs no lock either has bit 62 in its row, and 1 to 11 for what it is.
     and w17, w8, #0x3FFFFFFF
     adrp x16, _mast_export_limit@PAGE
     ldr x16, [x16, _mast_export_limit@PAGEOFF]
@@ -461,7 +472,7 @@ Llocked:
     cbnz x9, Ltrace
     b Lcall
 
-// A function of a bridge's, of a 64-bit program: a game makes a million such calls a second from a dozen threads, so they go
+// A function of a bridge's: a game makes a million such calls a second from a dozen threads, so they go
 // without the runtime's lock. Whoever stops a thread asks first, with SAFEPOINT, and looks at IN_GUEST after that; this
 // says first that it is in guest code again, and looks at SAFEPOINT after that. So one of the two sees the other, and if it
 // is this one, it goes the long way, with the lock.
@@ -476,12 +487,22 @@ Lfree:
     stp x10, x0, [sp, #DIRECT_OUTER]
     mov x9, sp
     str x9, [x19, #CPU_DIRECT_FRAME]
+    mov x13, #NARROW_REACH
     ldr x9, [x19, #CPU_NARROW]
-    cbnz x9, Llocked
+    cbnz x9, 1f
+    mov x13, #8
     ldr x9, [sp, #DIRECT_NEXT]
     str x9, [x19, #RCX]
     ldr x10, [x19, #CPU_FLAGS]
     str x10, [x19, #0x58]
+    // If the innermost run began below on this stack, its function was left by a jump: Labandoned ends it, on the long way.
+1:  ldr x9, [x19, #THREAD_FRAME]
+    ldr x12, [x19, #RSP]
+    ldr x10, [x9, #RECORD_RSP]
+    add x11, x10, x13
+    cmp x12, x11
+    b.hi Lmaybe_left
+Lnot_left:
     ldr x9, [x19, #THREAD_PROCESS]
     ldr x9, [x9, #PROCESS_TRACE]
     cbnz x9, Llocked
@@ -492,10 +513,17 @@ Lfree:
     cmp w9, #1
     b.ls Llocked
     ldr w22, [x19, #RAX]
-    str x22, [x19, #THREAD_EXPORT]
-    // All of the thread's registers are there for who sees that it isn't in guest code.
+    // A 32-bit program's mathematics has its arguments on the stack.
+    tbz w22, #31, 1f
+    ldr x9, [x19, #CPU_NARROW]
+    cbnz x9, Llocked
+1:  str x22, [x19, #THREAD_EXPORT]
+    // All of the thread's registers are there for who sees that it isn't in guest code. An export of Mast's takes a moment only: 2, so that
+    // who asks for them waits for its result.
+    lsr w9, w22, #31
+    lsl x9, x9, #1
     add x10, x19, #THREAD_IN_GUEST
-    stlr xzr, [x10]
+    stlr x9, [x10]
     tbnz w22, #31, Lpure
     mov x0, x19
     and w1, w22, #0x3FFFFFFF
@@ -507,6 +535,7 @@ Lfreed:
     dmb ish
     ldr x9, [x19, #THREAD_SAFEPOINT]
     cbnz x9, 1f
+Lunstopped:
     bl _x86_code_epoch
     ldr x10, [sp, #DIRECT_EPOCH]
     cmp x0, x10
@@ -527,8 +556,18 @@ Lfreed:
     bl _mast_runtime_lock
     b _mast_returned
 
-// Mathematics, which only has registers to do with, and SwitchToThread. A result that isn't finite may be an error, which the
-// program hears of with the lock: the function is called again.
+// A run that began on another fiber's stack says nothing.
+Lmaybe_left:
+    ldr x14, [x19, #THREAD_STACK]
+    ldr x15, [x19, #THREAD_STACK + 8]
+    cmp x10, x14
+    b.lo Lnot_left
+    cmp x12, x15
+    b.hi Lnot_left
+    b Llocked
+
+// Mathematics, which only has registers to do with, SwitchToThread, and what the heaps do with a lock of their own. A result that isn't
+// finite may be an error, which the program hears of with the lock: the function is called again.
 Lpure:
     and w9, w22, #0x3FFFFFFF
     adrp x23, _mast_exports@PAGE
@@ -538,6 +577,7 @@ Lpure:
     ldr w23, [x23, #24]
     cmp w23, #3
     b.eq 2f
+    b.hi Lheap
     ldr d0, [x19, #XMM0]
     ldr d1, [x19, #XMM0 + 16]
     bl _mast_call_host
@@ -556,6 +596,28 @@ Lpure:
     mov x9, #1
     str x9, [x19, #RAX]
     b Lfreed
+Lheap:
+    mov x0, x19
+    mov w1, w23
+    bl _mast_heap
+    cmp x0, #2
+    b.eq Llocked
+    mov x21, x0
+    mov x9, #1
+    str x9, [x19, #THREAD_IN_GUEST]
+    dmb ish
+    ldr x9, [x19, #THREAD_SAFEPOINT]
+    cbnz x9, 3f
+    str x21, [x19, #RAX]
+    b Lunstopped
+    // It is asked to stop. Who does so may give it other registers, but not before the result is in them.
+3:  mov x9, #2
+    add x10, x19, #THREAD_IN_GUEST
+    stlr x9, [x10]
+    bl _mast_runtime_lock
+    str x21, [x19, #RAX]
+    str xzr, [x19, #THREAD_IN_GUEST]
+    b _mast_returned
 
 // From _mast_returned, with the runtime's lock held, and any safepoint passed.
 Ldirect_back:

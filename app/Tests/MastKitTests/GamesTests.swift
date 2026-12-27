@@ -14,7 +14,17 @@ import Testing
         let ring = try #require(all.first { $0.numbers.contains("1245620") })
         #expect(ring.offline && ring.changes && !ring.antiCheat)
         #expect(all.first { $0.numbers.contains("1888160") }?.engine == .dxvk)
-        #expect(all.allSatisfy { !$0.name.isEmpty && !($0.numbers.isEmpty && $0.programs.isEmpty) })
+        #expect(all.allSatisfy { !$0.name.isEmpty && !($0.numbers.isEmpty && $0.programs.isEmpty && $0.narrow.isEmpty) })
+    }
+
+    @Test func tellsAnOldGameFromTheNewOneOfTheSameName() throws {
+        let stand = try Stand()
+        try stand.file("Old/Twice.exe", Stand.windows(machine: 0x14C, library: false))
+        try stand.file("New/Twice.exe", Stand.windows(machine: 0x8664, library: false))
+        let rules = GameRule.read(LineFile(contentsOf: try stand.file("games.conf", Data("games 1\ngame Twice\nprogram32 twice.exe\nbridges DXVK,MetalVulkan\n".utf8))))
+        func game(_ folder: String) -> Game { Game(OwnGame(id: folder, name: folder, folder: stand.root.appending(path: folder).path, program: "Twice.exe")) }
+        #expect(GameRule.of(game("Old"), in: rules)?.engine == .dxvk)
+        #expect(GameRule.of(game("New"), in: rules) == nil)
     }
 
     @Test func readsTheAppsOfTheCommand() {
@@ -85,6 +95,37 @@ import Testing
         #expect(!MetalVR.isSetUp(root))
         try stand.file("c/Program Files/MetalVR/metalvr_openxr.json", "{}")
         #expect(MetalVR.isSetUp(root))
+    }
+
+    @Test func takesProgramsAndPutsFilesWhereNothingIs() throws {
+        let files = ["/g/Game.EXE", "/g/PhysX.msi", "/g/read me.txt", "/g/exe"].map { URL(filePath: $0) }
+        #expect(Opener.programs(in: files + [URL(string: "https://example.com/a.exe")!]) == Array(files.prefix(2)))
+        let stand = try Stand(), new = try stand.file("new", "n"), place = new.deletingLastPathComponent().appending(path: "place")
+        try FileManager.default.createSymbolicLink(at: place, withDestinationURL: URL(filePath: "/nowhere at all"))
+        #expect(throws: POSIXError.self) { try Files.place(new, at: place) }
+        try FileManager.default.removeItem(at: place)
+        try Files.place(new, at: place)
+        #expect(Files.isFile(place) && !stand.has(new))
+        let other = try stand.file("other", "o")
+        #expect(throws: POSIXError.self) { try Files.place(other, at: place) }
+    }
+
+    /// A container with nothing but Steam has only the 32-bit Program Files.
+    @Test func putsItsFilesIntoAContainerOfSteamAlone() throws {
+        let stand = try Stand(), kit = MetalVR(places: stand.places), root = try stand.folder("c")
+        try stand.file("c/Program Files (x86)/Steam/steam.exe", "MZ")
+        #expect(throws: MetalVR.Problem.self) { try kit.putFiles(into: root) }
+        try stand.file("Support/MetalVR/lib/metalvr/x86_64-windows/metalvr_openxr.json", "{}")
+        #expect { try kit.putFiles(into: root) } throws: { if case .files(let why?)? = $0 as? MetalVR.Problem { !why.isEmpty } else { false } }
+        #expect(!stand.has(root.appending(path: "Program Files/MetalVR")))
+        try stand.file("Support/MetalVR/lib/metalvr/steamvr/metalvr/driver.vrdrivermanifest", "{}")
+        // Once more, as after an update of MetalVR.
+        for _ in 0..<2 {
+            try kit.putFiles(into: root)
+            #expect(Files.isFile(root.appending(path: "Program Files/MetalVR/metalvr_openxr.json")) && Files.isFile(root.appending(path: "Program Files/MetalVR/steamvr/metalvr/driver.vrdrivermanifest")))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "Program Files").path) == ["MetalVR"])
+        }
+        #expect(MetalVR.Problem.writing(POSIXError(.ENOSPC)) == .files(nil))
     }
 
     @Test func readsWhatTheControllersDid() throws {

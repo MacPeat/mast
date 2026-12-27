@@ -5,13 +5,16 @@ went on
   exception e0005678 flags 0, 1 numbers: 33 0
   the stack 1
 went on, removed 1
+  the last is asked
+  the last is asked
+went on, removed 1 1
 == stack
 frames 1, of the program 1, hash 1
 context 1 1
 == debugging
 walked 3
 written 1
-dump 504d444d, streams 4
+dump 504d444d, streams 6
   system 1
   first module 1
   exception e0009abc, 1: 21; context 1, stack 1

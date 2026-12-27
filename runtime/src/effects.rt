@@ -121,8 +121,13 @@ pub trait Vm: Place {
     fn decommit(&self, at: u64, size: u64);
     /// Gives back what pages hold that the program may read and write. They are zero, and usable as before, at every moment.
     fn renew(&self, at: u64, size: u64);
+    /// A byte at `to` for each of these pages: 0 if nobody used it since the program got it, so that it is still zero.
+    fn touched(&self, at: u64, size: u64, to: u64);
     /// Drops what the translator made of code in these pages, which are about to change.
     fn forget_code(&self, at: u64, size: u64);
+    /// Puts `value` in the table of pages for all of these, whose parts are there, and drops what was translated of them, in one step for
+    /// the translator. False if there is none here: then the caller does both.
+    fn rights(&self, at: u64, size: u64, value: u64) -> bool;
     /// The instructions that threads have breakpoints on by their debug registers, from now on.
     fn breaks(&self, _list: u64, _count: u64) {}
     /// The program may do with these pages what the table's byte says from now on. In an ARM64 program, whose code nothing
@@ -149,9 +154,12 @@ pub trait Vm: Place {
     /// LoadLibrary brought images, from module number `from` on: their translations from the cache, and a
     /// translator in the background for those that have none.
     fn loaded_images(&self, from: u64);
+    /// Puts the hash that its translations are kept under at `to`, 32 bytes, for an image that lies at `base` as its file has it: not moved
+    /// yet, and with nothing written to it. False if none are kept.
+    fn hash_image(&self, base: u64, size: u64, to: u64) -> bool;
     /// Puts a file's bytes from `offset` at whole pages of a reserved place: written back to the file if `shared`,
     /// and else the process's own copy.
-    fn map_file(&self, at: u64, size: u64, file: u64, offset: u64, shared: bool) -> bool;
+    fn map_file(&self, at: u64, size: u64, file: u64, offset: u64, how: u64) -> bool;
     /// Writes what changed in pages of a shared file to the file. Other threads run meanwhile.
     fn flush_view(&self, at: u64, size: u64) -> bool;
 }
@@ -188,9 +196,15 @@ pub trait Fs: Place {
     fn flush_apart(&self, file: u64) -> Done;
     fn seek(&self, file: u64, offset: u64, whence: u64) -> Done;
     fn stat(&self, root: u64, path: u64) -> Result<Stat, u64>;
+    /// The same, but of a link itself where the path's last name is one, see `file::LINK`: as a folder if it leads to one.
+    fn stat_itself(&self, root: u64, path: u64) -> Result<Stat, u64>;
+    /// What a link leads to, as it has it: UTF-8 and a zero, by its full path on the Mac.
+    fn link_text(&self, path: u64) -> Done;
     fn stat_open(&self, file: u64) -> Result<Stat, u64>;
     fn resize(&self, file: u64, size: u64) -> Done;
     fn flush(&self, file: u64) -> Done;
+    /// Gives whole blocks of a file back to the volume, which read as zeros from then on.
+    fn punch(&self, file: u64, from: u64, size: u64) -> Done;
     fn make_folder(&self, root: u64, path: u64) -> Done;
     fn remove(&self, root: u64, path: u64, folder: bool) -> Done;
     fn rename(&self, root: u64, from: u64, to_root: u64, to: u64) -> Done;
@@ -201,6 +215,8 @@ pub trait Fs: Place {
     /// The last name of a path as its folder has it, which may differ in case. None if the host doesn't say.
     fn name_in_folder(&self, root: u64, path: u64) -> Option<u64>;
     fn set_times(&self, file: u64, accessed: u64, written: u64) -> Done;
+    /// When a file was made. To be set after its other times, as the Mac moves it before them.
+    fn set_born(&self, file: u64, created: u64) -> Done;
     fn attribute(&self, file: u64, name: &[u8], to: u64, size: u64) -> Done;
     fn set_attribute(&self, file: u64, name: &[u8], from: u64, size: u64) -> Done;
     fn terminal(&self, file: u64) -> bool;
@@ -270,6 +286,10 @@ pub trait Machine: Place {
     fn report(&self, _text: u64, _size: u64, _told: u64) {}
     fn id(&self) -> u64;
     fn processors(&self) -> u64;
+    /// Tells the host how many of them the program sees.
+    fn tell_processors(&self, count: u64);
+    /// The one that this thread runs on now, of the Mac's.
+    fn processor(&self) -> u64;
     fn memory(&self) -> u64;
     /// A number that the host's sysctl has by this name, or 0.
     fn fact(&self, name: &[u8]) -> u64;
@@ -280,6 +300,9 @@ pub trait Machine: Place {
     fn usage_of(&self, _id: u64, _to: u64) -> bool { false }
     /// The host's statistics of this kind, as host_statistics64 gives them: so many words of 32 bits at `to`.
     fn host_counts(&self, _kind: u64, _to: u64, _words: u64) -> bool { false }
+    /// The ticks of 10 ms that each processor ran programs, the system, nothing, and programs of low priority, four words of
+    /// 32 bits for each of at most so many: how many there are.
+    fn processor_counts(&self, _to: u64, _most: u64) -> u64 { 0 }
     /// A digest of bytes in the runtime's memory: MD5 1, SHA-1 2, SHA-256 3, SHA-384 4, SHA-512 5; with a key,
     /// their HMAC. Its size, or 0 for a kind it doesn't know.
     /// The certificates the Mac trusts as roots: the system's anchors, and those the user and the administrator
@@ -333,6 +356,10 @@ pub trait Threads: Place {
     /// Puts `new` in the place of `old` in a word of 4 or 8 bytes that the program's own code changes at any time, and tells
     /// whether `old` was there. What is read afterwards is read after it.
     fn exchange(&self, at: u64, size: u64, old: u64, new: u64) -> bool;
+    /// Takes the lock that is in this word of the runtime's memory, which is 0 while nobody has it, and gives it back. It is held for a
+    /// moment only, and nothing is waited for meanwhile. True if another thread had it.
+    fn brief_lock(&self, at: u64) -> bool;
+    fn brief_unlock(&self, at: u64);
     /// Has the thread of these records, which is asked to stop, leave an ARM64 program's code: that never asks by itself.
     fn stop_now(&self, record: u64);
     /// Lets another thread run.
@@ -342,6 +369,8 @@ pub trait Threads: Place {
     fn folder_begin(&self, kind: u64) -> u64;
     fn folder_block(&self, folder: u64, data: u64, packed: u64, plain: u64) -> u64;
     fn folder_end(&self, folder: u64);
+    /// Packs bytes as RFC 1951 has them: how many there are at `to`, or 0 if they need more than `room`.
+    fn pack(&self, from: u64, size: u64, to: u64, room: u64) -> u64;
     /// The records of a new thread of this process, with its scratch memory, or 0.
     fn new_thread(&self) -> u64;
     /// Starts the thread of those records on the host, which runs `threads::run`. It tells whether it could.
@@ -389,7 +418,8 @@ pub trait Children: Place {
     /// A path of the host without links, written to `to`, which has room for 1025 bytes. False if there is none.
     fn real_path(&self, path: u64, to: u64) -> bool;
     /// Waits for a process that this one started and gives its status as waitpid has it.
-    fn wait_for_exit(&self, id: u64) -> u64;
+    /// At `used` it leaves how long the process ran its program and the system, in units of 100 ns.
+    fn wait_for_exit(&self, id: u64, used: u64) -> u64;
     /// Two ends of a stream of the host's that only this process has: what a pipe of Windows is here, as it can
     /// be read without taking and tells when its other end closes.
     fn stream_pair(&self) -> Result<(u64, u64), u64>;
@@ -417,6 +447,9 @@ pub trait Children: Place {
     fn served(&self, name: u64) -> bool;
     /// Takes the next one that connected to a socket, waiting without the runtime's lock.
     fn take(&self, socket: u64) -> Done;
+    /// The same if one waits already, and else Err(35) at once. The runtime's lock stays with the thread, so that of several that look only
+    /// one gets it.
+    fn take_waiting(&self, socket: u64) -> Done;
     /// The process id of the other end of a socket, or 0.
     fn peer(&self, file: u64) -> u64;
     /// Ends both ways of a socket, which wakes whatever waits on it.
@@ -429,6 +462,8 @@ pub trait Children: Place {
     fn open_shared(&self, name: u64) -> Result<(u64, u64), u64>;
     /// Whether libraries are shared with the session's other processes, see `pe::map`.
     fn shares_images(&self) -> bool;
+    /// Whether what this process does goes on a tape or comes from one.
+    fn taped(&self) -> bool;
     /// Lets go of it, and takes the name away when no other process has it.
     fn unshare(&self, name: u64, file: u64);
     /// Memory of this size that only this process names: a file without a name.

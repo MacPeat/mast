@@ -90,6 +90,8 @@ static BOOL CALLBACK count_devices(const DIDEVICEINSTANCEW *i, void *p) { if (i-
 // The controllers that the Mac's own framework leaves out: a Steam Controller, an Xbox 360 one with a cable, and an 8BitDo.
 static void controllers() {
     XINPUT_STATE s;
+    // The first question waits 0.4 s for them at most, and Rosetta may take longer over SDL's code. A game asks each frame.
+    for (int i = 0; i < 100 && XInputGetState(2, &s); i++) Sleep(50);
     IS(XInputGetState(0, &s), 0);
     IS(s.Gamepad.wButtons, XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_DPAD_LEFT);
     CHECK(s.Gamepad.sThumbLX == 32767 && s.Gamepad.sThumbLY == 32767 && s.Gamepad.sThumbRX == -5000 && s.Gamepad.sThumbRY == -5001);
@@ -190,6 +192,17 @@ static void dinput() {
     r = j->GetDeviceState(sizeof s, &s);
     for (int i = 0; i < 100 && r == DI_OK; i++) { Sleep(10); r = j->GetDeviceState(sizeof s, &s); }      // Mast reads the file now and then
     CHECK(r == DIERR_INPUTLOST); CHECK(FAILED(j->Acquire()));
+    // As it is back, the same device is acquired again and hears of what changes.
+    put(pads, "0 1000 0 0 0 0 0 0\n");
+    r = j->Acquire();
+    for (int i = 0; i < 100 && FAILED(r); i++) { Sleep(10); r = j->Acquire(); }
+    OK(r);
+    ResetEvent(event);
+    put(pads, "0 2000 0 0 0 0 0 0\n");
+    IS(WaitForSingleObject(event, 500), 0);
+    OK(j->GetDeviceState(sizeof s, &s)); CHECK(s.rgbButtons[1] == 0x80);
+    OK(j->Unacquire());
+    put(pads, "");
 
     // The keyboard and the mouse: the script presses W and the left Shift, moves by (30, -12), clicks and scrolls.
     OK(d->CreateDevice(GUID_SysKeyboard, &k, NULL)); OK(k->SetDataFormat(&c_dfDIKeyboard)); OK(k->SetCooperativeLevel(w, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE));
@@ -282,6 +295,45 @@ static bool opens(const WCHAR *path) {
     HIDD_ATTRIBUTES a = { sizeof a };
     if (h == INVALID_HANDLE_VALUE) printf("hid: the second process has error %lu\n", GetLastError());
     return h != INVALID_HANDLE_VALUE && HidD_GetAttributes(h, &a) && a.VendorID == 0x1234;
+}
+// CM_Register_Notification: what it told, in order, as "0 path" for the action and the name.
+static std::vector<std::wstring> told;
+static HCMNOTIFICATION told_by;
+static DWORD CALLBACK device_event(HCMNOTIFICATION h, void *context, CM_NOTIFY_ACTION action, CM_NOTIFY_EVENT_DATA *d, DWORD size) {
+    static CRITICAL_SECTION *const lock = [] { auto *l = new CRITICAL_SECTION; InitializeCriticalSection(l); return l; }();
+    std::wstring t = std::to_wstring((int)action) + L" ";
+    if (context == &told_by && d->FilterType == CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE) { t += d->u.DeviceInterface.SymbolicLink; IS(size, 24 + 2 * (t.size() - 2) + 2); }
+    else if (d->FilterType == CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE) { t += d->u.DeviceInstance.InstanceId; IS(size, 8 + 2 * (t.size() - 2) + 2); }
+    else IS(size, sizeof *d);
+    EnterCriticalSection(lock); told_by = h; told.push_back(t); LeaveCriticalSection(lock);
+    return ERROR_SUCCESS;
+}
+static void hid_notices(const std::string &there, const GUID &g, const std::wstring &path, HANDLE open) {
+    CM_NOTIFY_FILTER f = {}; f.cbSize = sizeof f; f.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE; f.u.DeviceInterface.ClassGuid = g;
+    HCMNOTIFICATION one = NULL, two = NULL, three = NULL, none = NULL;
+    IS(CM_Register_Notification(&f, &told_by, device_event, NULL), CR_INVALID_POINTER);
+    f.Flags = CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES; CHECK(CM_Register_Notification(&f, &told_by, device_event, &none) != CR_SUCCESS); f.Flags = 0;
+    f.cbSize = 4; CHECK(CM_Register_Notification(&f, &told_by, device_event, &none) != CR_SUCCESS); f.cbSize = sizeof f;
+    IS(CM_Register_Notification(&f, &told_by, device_event, &one), CR_SUCCESS); CHECK(one);
+    CM_NOTIFY_FILTER i = {}; i.cbSize = sizeof i; i.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINSTANCE; i.Flags = CM_NOTIFY_FILTER_FLAG_ALL_DEVICE_INSTANCES;
+    IS(CM_Register_Notification(&i, NULL, device_event, &two), CR_SUCCESS);
+    CM_NOTIFY_FILTER o = {}; o.cbSize = sizeof o; o.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEHANDLE; o.u.DeviceHandle.hTarget = open;
+    IS(CM_Register_Notification(&o, NULL, device_event, &three), CR_SUCCESS);
+    CM_NOTIFY_FILTER other = f; other.u.DeviceInterface.ClassGuid.Data1++;
+    IS(CM_Register_Notification(&other, &told_by, device_event, &none), CR_SUCCESS);
+    Sleep(100); IS(told.size(), 0);        // what is there already isn't told
+    put(hid, ""); Sleep(200);
+    for (auto &t : told) printf("hid: told %ls\n", t.c_str());
+    IS(told.size(), 3); if (told.size() != 3) return;
+    CHECK(told[0][0] == L'1' && !_wcsicmp(told[0].c_str() + 2, path.c_str())); CHECK(!wcsncmp(told[1].c_str(), L"9 HID\\VID_1234&PID_ABCD", 23)); CHECK(told[2] == L"5 ");
+    told.clear();
+    IS(CM_Unregister_Notification(three), CR_SUCCESS); IS(CM_Unregister_Notification(none), CR_SUCCESS);
+    put(hid, there); Sleep(200);
+    IS(told.size(), 3); if (told.size() != 3) return;
+    CHECK(told[0][0] == L'0' && !_wcsicmp(told[0].c_str() + 2, path.c_str())); CHECK(told[1][0] == L'7' && told[2][0] == L'8');
+    IS(CM_Unregister_Notification(one), CR_SUCCESS); IS(CM_Unregister_Notification(two), CR_SUCCESS); CHECK(CM_Unregister_Notification(two) != CR_SUCCESS);
+    told.clear();
+    put(hid, ""); Sleep(150); IS(told.size(), 0);
 }
 static void hid_device() {
     // X -512, Y 511, throttle 200, hat 2, buttons 1 and 6.
@@ -394,9 +446,9 @@ static void hid_device() {
     WaitForSingleObject(pi.hProcess, 20000);
     GetExitCodeProcess(pi.hProcess, &code); IS(code, 0);
     CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    // Unplugged, plugged in and unplugged again.
+    hid_notices(text(0, 0, 0, 8, 0), g, path, h);
     CloseHandle(h);
-    put(hid, "");
-    // Unplugged.
     Sleep(500);
     CHECK(CreateFileW(path.c_str(), GENERIC_READ, 3, NULL, OPEN_EXISTING, 0, NULL) == INVALID_HANDLE_VALUE);
     DestroyWindow(w);
@@ -449,6 +501,28 @@ static void devices() {
     SP_DEVINFO_DATA opened = { sizeof opened };
     CHECK(SetupDiOpenDeviceInfoW(set, ids.data(), NULL, 0, &opened)); IS(opened.DevInst, d);
     CHECK(SetupDiDestroyDeviceInfoList(set)); CHECK(!SetupDiDestroyDeviceInfoList(set)); IS(GetLastError(), ERROR_INVALID_HANDLE);
+
+    // The Ex forms, which SteamVR's vrserver uses: a list that starts empty, for a class or none.
+    char here[64] = "\\\\"; n = sizeof here - 2; CHECK(GetComputerNameA(here + 2, &n));
+    GUID of = {};
+    set = SetupDiCreateDeviceInfoListExA(NULL, NULL, NULL, NULL); CHECK(set != INVALID_HANDLE_VALUE);
+    CHECK(!SetupDiGetDeviceInfoListClass(set, &of)); IS(GetLastError(), ERROR_NO_ASSOCIATED_CLASS);
+    SP_DEVINFO_LIST_DETAIL_DATA_A la; memset(&la, 0x55, sizeof la); la.cbSize = sizeof la;
+    CHECK(SetupDiGetDeviceInfoListDetailA(set, &la)); of = {}; CHECK(!memcmp(&la.ClassGuid, &of, 16) && !la.RemoteMachineHandle && !la.RemoteMachineName[0] && la.cbSize == sizeof la);
+    CHECK(SetupDiOpenDeviceInfoW(set, ids.data(), NULL, 0, &opened)); IS(opened.DevInst, d);
+    CHECK(SetupDiDestroyDeviceInfoList(set));
+    set = SetupDiCreateDeviceInfoListExA(&display, NULL, here, NULL); CHECK(set != INVALID_HANDLE_VALUE); CHECK(SetupDiDestroyDeviceInfoList(set));
+    set = SetupDiCreateDeviceInfoListExW(&display, NULL, L"", NULL); CHECK(set != INVALID_HANDLE_VALUE);
+    CHECK(!SetupDiEnumDeviceInfo(set, 0, &opened)); IS(GetLastError(), ERROR_NO_MORE_ITEMS);
+    CHECK(SetupDiGetDeviceInfoListClass(set, &of)); CHECK(!memcmp(&of, &display, 16));
+    SP_DEVINFO_LIST_DETAIL_DATA_W lw; memset(&lw, 0x55, sizeof lw); lw.cbSize = sizeof lw;
+    CHECK(SetupDiGetDeviceInfoListDetailW(set, &lw)); CHECK(!memcmp(&lw.ClassGuid, &display, 16) && !lw.RemoteMachineHandle && !lw.RemoteMachineName[0]);
+    lw.cbSize = 5; CHECK(!SetupDiGetDeviceInfoListDetailW(set, &lw)); IS(GetLastError(), ERROR_INVALID_USER_BUFFER);
+    CHECK(SetupDiDestroyDeviceInfoList(set)); CHECK(!SetupDiGetDeviceInfoListClass(set, &of)); IS(GetLastError(), ERROR_INVALID_HANDLE);
+    CHECK(SetupDiCreateDeviceInfoListExA(NULL, NULL, "\\\\NOBODY-HERE", NULL) == INVALID_HANDLE_VALUE);
+    CHECK(SetupDiCreateDeviceInfoListExW(NULL, NULL, NULL, &of) == INVALID_HANDLE_VALUE); IS(GetLastError(), ERROR_INVALID_PARAMETER);
+    char says[64]; CHECK(SetupDiGetClassDescriptionExA(&display, says, sizeof says, &n, NULL, NULL)); CHECK(!strcmp(says, "Display Adapters")); IS(n, 17);
+    CHECK(!SetupDiGetClassDescriptionW(&display, name, 3, &n)); IS(GetLastError(), ERROR_INSUFFICIENT_BUFFER); IS(n, 17);
 
     // An INF file, with a catalog.
     char temp[MAX_PATH], inf[MAX_PATH + 16], cat[MAX_PATH + 16];

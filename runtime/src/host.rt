@@ -7,6 +7,7 @@
 pub fn mmap(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 { 0 }
 pub fn munmap(a: u64, b: u64) -> u64 { 0 }
 pub fn mprotect(a: u64, b: u64, c: u64) -> u64 { 0 }
+pub fn mincore(a: u64, b: u64, c: u64) -> u64 { 0 }
 pub fn calloc(a: u64, b: u64) -> u64 { 0 }
 pub fn malloc(a: u64) -> u64 { 0 }
 pub fn realloc(a: u64, b: u64) -> u64 { 0 }
@@ -38,6 +39,7 @@ pub fn fgetxattr(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 { 0 }
 pub fn fsetxattr(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 { 0 }
 pub fn flock(a: u64, b: u64) -> u64 { 0 }
 pub fn futimens(a: u64, b: u64) -> u64 { 0 }
+pub fn set_born(a: u64, b: u64) -> u64 { 0 }
 pub fn fchflags(a: u64, b: u64) -> u64 { 0 }
 pub fn isatty(a: u64) -> u64 { 0 }
 pub fn openpty(a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 { 0 }
@@ -58,9 +60,11 @@ pub fn getenv(a: u64) -> u64 { 0 }
 pub fn strlen(a: u64) -> u64 { 0 }
 pub fn mach_host_self() -> u64 { 0 }
 pub fn host_statistics64(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
+pub fn processor_counts(a: u64, b: u64) -> u64 { 0 }
 pub fn x86_forget(a: u64, b: u64, c: u64) -> u64 { 0 }
 pub fn x86_breaks(a: u64, b: u64, c: u64) -> u64 { 0 }
 pub fn x86_plain(a: u64, b: u64, c: u64) -> u64 { 0 }
+pub fn x86_rights(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
 pub fn x86_alias(a: u64, b: u64, c: u64) -> u64 { 0 }
 pub fn mast_bridge(thread: u64, what: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 { 0 }
 pub fn mast_span_quick(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
@@ -68,6 +72,7 @@ pub fn mast_ui(what: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64
 pub fn mast_gdi(what: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 { 0 }
 pub fn mast_share_word(what: u64, a: u64, b: u64, c: u64) -> u64 { 0 }
 pub fn mast_sockets(process: u64, udp: u64, rows: u64, most: u64) -> u64 { 0 }
+pub fn mast_network(rows: u64, most: u64, domain: u64, room: u64) -> u64 { 0 }
 pub fn mast_changes(what: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 { 0 }
 pub fn mast_secure(what: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 { 0 }
 pub fn mast_locale(what: u64, a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 { 0 }
@@ -95,6 +100,8 @@ pub fn resume_guest(a: u64) -> u64 { 0 }
 pub fn release_low() -> u64 { 0 }
 /// The host's table of the guest's places, if it can't give the usual ones, or 0. See `vm::place`.
 pub fn own_places() -> u64 { 0 }
+/// How many processors the program sees, for the CPUID that the host makes.
+pub fn tell_processors(count: u64) -> u64 { 0 }
 pub fn opcodes() -> u64 { 0 }
 pub fn forms() -> u64 { 0 }
 pub fn table_pages() -> u64 { 0 }
@@ -143,6 +150,8 @@ pub fn pthread_mutex_lock(a: u64) -> u64 { 0 }
 pub fn pthread_mutex_unlock(a: u64) -> u64 { 0 }
 pub fn waitid(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
 pub fn waitpid(a: u64, b: u64, c: u64) -> u64 { 0 }
+pub fn wait4(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
+pub fn pthread_cpu_number_np(a: u64) -> u64 { 0 }
 pub fn kill(a: u64, b: u64) -> u64 { 0 }
 pub fn dispatch_retain(a: u64) -> u64 { 0 }
 pub fn dispatch_release(a: u64) -> u64 { 0 }
@@ -166,6 +175,11 @@ pub fn start_waiter(a: u64) -> u64 { 0 }
 pub fn deliver(a: u64) -> u64 { 0 }
 pub fn mast_events_start(a: u64) -> u64 { 0 }
 pub fn mast_log(a: u64, b: u64) -> u64 { 0 }
+pub fn mast_dll_at(a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 { 0 }
+pub fn mast_game_folder(a: u64) -> u64 { 0 }
+pub fn mast_is_loose(a: u64) -> u64 { 0 }
+pub fn mast_lacks_say(a: u64, b: u64) -> u64 { 0 }
+pub fn mast_cannot_start(a: u64, b: u64) -> u64 { 0 }
 /// Whether MAST_TRACE_LATER holds the trace back, see `mast_ui_main` in host/ui.m.
 pub fn mast_trace_held(a: u64) -> u64 { 0 }
 pub fn mast_own_key(key: u64) -> u64 { 0 }
@@ -230,9 +244,12 @@ pub fn mast_start_thread(a: u64) -> u64 { 0 }
 pub fn mast_start_watcher(a: u64) -> u64 { 0 }
 /// See `Threads::exchange` and `Clock::counter_scale`.
 pub fn mast_exchange(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
+pub fn mast_lock_word(a: u64) -> u64 { 0 }
+pub fn os_unfair_lock_unlock(a: u64) -> u64 { 0 }
 pub fn mast_folder_begin(a: u64) -> u64 { 0 }
 pub fn mast_folder_block(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
 pub fn mast_folder_end(a: u64) -> u64 { 0 }
+pub fn mast_pack(a: u64, b: u64, c: u64, d: u64) -> u64 { 0 }
 pub fn mast_counter_scale() -> u64 { 0 }
 pub fn mast_counter_rate() -> u64 { 0 }
 /// Locks of words that processes share: see `shared_object`.

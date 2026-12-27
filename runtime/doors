@@ -8,6 +8,7 @@ mast_trace runtime::dispatch::trace i>i
 mast_clock_page runtime::dispatch::clock_page ii>i
 mast_thread_main runtime::dispatch::thread_main i>i
 mast_safepoint runtime::dispatch::safepoint i>i
+mast_heap runtime::dispatch::heap ii>i
 mast_watch runtime::child::watch i>i
 mast_launch runtime::launch::launch iiii>i
 mast_wait runtime::launch::wait ii>i
@@ -32,6 +33,7 @@ mast_container_grant runtime::launch::grant iiiii>i
 mast_capabilities runtime::launch::capabilities i>i
 mast_check runtime::check::check ii>i
 mast_report_free runtime::check::free i>i
+mast_lacking runtime::check::lacking iiii>i
 mast_command runtime::command::run ii>i
 mast_ui_event runtime::window::event iiiiiii>i
 mast_bridge_ask runtime::bridge::ask iiiiii>i

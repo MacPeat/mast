@@ -68,6 +68,15 @@ for compiler in x86_64 i686; do
   echo "text and memory, $compiler"
   (cd "$out" && "$mast" run "text-$compiler.exe") || failed=$((failed + 1))
   (cd "$out" && MAST_INTERPRET=1 "$mast" run "text-$compiler.exe") || failed=$((failed + 1))
+  $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/letters.c -o "$out/letters-$compiler.exe"
+  echo "letters and whole numbers, $compiler"
+  (cd "$out" && "$mast" run "letters-$compiler.exe") || failed=$((failed + 1))
+  (cd "$out" && MAST_INTERPRET=1 "$mast" run "letters-$compiler.exe") || failed=$((failed + 1))
+  if [ $compiler = x86_64 ]; then
+    $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/tables.c -o "$out/tables.exe"
+    echo "tables of functions"
+    (cd "$out" && "$mast" run tables.exe) || failed=$((failed + 1))
+  fi
   $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/files.c -o "$out/files-$compiler.exe"
   echo "one file read by many threads, $compiler"
   (cd "$out" && "$mast" run "files-$compiler.exe") || failed=$((failed + 1))
@@ -78,6 +87,9 @@ for compiler in x86_64 i686; do
   echo "heap, $compiler"
   (cd "$out" && "$mast" run "heap-$compiler.exe" 20000 times) || failed=$((failed + 1))
   (cd "$out" && MAST_INTERPRET=1 "$mast" run "heap-$compiler.exe" 500) || failed=$((failed + 1))
+  $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/blocks.c -o "$out/blocks-$compiler.exe" -lpsapi
+  echo "blocks of all sizes from several threads, $compiler"
+  (cd "$out" && "$mast" run "blocks-$compiler.exe" 20000) || failed=$((failed + 1))
   $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/traps.c -o "$out/traps-$compiler.exe"
   "$mast" run "$out/traps-$compiler.exe" $way || failed=$((failed + 1))
   $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/meet.c -o "$out/meet-$compiler.exe"
@@ -85,10 +97,12 @@ for compiler in x86_64 i686; do
   $compiler-w64-mingw32-gcc -O1 -Wall -shared -static -DDLL tests/threads/moved.c -o "$out/moved-$compiler.dll"
   $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/moved.c -o "$out/moved-$compiler.exe"
   (cd "$out" && "$mast" run "moved-$compiler.exe" "moved-$compiler.dll") || failed=$((failed + 1))
+  $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/signals.c -o "$out/signals-$compiler.exe"
+  (cd "$out" && "$mast" run "signals-$compiler.exe") || failed=$((failed + 1))
   $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/idle.c -o "$out/idle-$compiler.exe" -lws2_32
   echo "idle, $compiler"
   (cd "$out" && "$mast" run "idle-$compiler.exe") || failed=$((failed + 1))
-  $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/space.c -o "$out/space-$compiler.exe"
+  $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/space.c -o "$out/space-$compiler.exe" -lpsapi
   echo "many regions of memory, $compiler"
   (cd "$out" && "$mast" run "space-$compiler.exe") || failed=$((failed + 1))
   $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/late.c -o "$out/late-$compiler.exe"

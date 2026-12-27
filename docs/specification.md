@@ -174,7 +174,7 @@ One Windows process is one Mac process. The loader puts the program into it.
 | **Memory** | Pages of 4 KB as on Windows. Reserve and commit, guard pages, stacks that grow, write watch, sections, placeholders | ● |
 | **Threads** | Each is a thread of the Mac's, with x86's memory order and two stacks: the program's, and one for Mast's code | ● |
 | **Child processes** | Get their program, environment, handles and start data through a pipe. Other kinds, such as documents and links, go to the Mac | ● |
-| **Between processes** | Named objects, pipes, sections, windows, memory of another process, remote threads, jobs. Named sections of some kinds are missing | ◐ |
+| **Between processes** | Named objects, pipes, sections, windows, memory of another process, remote threads, jobs | ◐ |
 | **Exceptions** | Found by the program's own tables, with exact registers. C++ exceptions of Visual C++ 2005 to 2022 | ● |
 | **Debugging by a program** | [Events, breakpoints, steps, attaching](#programs-that-debug-others), 64-bit and 32-bit. No breakpoints in debug registers | ● |
 
@@ -451,7 +451,7 @@ go while it runs the program's code and while it sleeps.
 | Part | Where |
 | --- | --- |
 | Making, ending, suspending, contexts, priorities, APCs | `host/threads.s`, `runtime/src/threads.rt` |
-| Waits, events, mutexes, critical sections, slim locks, condition variables, `WaitOnAddress` | `sync.rt` |
+| Waits, events, mutexes, critical sections, slim locks, condition variables, `WaitOnAddress` | `sync.rt`, `cell.rt` |
 | Timers, completion ports, thread pools, fibers | `timer.rt`, `port.rt`, `pool.rt`, `fiber.rt` |
 | Storage of threads and fibers, `errno`, DllMain for threads | `module.rt`, `crt.rt` |
 
@@ -477,7 +477,7 @@ go while it runs the program's code and while it sleeps.
 | `cmd.exe` and the small programs of Windows | Images of the system layer whose code is in the runtime | `cmd.rt`, `tools.rt`, `filetools.rt`, `regtools.rt` |
 | Sockets | On the Mac's, with overlapped requests on kqueue | `winsock.rt` |
 
-**Not there:** named sections of some kinds, `CancelIo` for pipes, some of ntdll's `Tp*` functions, and placeholders of memory at less than 16 KB.
+**Not there:** some of ntdll's `Tp*` functions, and placeholders of memory at less than 16 KB.
 
 ### C++ and exceptions
 
@@ -660,8 +660,9 @@ through one interface, `Sys`, so tests can run it on a Mac that isn't there: wit
 | Subject | How it works | Today |
 | --- | --- | :-: |
 | **Waits** | Up to 64 objects, any or all. Without a rival no system call is made; shared objects keep their state in mapped memory | ● |
-| **Files** | Drives, sharing, locks, deletion while open, change notifications, overlapped I/O, completion ports. No symbolic links are made | ● |
-| **Alternate data streams** | A file has only its data | ○ |
+| **Files** | Drives, sharing, locks, deletion while open, change notifications, overlapped I/O, completion ports | ● |
+| **Links of the Mac's** | A symbolic link in a program's folder or in the container is told as one that `mklink` made, so what deletes a folder takes the links in it and leaves what they lead to. Files are found and changed through one that stays in its drive. One that leads out of it can be seen, moved and taken away, and not followed: a folder elsewhere is picked in a file panel. The links in Mast's own system files look like plain files. Programs make none | ● |
+| **Alternate data streams** | A file has only its data, which `::$DATA` names too | ○ |
 | **Registry** | Two layers, keys for 32-bit programs, notifications, private hives | ● |
 | **Time and region** | The Mac's clock, zone, region and languages | ◐ |
 | **Security** | One user, with an administrator's token for programs that ask for one. Descriptors are answered, and refuse nothing | ● |
@@ -681,7 +682,8 @@ through one interface, `Sys`, so tests can run it on a Mac that isn't there: wit
 | **Several displays, scales, full screen** | As the program asks, while the Mac's display keeps its mode | ● |
 | **Input methods** | Type into programs. Programs can't draw the composition themselves | ◐ |
 | **Printing** | [The Mac's printers and panels](#printing), pages as pictures. Not yet tried with a real printer | ◐ |
-| **Dark mode, sleep and wake** | Not told to programs | ○ |
+| **Sleep, wake and power** | Told to programs by `WM_POWERBROADCAST` and the callbacks that they register | ● |
+| **Dark mode** | Not told to programs | ○ |
 | **[VoiceOver](#voiceover)** | Reads and uses standard controls, and what programs say through UI Automation or `IAccessible`. Not yet tried by a person | ◐ |
 
 #### COM, network, security, media
@@ -697,7 +699,7 @@ through one interface, `Sys`, so tests can run it on a Mac that isn't there: wit
 | **Video** | Media Foundation and DirectShow play; nothing is written or captured | ◐ |
 | **Speech** | Speaks with the Mac's voices. Doesn't listen | ◐ |
 | **.NET Framework** | Mono, by a `mscoree.dll` of Mast's own | ● |
-| **WinRT** | Strings, classes that a program brings, and 33 of Windows' own for 64-bit programs: controllers, boxes and maps, addresses, facts of the system, buffers and dispatcher queues | ◐ |
+| **WinRT** | Strings, classes that a program brings, and 40 of Windows' own: controllers, boxes and maps, addresses, facts of the system, buffers, dispatcher queues, XML and notifications | ◐ |
 | **.NET 5 and later** | On Microsoft's runtime, once that is installed | ● |
 | **WebView2** | Its runtime installs and its engine starts. No program with a page in it was tried | ◐ |
 
@@ -718,6 +720,7 @@ through one interface, `Sys`, so tests can run it on a Mac that isn't there: wit
 | Clipboard and OLE drag and drop, with the Mac's pasteboard both ways | `clipboard.rt`, `dragdrop.rt` |
 | Files' open and save dialogs, folders, colours and fonts as the Mac's panels; what a person picks becomes a grant for the container: a picked file's folder is a drive (`F:\notes.txt`), and a picked folder is a folder on its drive (`G:\SteamLibrary`), as programs like Steam take no drive's root | `comdlg.rt`, `com.rt`, `grants.rt` |
 | shell32 and shlwapi: known folders, ShellExecute, file operations, the Trash, shortcuts, notifications, icons | `shellapi.rt`, `shell.rt`, `shelllink.rt`, `shlwapi.rt` |
+| The shell's objects: known folders, `IFileOperation`, items with properties and pictures, collections. Jump lists, progress dialogs and the pictures of what is dragged are taken and not shown | `shellobjects.rt`, `com.rt` |
 | Mac apps for installed programs: a shortcut in the Start menu or on the desktop becomes a bundle in `~/Applications/Mast`, with the program's icon. Moved to the Trash, it asks whether to uninstall the program | `bundles.rt`, `host/bundles.m`, `host/app.m` |
 | Mast.app opens .exe and .msi files from Finder. A program without an icon shows Mast's | `host/app.m`, `host/ui.m` |
 | `mast_options` with a view to draw in (`MAST_WINDOWS_EMBED`), and events: ended, crashed, missing export | `include/mast.h`, `host/ui.m`, `host/events.c` |
@@ -935,7 +938,8 @@ examples of NTLMv2 and HPACK.
 > documentation, and a cache.
 
 urlmon's downloads (`urls.rt`: `URLDownloadToFile`, `URLDownloadToCacheFile`, `URLOpenBlockingStream`) go through WinINet and tell the
-program's callback how far they are. `FindMimeFromData` looks at the bytes. Monikers of URLs aren't there. `tests/urls`.
+program's callback how far they are. `FindMimeFromData` looks at the bytes. `CreateUri` and `IUri` take addresses apart and put them into their usual form
+(`bridges/services/uri.cpp`). `IUriBuilder`, zones and monikers of URLs aren't there. `tests/urls`.
 wldap32's functions are there and say that no server answers.
 
 ### Services
@@ -965,7 +969,8 @@ AddWorkItem, EditWorkItem or Load.
 **WMI** (`wbem.cpp`, `wql.cpp`, `wmidata.cpp`, `wbemdisp.cpp`): queries, enumerations and objects by path, also asynchronous,
 for the classes that games and launchers ask for: the system, its processors, memory, graphics, disks, networks, sound,
 services and processes, of which Win32_Process can Create and Terminate. The values come from Mast's own functions, so they agree with
-what a program finds without WMI, and serial numbers are the container's, not the Mac's. AntiVirusProduct, Win32_Battery and
+what a program finds without WMI, and serial numbers are the container's, not the Mac's. `MSFT_PhysicalDisk` in
+`root\Microsoft\Windows\Storage` says that the disk is an SSD. AntiVirusProduct, Win32_Battery and
 Win32_QuickFixEngineering are empty. `winmgmts:` and SWbemLocator work for scripts, by name only. A process's command line is told
 only to itself.
 
@@ -1022,36 +1027,40 @@ What these programs needed is of use to others too:
 
 ### Windows Runtime classes
 
-`RoGetActivationFactory` finds 33 classes that are Windows' own, in `wintypes.dll`, for x86-64 and ARM64 programs. Games and engines ask
-for them and do without where they aren't there. **For every other class the answer is as before, `REGDB_E_CLASSNOTREG`**, and so it is for
-all of them in a 32-bit program: a method takes its arguments off the stack itself there, which the shared functions behind these
-objects can't do.
+`RoGetActivationFactory` finds 40 classes that are Windows' own, in `wintypes.dll`, for ARM64, x86-64 and 32-bit programs. Games and engines ask
+for them and do without where they aren't there. **For every other class the answer is as before, `REGDB_E_CLASSNOTREG`**. In a 32-bit
+program a method takes its arguments off the stack itself, so `winthin.rt` has the shape of each.
 
 | Namespace | Classes | What to know |
 | --- | --- | --- |
 | `Windows.Gaming.Input` | `Gamepad`, `RawGameController`, `UINavigationController` | The controllers that XInput has, up to four. Those that are there already are announced to a new handler, later ones within a tenth of a second. The motors in the triggers keep their value and don't turn |
 | | `ArcadeStick`, `FlightStick`, `RacingWheel` | Empty lists. Such devices are there for DirectInput and HID |
+| `Windows.Data.Xml.Dom` | `XmlDocument` | With its nodes, on the same trees as MSXML. Not from or to files, addresses and buffers |
+| `Windows.Devices.Enumeration` | `DeviceAccessInformation` | Says that a program may use a device. Whether the Mac allows the microphone shows when it is opened |
 | `Windows.Foundation` | `PropertyValue`, `Uri`, `WwwFormUrlDecoder`, `Deferral`, `MemoryBuffer` | A box gives only the type that it is of: no conversions |
 | `Windows.Foundation.Collections` | `PropertySet`, `ValueSet`, `StringMap` | With events, views and iterators, which keep what was there when they were made |
 | `Windows.Foundation.Metadata` | `ApiInformation` | Says of a class or a member whether it is in this table. A contract, which is a whole version of Windows, never is |
 | `Windows.Globalization` | `Language`, `ApplicationLanguages` | The override of the language lasts as long as the process |
 | `Windows.Graphics.Capture` | `GraphicsCaptureSession` | Only `IsSupported`: no |
+| `Windows.Media.Devices` | `MediaDevice` | The default devices, with the names that `ActivateAudioInterfaceAsync` takes, and the events of their change |
 | `Windows.Networking` | `HostName`, `NetworkInformation` | One profile, the way to the internet, without limits of cost. No usage, proxies or endpoint pairs |
 | `Windows.Security` | `KeyCredentialManager`, `UserConsentVerifier` | Only the question whether they are there: no |
 | | `EasClientDeviceInformation` | What the registry has of the machine |
 | `Windows.Storage.Streams` | `Buffer`, `DataReader`, `DataWriter`, `InMemoryRandomAccessStream` | All in memory. A reader or a writer over a stream of the program's own making is refused |
 | `Windows.System` | `DispatcherQueue`, `DispatcherQueueController` | With timers, deferrals and an end in the documented order, on the program's thread or one of its own. `CreateDispatcherQueueController` is in `coremessaging.dll` |
 | | `AnalyticsInfo`, `GlobalizationPreferences` | `Windows.Desktop`, and the version that every other function gives |
+| `Windows.UI.Notifications` | `ToastNotificationManager`, `ToastNotification` | Mac notifications with the document's texts, in silence if it says so. `Activated` has the document's `launch` text. See below |
 | `Windows.UI.ViewManagement` | `UISettings`, `AccessibilitySettings` | The colours of a light theme. They don't change while a program runs |
+| | `UIViewSettings`, `InputPane` | For a window's handle: mouse mode, and a keyboard on the screen that is never there |
 
 An operation such as `StoreAsync` has ended when the program gets it, and calls the program's handler at once.
 
 **Left out:**
 
-- `UIViewSettings` and `SystemMediaTransportControls`. A desktop program gets them through an interface with a window's handle, whose
-  identifier is neither in Microsoft's documentation nor in its metadata.
-- Notifications (`ToastNotificationManager`, with `XmlDocument`), files, devices, `HttpClient`, media, composition and XAML.
-- Weak references to these objects: the identifier of `IWeakReferenceSource` isn't published there either.
+- `SystemMediaTransportControls`, which would need the Mac's Now Playing.
+- Of notifications: pictures, buttons, inputs, progress and a time to show them at. The Mac doesn't say that a person put one away, so each
+  that goes by itself is `TimedOut`, after ten seconds. A click after that isn't told, and doesn't start a program that has ended.
+- Files, devices, `HttpClient`, media, composition and XAML.
 
 The identifiers, the order of the methods and their types are from the metadata that Microsoft publishes, `tests/winrt` has them again, and
 what the methods do is from its documentation. `tests/winrt/run.sh` tests every class, `tests/arm/suites.sh winrt` with ARM64 programs.
@@ -1147,7 +1156,12 @@ take several with commas between them. A run with `MAST_INPUT_SCRIPT` has the US
 | `msi_ui.rt` | The packages' dialogs, with user32's windows, and the small progress window |
 | `msi_product.rt`, `msi_main.rt` | Installed products, and msiexec itself |
 
-`cabinet.dll` has FDI, `rstrtmgr.dll` answers that nothing is in the way, and `icacls.exe` and `taskkill.exe` are there because
+Names in cabinets, archives and packages can't lead out of the folder that they are unpacked to: such a package isn't installed.
+One installation at a time changes a container, by the mutex `Global\_MSIExecute`: another gets 1618, and a process that dies
+gives it back. The folders that a person chose are kept with the product, for its repair and removal. An upgrade that fails leaves
+the old version as it was, where the package removes that one inside of the installation.
+
+`cabinet.dll` has FDI and FCI (`fci.rt`; stored and MSZIP, sets of several cabinets), `rstrtmgr.dll` answers that nothing is in the way, and `icacls.exe` and `taskkill.exe` are there because
 installers start them.
 
 Microsoft doesn't document how a package's file holds tables and names. `msi_db.rt` tells what looking at two packages showed.
@@ -1162,8 +1176,10 @@ Not there or open:
   Only small ones of the tests' own were tried. The installer of Epic Online Services, whose actions are in .NET, ended with
   1603 before there was a CLR, and hasn't been tried again.
 - An MSI package's Win32 assemblies go where their files go, without the policy files of Windows' store.
-- JScript actions, patches (.msp), administrative installs with dialogs, and billboards. A feature tree is a list whose lines
-  switch with a double click. A file that goes on from one cabinet to the next fails in FDI.
+- JScript actions, patches (.msp), transforms (.mst), administrative installs with dialogs, and billboards. A transform that isn't
+  there ends the installation with 1624; one that is there isn't applied, and the log says so. A feature tree is a list whose lines
+  switch with a double click.
+- Nothing restarts Windows: a package that asks for a restart in its middle goes on without one, and msiexec ends with 3010.
 - After the launcher's service restarts it, its main process ended at once in one of about five runs. Why isn't known. It
   worked when started again.
 
@@ -1189,7 +1205,8 @@ through without a question, with exit code 0, in both widths where they have bot
 | --- | --- |
 | `inf.rt`, `infrun.rt`, `advpack.rt` | INF files: reading, file queues, registry, services, `rundll32 advpack.dll,LaunchINFSection` |
 | `fusion.rt` | The .NET assembly cache in `C:\Windows\assembly`. Mono finds what is in it through `MONO_GAC_PREFIX`, after its own assemblies |
-| `tools.rt`, `filetools.rt`, `regtools.rt` | `regsvr32`, `rundll32`, `reg`, `regedit`, `sc`, `net`, `netsh`, `timeout`, `choice`, `ping`, `tasklist`, `whoami`, `hostname`, `chcp`, `where`, `xcopy`, `attrib`, `find`, `findstr` |
+| `shellapi.rt` | `explorer.exe`, in `C:\Windows`: a folder, or a file with `/select,`, is shown in Finder, and what else it is given opens as with ShellExecute |
+| `tools.rt`, `filetools.rt`, `regtools.rt` | `regsvr32`, `rundll32`, `reg`, `regedit`, `sc`, `net`, `netsh`, `timeout`, `choice`, `ping`, `tasklist`, `whoami`, `hostname`, `dxdiag /t`, `chcp`, `where`, `xcopy`, `attrib`, `find`, `findstr` |
 
 Mast's own DLLs stay in front of installed ones of the same name, so a setup can't put Microsoft's XInput or XAudio in their
 place. What Mast doesn't have, such as d3dx9, is the installed one. The Visual C++ runtimes are the exception: an installed one
@@ -1229,11 +1246,14 @@ they needed, and what else gains from it:
   times of the C runtime's private set, the window stations' and desktops' security, and secondary logon among the services.
 - **Fibers in callbacks of the system**, `tests/narrow/fibers.c`.
 - GDI+ reads a picture from the start of a stream that stands at its end.
+- **Sharing modes and locks** (`opens.rt`): a table that the processes of a session share has who opened which file, how, and
+  which ranges are locked. The entries of a process that was killed go when they would stand in another's way. A read or write
+  looks there only if the file's part of the table has locks at all.
 - **Writes that end later** (`later.rt`): with `FILE_FLAG_OVERLAPPED` and an event, WriteFile gives `ERROR_IO_PENDING` and a
   thread of the host writes. Rockstar's launcher counts on it: without it, it updates itself again and again.
   `tests/processes`, `writes`.
-- **MSXML 3 and 6** (`xml.rt`, `xmldom.rt`, `xpath.rt`): documents and XPath, with which the Visual C++ setups read
-  their own description. A document's own entities are put in, with a limit on how much they may grow; those that have tags or
+- **MSXML 3 and 6** (`xml.rt`, `xmldom.rt`, `xpath.rt`, `xmlnames.rt`): documents and XPath, with which the Visual C++ setups read
+  their own description, also by the methods' names, as scripts call them. A document's own entities are put in, with a limit on how much they may grow; those that have tags or
   come from files aren't. No XSL transformations, schemas, SAX or XMLHTTP. `tests/ole/xml.cpp`.
 - **One %TEMP%** for all programs of a container. So what an installer unpacks is there for the
   program it starts. `tests/processes`, `temporary`.
@@ -1289,6 +1309,8 @@ Mullion comes first for Direct3D 9 to 12, and VKD3D / DXVK / D7VK by itself only
 Direct3D 12 on MetalVulkan is VKD3D-Proton, chosen the same way; its shaders go through Apple's Metal Shader Converter.
 A `D3D12Core.dll` is beside `d3d12.dll` on both, with the version of the Agility SDK that a game looks for before it uses its own.
 A game may put functions of its own into an object's table, as Streamline does; calls go through them from both sides (`tests/graphics/hooks.sh`).
+On Mullion, devices and processes share textures and fences by handle or name, also Direct3D 11 with 12, and wait for each other by keyed
+mutexes. Heaps and buffers of Direct3D 12 aren't shared (`tests/graphics/share.cpp`).
 All of them show an NVIDIA GeForce RTX 4080 with driver 999.99, and DLSS Super Resolution runs on MetalFX: Direct3D 11 and 12
 in Mullion, D3DMetal and DXVK's bridge, and Vulkan in MetalVulkan. Test programs of our own prove it, which compare the enlarged
 picture with the true one. Subnautica 2 runs with it, and with frame generation on Mullion and MetalVulkan. Ray reconstruction isn't tested.
@@ -1308,6 +1330,10 @@ could stop a program for ever (`tests/audio/run.sh resets`).
 seconds of silence. There the period is 10 ms, the program's buffer 22 ms, and what is written is heard 32 ms later:
 within the target of one device buffer beyond what the program asked for. The clock was right to 0.002 %, and no period ran dry.
 
+- **Another output**: sound on the default device moves along when that is another one, and one on a device that the program chose waits
+  for its return. WASAPI's own clients hear AUDCLNT_E_DEVICE_INVALIDATED and open anew, unless they were made by
+  `ActivateAudioInterfaceAsync` with the class's name. `tests/audio/run.sh routes` lets pretended devices come and go.
+- **The way behind an endpoint** (`IDeviceTopology`, `topology.cpp`): an adapter with two connectors, without parts for volume or mute.
 - **Spatial sound** (`ISpatialAudioClient`): the static objects, one for each of up to nine speakers that stand still, are mixed into the device's
   channels. There are no dynamic objects, as on a PC with no spatial format chosen; programs then use the bed. `tests/audio/run.sh spatial`.
 - **XAudio 2.0 and 2.2 to 2.7** are COM classes, each version with its own interface, volume meter and reverb.
@@ -1338,20 +1364,25 @@ What is there:
 - **Source reader** from a URL, a byte stream or a source, synchronous and with a callback: the file's own types, and PCM, float,
   NV12, YUY2, RGB32 and ARGB32, with seeking, duration, the choice of streams and flush.
 - **Around it**: files and streams as byte streams, the source resolver, work queues and timers, the arithmetic of picture formats,
-  and transforms that programs find by `MFTEnumEx` or by class: decoders of H.264, HEVC, AAC, MP3 and others, the color converter
-  and the resampler.
+  and transforms that programs find by `MFTEnumEx`, `MFTEnum2` or by class: decoders of H.264, HEVC, AAC, MP3 and others, the color converter
+  and the resampler. `MFCreateVideoSampleAllocatorEx` gives pools of samples, in system memory or as Direct3D 11 textures.
+- **Sink writer**: MP4 files with H.264, HEVC and AAC from uncompressed pictures and PCM, through macOS's encoders, into a file or a
+  byte stream. Compressed samples passed through, media sinks of the program's own and encoding parameters are absent.
 - **Playing**: the media session with topologies, the EVR and the sound renderer, the sample grabber sink, sinks of the
   program's own, `IMFMediaEngine` with frames into Direct3D 11 textures, and MFPlay.
 - **DirectShow**: the filter graph with `RenderFile` and filters that a program adds or connects itself, also of its own;
   control, events, seeking, rate, volume; the Video Renderer, VMR-7, VMR-9 and EVR in a window of theirs, in one that the program
-  gives them, or windowless; the sample grabber and the null renderer; and the device enumerator.
+  gives them, or windowless; the sample grabber and the null renderer; the device enumerator; and
+  the capture graph builder, which joins filters but has no cameras.
+- **DXCore** (`bridges/media/dxcore.cpp`): the adapters of the program's DXGI, with the same numbers. Generic machine learning and
+  notifications of the memory's budget aren't claimed.
 
 What isn't:
 
 - WMV, WMA, VC-1 and ASF fail as on a Windows without the decoder. AC-3 isn't in this build of FFmpeg.
 - Samples are in system memory, also for a reader that was given a D3D manager. Pictures reach windows by GDI.
 - The session plays one source at a time and passes over a program's own transforms in a topology. `MFTRegister` holds for the
-  process only. The sequencer, the aggregate source, capture and writing files (`IMFSinkWriter`) are absent, and so are the media
+  process only. The sequencer, the aggregate source and capture are absent, and so are the media
   engine's effects, and its pictures into anything but a Direct3D 11 texture or a window.
 - DirectShow's graph decodes with one filter that reads files itself, so a splitter or decoder of the program's can't take its place;
   filters that are only registered aren't used. VMR's renderless mode and its mixer with several streams, `IDispatch` calls from
@@ -1611,12 +1642,13 @@ no entitlement for it.
 | --- | --- |
 | `mast_launch`, `mast_wait`, `mast_wait_async`, `mast_terminate`, `mast_process_stdio`, `mast_release` | Running a program |
 | `mast_inspect`, `mast_check`, `mast_report_free`, `mast_signer`, `mast_is_addon`, `mast_program_icon` | Looking at one before |
+| `mast_lacks`, `mast_lacks_free`, `mast_lacks_answer`, `mast_lack_install`, `mast_addon_name` | [What a game lacks](launching.md#a-game-that-brings-its-own-installers) and has an installer for |
 | `mast_app_add`, `mast_apps_update` | [Mac apps](launching.md) for programs and games |
 | `mast_container_for`, `_open`, `_list`, `_id`, `_name`, `_path`, `_grant`, `_delete`, `_free`, `_list_free` | Containers |
 | `mast_capabilities`, `mast_version`, `mast_strerror` | What this Mac and this Mast can do |
 
 `mast_options` has the folder, environment, container, input and output, a view to draw in, and a function that hears of events: ended,
-crashed, function missing.
+crashed, function missing, DLL missing.
 
 ### The command
 
@@ -1784,7 +1816,8 @@ its questions are right.
 | `MAST_JIT_STATS` | What the translator did, and what went to the interpreter | ● |
 | `MAST_OWN_IMAGES` | Each process has its images for itself | ● |
 | `MAST_ALWAYS_CALM` | Drops all translated code at each wait | ● |
-| Minidumps | Written for a program that asks | ◐ |
+| `MAST_CALLS=all` | Direct3D 11 calls that change nothing go to the engine too, and each draw by itself, see `host/calls.c`; `draws` is only the latter | ● |
+| Minidumps | Written for a program that asks, with all threads, stacks and memory by the type; LLDB reads them. No handles or unloaded modules | ◐ |
 | [Crash reports](#crash-reports) in `~/Library/Logs/Mast` | The exception, registers, calls, threads and DLLs, without the user's name | ● |
 | [`mast trace`](#traces) | The calls of each process in a file of its own | ● |
 | [Record and replay](#record-and-replay) | Each answer of the Mac and the order of threads on a tape, so a failure happens again. Up to the first call of an engine, such as graphics | ◐ |
@@ -2117,7 +2150,7 @@ are the reference.
 | A table of exceptions for single programs, updates, a notarised release | Before the alpha |
 | The sandbox as the default, with a process outside of it that helps | After the alpha |
 | Macs or builds without the entitlement | After the alpha. [The build for Rosetta 2](rosetta.md) is there today |
-| Dark mode, sleep and wake, alternate data streams, composition by programs | Open |
+| Dark mode, alternate data streams, composition by programs | Open |
 
 The small gaps of each part are in its own section, under "Not there".
 

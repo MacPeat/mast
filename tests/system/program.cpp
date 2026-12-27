@@ -8,6 +8,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <sddl.h>
 #include <iphlpapi.h>
 #include <icmpapi.h>
 #include <powrprof.h>
@@ -16,12 +17,14 @@
 #include <wincred.h>
 #include <wincrypt.h>
 #include <dbghelp.h>
+#include <wtsapi32.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <avrt.h>
 #include <ddeml.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <vector>
@@ -40,6 +43,55 @@ template <class T> static T from(const char *dll, const char *name, T) {
 }
 #define FROM(dll, result, name, args) typedef result (WINAPI *name##_t) args; name##_t p##name = from(dll, #name, (name##_t)NULL); if (p##name)
 
+// What a window and callbacks hear when the Mac sleeps and wakes, which run.sh makes up.
+#ifndef DEVICE_NOTIFY_CALLBACK
+#define DEVICE_NOTIFY_CALLBACK 2
+#endif
+static WPARAM heard[8]; static LONG heard_count;
+static ULONG CALLBACK power_callback(void *context, ULONG type, void *setting) {
+    auto *b = (POWERBROADCAST_SETTING *)setting;
+    LONG *of = (LONG *)context;
+    if (of[0] < 7) of[1 + of[0]] = type == PBT_POWERSETTINGCHANGE ? b->DataLength == 4 ? (LONG)(0x100 + b->Data[0]) : -1 : setting ? -2 : (LONG)type;
+    InterlockedIncrement(&of[0]);
+    return 0;
+}
+static LRESULT CALLBACK power_window(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_POWERBROADCAST && w != PBT_POWERSETTINGCHANGE && heard_count < 8) heard[heard_count++] = w;
+    return DefWindowProcA(h, m, w, l);
+}
+static void sleeps() {
+    static LONG slept[8], source[8], gone[8];
+    // DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS
+    struct { ULONG (CALLBACK *call)(void *, ULONG, void *); void *context; } one = { power_callback, slept }, two = { power_callback, source }, three = { power_callback, gone };
+    HPOWERNOTIFY a = NULL, b = NULL, c = NULL;
+    FROM("powrprof.dll", DWORD, PowerRegisterSuspendResumeNotification, (DWORD, HANDLE, HPOWERNOTIFY *));
+    FROM("powrprof.dll", DWORD, PowerUnregisterSuspendResumeNotification, (HPOWERNOTIFY));
+    FROM("powrprof.dll", DWORD, PowerSettingRegisterNotification, (LPCGUID, DWORD, HANDLE, HPOWERNOTIFY *));
+    IS(pPowerRegisterSuspendResumeNotification(0, &one, &a), ERROR_INVALID_PARAMETER);
+    IS(pPowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, &one, &a), 0);
+    IS(pPowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, &three, &c), 0);
+    CHECK(a && c && a != c);
+    IS(pPowerUnregisterSuspendResumeNotification(c), 0);
+    IS(pPowerUnregisterSuspendResumeNotification(c), ERROR_INVALID_HANDLE);
+    SYSTEM_POWER_STATUS st; GetSystemPowerStatus(&st);
+    static const GUID mains = { 0x5D3E9A59, 0xE9D5, 0x4B00, { 0xA6, 0xBD, 0xFF, 0x34, 0xFF, 0x51, 0x65, 0x48 } };
+    IS(pPowerSettingRegisterNotification(&mains, DEVICE_NOTIFY_CALLBACK, &two, &b), 0);
+    // A window that never shows hears it, too.
+    WNDCLASSA wc = {}; wc.lpfnWndProc = power_window; wc.lpszClassName = "Sleeps"; wc.hInstance = GetModuleHandleA(NULL);
+    RegisterClassA(&wc);
+    HWND h = CreateWindowA("Sleeps", "", WS_OVERLAPPED, 0, 0, 10, 10, NULL, NULL, wc.hInstance, NULL);
+    for (DWORD end = GetTickCount() + 10000; heard_count < 4 && GetTickCount() < end;) {
+        MSG m; while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
+        Sleep(20);
+    }
+    CHECK(heard_count == 4 && heard[0] == PBT_APMSUSPEND && heard[1] == PBT_APMRESUMEAUTOMATIC && heard[2] == PBT_APMRESUMESUSPEND && heard[3] == PBT_APMPOWERSTATUSCHANGE);
+    CHECK(slept[0] == 3 && slept[1] == PBT_APMSUSPEND && slept[2] == PBT_APMRESUMEAUTOMATIC && slept[3] == PBT_APMRESUMESUSPEND);
+    // The setting comes at once, and not again while it is the same.
+    CHECK(source[0] >= 1); IS(source[1], 0x100 + (st.ACLineStatus == 1 ? 0 : 1));
+    IS(gone[0], 0);
+    IS(pPowerUnregisterSuspendResumeNotification(a), 0);
+    DestroyWindow(h);
+}
 static void power() {
     SYSTEM_POWER_STATUS st;
     memset(&st, 0xAA, sizeof st);
@@ -63,6 +115,18 @@ static void power() {
     GUID *scheme = NULL;
     IS(PowerGetActiveScheme(NULL, &scheme), 0);
     CHECK(scheme != NULL);
+    {   // When the screen goes off, which the Mac says for its mains at least, in whole minutes.
+        const GUID video = { 0x7516b95f, 0xf776, 0x4464, { 0x8c, 0x53, 0x06, 0x16, 0x7f, 0x40, 0xcc, 0x99 } }, off = { 0x3c0bc021, 0xc8a8, 0x4e07, { 0xa9, 0x73, 0x6b, 0x14, 0xcb, 0xcb, 0x2b, 0x7e } };
+        FROM("powrprof.dll", DWORD, PowerReadACValue, (HKEY, const GUID *, const GUID *, const GUID *, DWORD *, BYTE *, DWORD *)) {
+        FROM("powrprof.dll", DWORD, PowerReadACValueIndex, (HKEY, const GUID *, const GUID *, const GUID *, DWORD *)) {
+            DWORD kind = 0, size = 0, v = 1, index = 2;
+            IS(pPowerReadACValue(NULL, scheme, &video, &off, &kind, NULL, &size), 0u); IS(size, 4u); IS(kind, (DWORD)REG_DWORD);
+            size = 2; IS(pPowerReadACValue(NULL, scheme, &video, &off, NULL, (BYTE *)&v, &size), (DWORD)ERROR_MORE_DATA); IS(size, 4u);
+            IS(pPowerReadACValue(NULL, scheme, &video, &off, NULL, (BYTE *)&v, &size), 0u); IS(v % 60, 0u);
+            IS(pPowerReadACValueIndex(NULL, scheme, &video, &off, &index), 0u); IS(index, v);
+            IS(pPowerReadACValueIndex(NULL, scheme, &off, &video, &index), (DWORD)ERROR_FILE_NOT_FOUND);
+        }}
+    }
     LocalFree(scheme);
     DWORD task = 0;
     h = AvSetMmThreadCharacteristicsA("Pro Audio", &task);
@@ -579,6 +643,31 @@ static void texts() {
     IS(NormalizeString(NormalizationD, L"\x00E9", 1, w, 64), 2);
     CHECK(IsNormalizedString(NormalizationC, L"\x00E9", -1));
     CHECK(!IsNormalizedString(NormalizationC, L"e\x0301", -1));
+    // Kana, width and words' capitals, and what a comparison leaves out.
+    auto mapped = [](DWORD flags, const WCHAR *from, const WCHAR *want, int line) {
+        WCHAR b[64] = {};
+        int n = LCMapStringEx(L"ja-JP", flags, from, -1, b, 64, NULL, NULL, 0), m = LCMapStringEx(L"ja-JP", flags, from, -1, NULL, 0, NULL, NULL, 0);
+        if (n != (int)wcslen(want) + 1 || m != n || wcscmp(b, want)) { printf("  line %d: flags %lx give %d of %d:", line, flags, n, m); for (WCHAR *c = b; *c; c++) printf(" %04x", *c); printf("\n"); failures++; }
+    };
+    mapped(LCMAP_KATAKANA, L"\x3072\x3089\x304C\x306A x", L"\x30D2\x30E9\x30AC\x30CA x", __LINE__);
+    mapped(LCMAP_HIRAGANA, L"\x30AB\x30FC\x30D7", L"\x304B\x30FC\x3077", __LINE__);
+    mapped(LCMAP_FULLWIDTH, L"\xFF76\xFF9E\xFF8A\xFF9F\xFF9D A1", L"\x30AC\x30D1\x30F3\x3000\xFF21\xFF11", __LINE__);
+    mapped(LCMAP_HALFWIDTH, L"\x30AC\x30D1\x30F3\x30F4\x3000\xFF21\xFF11\x3042", L"\xFF76\xFF9E\xFF8A\xFF9F\xFF9D\xFF73\xFF9E A1\x3042", __LINE__);
+    mapped(LCMAP_KATAKANA | LCMAP_HALFWIDTH, L"\x304C\x3093", L"\xFF76\xFF9E\xFF9D", __LINE__);
+    mapped(LCMAP_HIRAGANA | LCMAP_FULLWIDTH, L"\xFF76\xFF9E", L"\x304C", __LINE__);
+    mapped(LCMAP_TITLECASE, L"the wIND isn't 2nd", L"The Wind Isn't 2nd", __LINE__);
+    FAILS(LCMapStringEx(L"ja-JP", LCMAP_HALFWIDTH | LCMAP_FULLWIDTH, L"a", 1, w, 64, NULL, NULL, 0), ERROR_INVALID_FLAGS);
+    FAILS(LCMapStringEx(L"ja-JP", LCMAP_HIRAGANA | LCMAP_KATAKANA, L"a", 1, w, 64, NULL, NULL, 0), ERROR_INVALID_FLAGS);
+#define ORDER(flags, a, b) CompareStringEx(L"ja-JP", flags, a, -1, b, -1, NULL, NULL, 0)
+    IS(ORDER(NORM_IGNOREKANATYPE, L"\x3072", L"\x30D2"), CSTR_EQUAL); CHECK(ORDER(0, L"\x3072", L"\x30D2") != CSTR_EQUAL);
+    IS(ORDER(NORM_IGNOREWIDTH, L"\xFF76\xFF9E" L"A", L"\x30AC\xFF21"), CSTR_EQUAL);
+    IS(ORDER(SORT_DIGITSASNUMBERS, L"file2", L"file10"), CSTR_LESS_THAN); IS(ORDER(0, L"file2", L"file10"), CSTR_GREATER_THAN);
+    IS(ORDER(SORT_DIGITSASNUMBERS, L"a10b", L"a010B"), CSTR_LESS_THAN); IS(ORDER(SORT_DIGITSASNUMBERS | NORM_IGNORECASE, L"a10b", L"a010B"), CSTR_EQUAL);
+    IS(ORDER(SORT_DIGITSASNUMBERS, L"a", L"a1"), CSTR_LESS_THAN); IS(ORDER(SORT_DIGITSASNUMBERS, L"a9z", L"a10"), CSTR_LESS_THAN);
+    IS(ORDER(0, L"caf\x00E9", L"cafe\x0301"), CSTR_EQUAL); CHECK(ORDER(0, L"cafe", L"cafe\x0301") == CSTR_LESS_THAN);
+    unsigned char k2[64], k10[64];
+    CHECK(LCMapStringEx(L"en-US", LCMAP_SORTKEY | SORT_DIGITSASNUMBERS, L"file2", -1, (WCHAR *)k2, 64, NULL, NULL, 0) && LCMapStringEx(L"en-US", LCMAP_SORTKEY | SORT_DIGITSASNUMBERS, L"file10", -1, (WCHAR *)k10, 64, NULL, NULL, 0));
+    CHECK(strcmp((char *)k2, (char *)k10) < 0);
     IS(FoldStringW(MAP_FOLDDIGITS, L"\x0663", 1, w, 64), 1);
     IS(w[0], '3');
     int n = IdnToAscii(0, L"b\x00FC" L"cher.example", -1, w, 64);
@@ -732,6 +821,14 @@ static void services() {
     SC_HANDLE m = OpenSCManagerA(NULL, NULL, SC_MANAGER_ALL_ACCESS);
     CHECK(m != NULL);
     FAILS(OpenServiceA(m, "NoSuchService", SERVICE_QUERY_STATUS), ERROR_SERVICE_DOES_NOT_EXIST);
+    // Those of Windows' own whose work Mast does run already.
+    for (const char *name : { "Winmgmt", "bits", "Schedule", "msiserver", "NlaSvc" }) {
+        SC_HANDLE own = OpenServiceA(m, name, SERVICE_QUERY_STATUS | SERVICE_START);
+        CHECK(own != NULL); if (!own) continue;
+        SERVICE_STATUS now = {}; CHECK(QueryServiceStatus(own, &now)); IS(now.dwCurrentState, SERVICE_RUNNING);
+        FAILS(StartServiceA(own, 0, NULL), ERROR_SERVICE_ALREADY_RUNNING);
+        CloseServiceHandle(own);
+    }
     std::string line = "\"" + self + "\" service";
     SC_HANDLE s = OpenServiceA(m, "MastTest", SERVICE_ALL_ACCESS);
     if (s) { DeleteService(s); CloseServiceHandle(s); }
@@ -846,6 +943,175 @@ static void registry() {
     RegCloseKey(k);
     IS(RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\MastTest"), 0);
     IS(RegDisablePredefinedCache(), 0);
+
+    // The two views of the machine's software: each has its own, and a delete says which it means.
+    const char *both = "Software\\MastViews";
+    HKEY wide, narrow;
+    IS(RegCreateKeyExA(HKEY_LOCAL_MACHINE, both, 0, NULL, 0, KEY_ALL_ACCESS | KEY_WOW64_64KEY, NULL, &wide, NULL), 0);
+    IS(RegCreateKeyExA(HKEY_LOCAL_MACHINE, both, 0, NULL, 0, KEY_ALL_ACCESS | KEY_WOW64_32KEY, NULL, &narrow, NULL), 0);
+    IS(RegSetValueExA(wide, "bits", 0, REG_SZ, (const BYTE *)"64", 3), 0);
+    IS(RegSetValueExA(narrow, "bits", 0, REG_SZ, (const BYTE *)"32", 3), 0);
+    RegCloseKey(wide); RegCloseKey(narrow);
+    n = sizeof b;
+    IS(RegGetValueA(HKEY_LOCAL_MACHINE, both, "bits", RRF_RT_REG_SZ | 0x00010000, NULL, b, &n), 0);
+    CHECK(!strcmp(b, "64"));
+    n = sizeof b;
+    IS(RegGetValueA(HKEY_LOCAL_MACHINE, both, "bits", RRF_RT_REG_SZ | 0x00020000, NULL, b, &n), 0);
+    CHECK(!strcmp(b, "32"));
+    n = sizeof b;
+    IS(RegGetValueA(HKEY_LOCAL_MACHINE, both, "bits", RRF_RT_REG_SZ | 0x00030000, NULL, b, &n), ERROR_INVALID_PARAMETER);
+    IS(RegDeleteKeyExA(HKEY_LOCAL_MACHINE, both, KEY_WOW64_32KEY, 0), 0);
+    IS(RegOpenKeyExA(HKEY_LOCAL_MACHINE, both, 0, KEY_READ | KEY_WOW64_32KEY, &narrow), ERROR_FILE_NOT_FOUND);
+    IS(RegOpenKeyExA(HKEY_LOCAL_MACHINE, both, 0, KEY_READ | KEY_WOW64_64KEY, &wide), 0);
+    RegCloseKey(wide);
+    IS(RegDeleteKeyExA(HKEY_LOCAL_MACHINE, both, KEY_WOW64_64KEY, 0), 0);
+
+    // HKEY_CLASSES_ROOT shows the user's classes and the machine's as one, the user's first.
+    HKEY user, machine;
+    IS(RegCreateKeyA(HKEY_CURRENT_USER, "Software\\Classes\\MastBoth", &user), 0);
+    IS(RegCreateKeyA(HKEY_LOCAL_MACHINE, "Software\\Classes\\MastBoth", &machine), 0);
+    IS(RegSetValueExA(user, "name", 0, REG_SZ, (const BYTE *)"user", 5), 0);
+    IS(RegSetValueExA(machine, "name", 0, REG_SZ, (const BYTE *)"machine", 8), 0);
+    IS(RegSetValueExA(machine, "more", 0, REG_SZ, (const BYTE *)"below", 6), 0);
+    for (const char *one : { "a", "both" }) { IS(RegCreateKeyA(user, one, &k), 0); RegCloseKey(k); }
+    for (const char *one : { "both", "z" }) { IS(RegCreateKeyA(machine, one, &k), 0); RegCloseKey(k); }
+    IS(RegOpenKeyA(HKEY_CLASSES_ROOT, "MastBoth", &k), 0);
+    n = sizeof b; IS(RegQueryValueExA(k, "name", NULL, NULL, (BYTE *)b, &n), 0); CHECK(!strcmp(b, "user"));
+    n = sizeof b; IS(RegQueryValueExA(k, "more", NULL, NULL, (BYTE *)b, &n), 0); CHECK(!strcmp(b, "below"));
+    DWORD keys = 0, values = 0;
+    IS(RegQueryInfoKeyA(k, NULL, NULL, NULL, &keys, NULL, NULL, &values, NULL, NULL, NULL, NULL), 0);
+    IS(keys, 3);
+    IS(values, 2);
+    int seen = 0;
+    for (DWORD i = 0; n = sizeof b, !RegEnumKeyExA(k, i, b, &n, NULL, NULL, NULL, NULL); i++) seen += !strcmp(b, "a") ? 1 : !strcmp(b, "both") ? 10 : !strcmp(b, "z") ? 100 : 1000;
+    IS(seen, 111);
+    HKEY under;
+    IS(RegOpenKeyA(k, "z", &under), 0);
+    RegCloseKey(under); RegCloseKey(k); RegCloseKey(user); RegCloseKey(machine);
+    IS(RegDeleteTreeA(HKEY_CURRENT_USER, "Software\\Classes\\MastBoth"), 0);
+    IS(RegDeleteTreeA(HKEY_LOCAL_MACHINE, "Software\\Classes\\MastBoth"), 0);
+
+    {
+    // When the container was made and the number it has, which are the same for both kinds of programs.
+    DWORD date[2] = {}, size; ULONGLONG time = 0; char product[2][64] = {};
+    const char *windows = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+    for (int i = 0; i < 2; i++) {
+        IS(RegOpenKeyExA(HKEY_LOCAL_MACHINE, windows, 0, KEY_READ | (i ? KEY_WOW64_32KEY : KEY_WOW64_64KEY), &k), 0);
+        size = 4; IS(RegGetValueA(k, NULL, "InstallDate", RRF_RT_REG_DWORD, NULL, &date[i], &size), 0);
+        size = 8; IS(RegGetValueA(k, NULL, "InstallTime", RRF_RT_REG_QWORD, NULL, &time, &size), 0);
+        size = 64; IS(RegGetValueA(k, NULL, "ProductId", RRF_RT_REG_SZ, NULL, product[i], &size), 0);
+        size = 64; IS(RegGetValueA(k, NULL, "RegisteredOwner", RRF_RT_REG_SZ, NULL, b, &size), 0); CHECK(b[0]);
+        RegCloseKey(k);
+    }
+    // What else programs look for: the processors, the profiles, the adapters and the keyboard, as the functions beside them say.
+    auto text = [](const char *key, const char *value, DWORD flags) -> std::string {
+        char t[512] = ""; DWORD n = sizeof t;
+        LONG e = RegGetValueA(HKEY_LOCAL_MACHINE, key, value, flags, NULL, t, &n);
+        if (e) printf("  %s, %s: %ld\n", key, value, e);
+        return e ? "" : t;
+    };
+    const char *variables = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment";
+    SYSTEM_INFO machine; GetNativeSystemInfo(&machine);
+    IS(atoi(text(variables, "NUMBER_OF_PROCESSORS", RRF_RT_REG_SZ).c_str()), (int)machine.dwNumberOfProcessors);
+    CHECK(text(variables, "PROCESSOR_ARCHITECTURE", RRF_RT_REG_SZ) == "AMD64");
+    char kept[64] = ""; GetEnvironmentVariableA("PROCESSOR_ARCHITECTURE", kept, sizeof kept);
+    CHECK(!strcmp(kept, sizeof(void *) == 4 ? "x86" : "AMD64"));
+    kept[0] = 0; GetEnvironmentVariableA("PROCESSOR_IDENTIFIER", kept, sizeof kept);
+    CHECK(text(variables, "PROCESSOR_IDENTIFIER", RRF_RT_REG_SZ) == kept);
+    HANDLE token; TOKEN_USER *me = (TOKEN_USER *)malloc(256); char *sid = NULL; DWORD given = 0;
+    CHECK(OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token) && GetTokenInformation(token, TokenUser, me, 256, &given) && ConvertSidToStringSidA(me->User.Sid, &sid));
+    kept[0] = 0; GetEnvironmentVariableA("USERPROFILE", kept, sizeof kept);
+    CHECK(text(("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\" + std::string(sid ? sid : "")).c_str(), "ProfileImagePath", RRF_RT_REG_SZ) == kept);
+    LocalFree(sid); free(me); CloseHandle(token);
+    DWORD separation = 0, n4 = 4;
+    IS(RegGetValueA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Control\\PriorityControl", "Win32PrioritySeparation", RRF_RT_REG_DWORD, NULL, &separation, &n4), 0); IS(separation, 2u);
+    char layout[KL_NAMELENGTH]; CHECK(GetKeyboardLayoutNameA(layout));
+    CHECK(!text(("SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts\\" + std::string(layout)).c_str(), "Layout Text", RRF_RT_REG_SZ).empty());
+    ULONG room = 0; GetAdaptersInfo(NULL, &room);
+    if (room) {
+        std::vector<BYTE> list(room); auto *a = (IP_ADAPTER_INFO *)list.data();
+        IS(GetAdaptersInfo(a, &room), 0u);
+        for (int card = 1; a; a = a->Next, card++) {
+            CHECK(text(("SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\" + std::string(a->AdapterName)).c_str(), "IPAddress", RRF_RT_REG_MULTI_SZ) == a->IpAddressList.IpAddress.String);
+            CHECK(text(("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkCards\\" + std::to_string(card)).c_str(), "ServiceName", RRF_RT_REG_SZ) == a->AdapterName);
+        }
+    }
+    // Every font of the list is a file with fonts in it. Arial is there by Windows' name for its file.
+    int fonts = 0, bad = 0; bool arial = false;
+    IS(RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, KEY_READ, &k), 0);
+    for (;; fonts++) {
+        WCHAR face[1024], file[MAX_PATH]; DWORD length = 1024, kind = 0; size = sizeof file;
+        if (RegEnumValueW(k, fonts, face, &length, NULL, &kind, (BYTE *)file, &size)) break;
+        std::wstring whole = std::wstring(L"C:\\Windows\\Fonts\\") + file;
+        if (kind != REG_SZ || GetFileAttributesW(whole.c_str()) == INVALID_FILE_ATTRIBUTES) { if (bad++ < 5) printf("  no font: %ls, %ls\n", face, file); }
+        if (!wcscmp(face, L"Arial (TrueType)")) { arial = !_wcsicmp(file, L"arial.ttf"); IS(AddFontResourceExW(whole.c_str(), FR_PRIVATE, NULL), 1); RemoveFontResourceExW(whole.c_str(), FR_PRIVATE, NULL); }
+    }
+    RegCloseKey(k);
+    CHECK(fonts > 20 && !bad && arial);
+    FILETIME ft; GetSystemTimeAsFileTime(&ft);
+    DWORD now = (DWORD)(((ULONGLONG)ft.dwHighDateTime << 32 | ft.dwLowDateTime) / 10000000 - 11644473600);
+    CHECK(date[0] == date[1] && date[0] <= now && date[0] > now - 86400 && time / 10000000 - 11644473600 == date[0]);
+    CHECK(!strncmp(product[0], "Mast-", 5) && strlen(product[0]) == 13 && !strcmp(product[0], product[1]));
+    }
+}
+
+// The graphics kernel's adapter, by each of the ways there are to it.
+static void adapters() {
+    struct Info { UINT handle; LUID luid; ULONG sources; BOOL precise; } one = {};
+    struct Two { ULONG count; Info *list; } two = { 1, &one };
+    struct Three { ULONG64 filter; ULONG count; Info *list; } three = { 3, 0, NULL };
+    struct { ULONG count; Info list[16]; ULONG guard; } all;
+    struct { struct { const WCHAR *name; UINT handle; LUID luid; } a; ULONG guard; } named;
+    HMODULE gdi = GetModuleHandleA("gdi32.dll");
+    typedef LONG (WINAPI *Ask)(void *);
+    auto ask = [&](const char *name) { Ask f = (Ask)(void *)GetProcAddress(gdi, name); if (!f) { printf("  no %s\n", name); failures++; } return f; };
+    Ask first = ask("D3DKMTEnumAdapters"), second = ask("D3DKMTEnumAdapters2"), third = ask("D3DKMTEnumAdapters3"), by_name = ask("D3DKMTOpenAdapterFromDeviceName"),
+        close = ask("D3DKMTCloseAdapter"), owned = ask("D3DKMTCheckVidPnExclusiveOwnership"), planes = ask("D3DKMTGetMultiPlaneOverlayCaps");
+    if (!first || !second || !third || !by_name || !close || !owned || !planes) return;
+    IS(second(&two), 0); IS(two.count, 1); CHECK(one.handle && one.sources >= 1);
+    IS(third(&three), 0); IS(three.count, 1);
+    Info again = {}; three.list = &again; three.count = 0;
+    IS(third(&three), (LONG)0xC0000023);
+    three.count = 4; IS(third(&three), 0); IS(three.count, 1); CHECK(!memcmp(&again, &one, sizeof one));
+    memset(&all, 0xEE, sizeof all);
+    IS(first(&all), 0); IS(all.count, 1); CHECK(!memcmp(&all.list[0], &one, sizeof one)); IS(all.guard, 0xEEEEEEEE);
+    IS(first(NULL), (LONG)0xC000000D); IS(third(NULL), (LONG)0xC000000D); IS(by_name(NULL), (LONG)0xC000000D);
+    // The names of the adapter's two interfaces lead to it, and no other name does.
+    FROM("cfgmgr32.dll", DWORD, CM_Get_Device_Interface_ListW, (const GUID *, const WCHAR *, WCHAR *, ULONG, ULONG)) {
+        const GUID classes[] = { { 0x5B45201D, 0xF2F2, 0x4F3B, { 0x85, 0xBB, 0x30, 0xFF, 0x1F, 0x95, 0x35, 0x99 } }, { 0x1CA05180, 0xA699, 0x450A, { 0x9A, 0x0C, 0xDE, 0x4F, 0xBE, 0x3D, 0xDD, 0x89 } } };
+        for (auto &c : classes) {
+            WCHAR path[400] = L"";
+            IS(pCM_Get_Device_Interface_ListW(&c, NULL, path, 400, 0), 0); CHECK(path[0]);
+            memset(&named, 0xEE, sizeof named);
+            named.a.name = path;
+            IS(by_name(&named), 0); IS(named.a.handle, one.handle); CHECK(!memcmp(&named.a.luid, &one.luid, sizeof(LUID))); IS(named.guard, 0xEEEEEEEE);
+            IS(close(&named.a.handle), 0);
+        }
+    }
+    named.a.name = L"\\\\?\\PCI#VEN_0000&DEV_0000#1#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}"; IS(by_name(&named), (LONG)0xC000000D);
+    named.a.name = L""; IS(by_name(&named), (LONG)0xC000000D);
+    named.a.name = NULL; IS(by_name(&named), (LONG)0xC000000D);
+    // Nobody has a display alone, and there is one plane.
+    UINT of[8] = { one.handle, 0 };
+    IS(owned(of), 0); of[1] = 77; IS(owned(of), (LONG)0xC000000D); of[1] = 0;
+    IS(planes(of), 0); IS(of[2], 1); IS(of[3], 1); IS(of[4], 0); IS(of[5], 0); CHECK(((float *)of)[6] == 1 && ((float *)of)[7] == 1);
+    of[0] = 1; IS(planes(of), (LONG)0xC000000D);
+    FROM("gdi32.dll", BOOLEAN, D3DKMTCheckExclusiveOwnership, (void)) IS(pD3DKMTCheckExclusiveOwnership(), FALSE);
+    int level = 9;
+    FROM("gdi32.dll", LONG, D3DKMTGetProcessSchedulingPriorityClass, (HANDLE, int *)) {
+        HANDLE own = GetCurrentProcess();
+        IS(pD3DKMTGetProcessSchedulingPriorityClass(own, &level), 0); IS(level, 2);
+        FROM("gdi32.dll", LONG, D3DKMTSetProcessSchedulingPriorityClass, (HANDLE, int)) { IS(pD3DKMTSetProcessSchedulingPriorityClass(own, 4), 0); IS(pD3DKMTSetProcessSchedulingPriorityClass(own, 6), (LONG)0xC000000D); }
+        IS(pD3DKMTGetProcessSchedulingPriorityClass(own, &level), 0); IS(level, 4);
+    }
+    // The memory is what the registry says.
+    ULONG64 sizes[3] = {}, known = 0; DWORD n = sizeof known;
+    struct { UINT handle, type; void *data; UINT size; } q = { one.handle, 3, sizes, sizeof sizes };
+    Ask query = ask("D3DKMTQueryAdapterInfo");
+    IS(query(&q), 0);
+    IS(RegGetValueA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000", "HardwareInformation.qwMemorySize", RRF_RT_ANY, NULL, &known, &n), 0);
+    CHECK(sizes[0] == known && sizes[2] > 0);
+    UINT count = 9; q.type = 30; q.data = &count; q.size = 4; IS(query(&q), 0); IS(count, 1);
 }
 
 static void images() {
@@ -867,7 +1133,149 @@ static void images() {
     }
 }
 
+static void fresh(const char *path, const char *what) { HANDLE h = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); DWORD n; WriteFile(h, what, strlen(what), &n, NULL); CloseHandle(h); }
+static std::string has(const char *path) {
+    char t[64]; DWORD n = 0;
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES ? "nothing" : "folder";
+    ReadFile(h, t, sizeof t, &n, NULL); CloseHandle(h);
+    return std::string(t, n);
+}
+static int operation(UINT what, const char *from, const char *to, int flags, BOOL *aborted = NULL, LPVOID *names = NULL) {
+    // Texts with a | between them, and two zeros at the end.
+    auto list = [](const char *t) { std::string s(t); for (char &c : s) if (c == '|') c = 0; s += '\0'; return s; };
+    std::string a = list(from), b = list(to ? to : "");
+    SHFILEOPSTRUCTA op = { 0, what, a.c_str(), to ? b.c_str() : NULL, (FILEOP_FLAGS)(FOF_NO_UI | flags) };
+    int r = SHFileOperationA(&op);
+    if (aborted) *aborted = op.fAnyOperationsAborted;
+    if (names) *names = op.hNameMappings;
+    return r;
+}
+// SHFileOperation, with what its page says of names that are taken, folders that aren't there and places inside the source.
+static void files() {
+    SHCreateDirectoryExA(NULL, "C:\\ops\\x\\in", NULL);
+    CreateDirectoryA("C:\\ops\\y", NULL);
+    fresh("C:\\ops\\x\\f.txt", "new"); fresh("C:\\ops\\x\\g.txt", "g"); fresh("C:\\ops\\x\\in\\deep.txt", "deep"); fresh("C:\\ops\\y\\f.txt", "old");
+    BOOL aborted = 5;
+    struct { UINT n; SHNAMEMAPPINGW *all; } *names = NULL;
+    IS(operation(FO_COPY, "C:\\ops\\x\\f.txt|C:\\ops\\x\\g.txt", "C:\\ops\\y", FOF_RENAMEONCOLLISION | FOF_WANTMAPPINGHANDLE, &aborted, (LPVOID *)&names), 0);
+    CHECK(has("C:\\ops\\y\\f.txt") == "old" && has("C:\\ops\\y\\f (2).txt") == "new" && has("C:\\ops\\y\\g.txt") == "g" && !aborted);
+    CHECK(names && names->n == 1 && !wcscmp(names->all->pszOldPath, L"C:\\ops\\y\\f.txt") && !wcscmp(names->all->pszNewPath, L"C:\\ops\\y\\f (2).txt") && names->all->cchOldPath == 14 && names->all->cchNewPath == 18);
+    SHFreeNameMappings(names);
+    IS(operation(FO_MOVE, "C:\\ops\\y\\g.txt", "C:\\ops\\y\\f.txt", FOF_RENAMEONCOLLISION | FOF_WANTMAPPINGHANDLE, NULL, (LPVOID *)&names), 0);
+    CHECK(has("C:\\ops\\y\\f.txt") == "old" && has("C:\\ops\\y\\f (3).txt") == "g" && has("C:\\ops\\y\\g.txt") == "nothing");
+    SHFreeNameMappings(names);
+    IS(operation(FO_COPY, "C:\\ops\\y\\f.txt", "C:\\ops\\y", FOF_RENAMEONCOLLISION | FOF_WANTMAPPINGHANDLE, NULL, (LPVOID *)&names), 0);
+    CHECK(has("C:\\ops\\y\\f (4).txt") == "old");
+    SHFreeNameMappings(names);
+    // The same file, one under the source, and several to one name: nothing is lost and nothing is made.
+    IS(operation(FO_COPY, "C:\\ops\\y\\f.txt", "C:\\ops\\Y", 0, &aborted), 0x71);
+    CHECK(aborted && has("C:\\ops\\y\\f.txt") == "old");
+    IS(operation(FO_COPY, "C:\\ops\\x", "C:\\ops\\X\\new\\er", 0), 0x76);
+    IS(operation(FO_MOVE, "C:\\ops\\x\\", "\\\\?\\C:\\ops\\x\\in", 0), 0x76);
+    CHECK(has("C:\\ops\\x\\new") == "nothing" && has("C:\\ops\\x\\in\\x") == "nothing" && has("C:\\ops\\x\\f.txt") == "new");
+    IS(operation(FO_COPY, "C:\\ops\\x\\*", "C:\\ops\\x\\in", 0), 0x76);
+    CHECK(has("C:\\ops\\x\\in\\f.txt") == "new" && has("C:\\ops\\x\\in\\in") == "nothing");
+    IS(operation(FO_COPY, "C:\\ops\\x\\f.txt|C:\\ops\\x\\g.txt", "C:\\ops\\one", FOF_MULTIDESTFILES), 0x72);
+    IS(operation(FO_COPY, "C:\\ops\\x\\f.txt|C:\\ops\\x\\g.txt", "C:\\ops\\one", 0), 0);
+    CHECK(has("C:\\ops\\one\\f.txt") == "new" && has("C:\\ops\\one\\g.txt") == "g");
+    IS(operation(FO_COPY, "C:\\ops\\x\\f.txt|C:\\ops\\x\\g.txt", "C:\\ops\\p\\q\\1|C:\\ops\\r\\2", FOF_MULTIDESTFILES), 0);
+    CHECK(has("C:\\ops\\p\\q\\1") == "new" && has("C:\\ops\\r\\2") == "g");
+    // A folder onto one of its name: what both have is in it after.
+    SHCreateDirectoryExA(NULL, "C:\\ops\\z\\x\\in", NULL);
+    fresh("C:\\ops\\z\\x\\in\\own.txt", "own");
+    IS(operation(FO_COPY, "C:\\ops\\x", "C:\\ops\\w", FOF_NORECURSION), 0);
+    CHECK(has("C:\\ops\\w\\f.txt") == "new" && has("C:\\ops\\w\\in") == "nothing");
+    IS(operation(FO_MOVE, "C:\\ops\\x", "C:\\ops\\z", 0), 0);
+    CHECK(has("C:\\ops\\z\\x\\in\\own.txt") == "own" && has("C:\\ops\\z\\x\\in\\deep.txt") == "deep" && has("C:\\ops\\z\\x\\f.txt") == "new" && has("C:\\ops\\x") == "nothing");
+    IS(operation(FO_COPY, "C:\\ops\\z", "C:\\ops\\y\\f.txt", 0), 0x7E);
+    IS(operation(FO_RENAME, "C:\\ops\\y\\f.txt", "C:\\ops\\f.txt", 0), 0x73);
+    IS(operation(FO_RENAME, "C:\\ops\\y\\f.txt", "C:\\ops\\y\\f (2).txt", 0), ERROR_ALREADY_EXISTS);
+    IS(operation(FO_RENAME, "C:\\ops\\y\\f.txt", "C:\\ops\\y\\F.TXT", 0), 0);
+    IS(operation(FO_DELETE, "C:\\ops\\z\\x", NULL, FOF_NORECURSION), 0);
+    CHECK(has("C:\\ops\\z\\x\\f.txt") == "nothing" && has("C:\\ops\\z\\x\\in\\own.txt") == "own");
+    IS(operation(FO_DELETE, "C:\\ops\\no.txt", NULL, 0), 2);
+    IS(operation(FO_DELETE, "C:\\ops", NULL, 0), 0);
+    CHECK(has("C:\\ops") == "nothing");
+}
+// What the Mac was asked to open since the last call, of which run.sh has the runtime write a list.
+static std::string opened() {
+    static size_t seen;
+    char t[8192]; DWORD n = 0;
+    HANDLE h = CreateFileA("opened.txt", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) { if (!ReadFile(h, t, sizeof t, &n, NULL)) n = 0; CloseHandle(h); }
+    std::string all(t, n), r = all.substr(seen < all.size() ? seen : all.size());
+    seen = all.size();
+    return r;
+}
+static bool ends(const std::string &s, const char *end) { size_t n = strlen(end); return s.size() >= n && !s.compare(s.size() - n, n, end); }
+static void explorer(const char *line, const char *what, const char *end) {
+    char c[600];
+    snprintf(c, sizeof c, "%s", line);
+    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+    if (!CreateProcessA(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { fail(line, __LINE__, GetLastError()); return; }
+    IS(WaitForSingleObject(pi.hProcess, 30000), WAIT_OBJECT_0);
+    CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    std::string s = opened();
+    if (s.compare(0, strlen(what), what) || !ends(s, end) || s.find('\n') != s.size() - 1) { printf("  %s: %s", line, s.c_str()); failures++; }
+}
+static void explorers() {
+    opened();
+    CreateDirectoryA("C:\\shown here", NULL);
+    fresh("C:\\shown here\\a, b.txt", "x");
+    fresh("C:\\shown here\\two.txt", "x");
+    // By its name, as programs start it, and by the path that is Windows' own.
+    explorer("explorer /select,\"C:\\shown here\\a, b.txt\"", "reveal ", "/shown here/a, b.txt\n");
+    explorer("C:\\Windows\\explorer.exe /select, C:\\shown here\\two.txt", "reveal ", "/shown here/two.txt\n");
+    explorer("explorer.exe \"/select,C:\\shown here\\two.txt\"", "reveal ", "/shown here/two.txt\n");
+    explorer("explorer.exe /n,/e,/select,C:\\shown here\\gone.txt", "file ", "/shown here\n");
+    explorer("explorer.exe \"C:\\shown here\"", "file ", "/shown here\n");
+    explorer("explorer.exe /e,/root,C:\\shown here", "file ", "/shown here\n");
+    explorer("explorer.exe https://example.com/a,b", "url ", "https://example.com/a,b\n");
+    explorer("explorer.exe shell:SavedGames", "file ", "/Saved Games\n");
+    explorer("explorer.exe", "file ", "\n");
+    // The same without a program.
+    IS((INT_PTR)ShellExecuteA(NULL, NULL, "shell:Local AppData\\Temp", NULL, NULL, SW_SHOWNORMAL) > 32, 1);
+    CHECK(ends(opened(), "/AppData/Local/Temp\n"));
+    IS((INT_PTR)ShellExecuteA(NULL, "open", "ms-settings:sound", NULL, NULL, SW_SHOWNORMAL) > 32, 1);
+    CHECK(opened() == "url x-apple.systempreferences:\n");
+    IS((INT_PTR)ShellExecuteA(NULL, "open", "shell:No Such Folder", NULL, NULL, SW_SHOWNORMAL), SE_ERR_FNF);
+    CHECK(opened().empty());
+    // A folder and an item in it, whose list is from the folder on.
+    LPITEMIDLIST folder = ILCreateFromPathA("C:\\shown here"), item = ILCreateFromPathA("C:\\shown here\\two.txt");
+    CHECK(folder && item);
+    if (folder && item) {
+        LPCITEMIDLIST child = ILFindLastID(item);
+        IS(SHOpenFolderAndSelectItems(folder, 1, &child, 0), S_OK);
+        CHECK(ends(opened(), "/shown here/two.txt\n"));
+        IS(SHOpenFolderAndSelectItems(item, 0, NULL, 0), S_OK);
+        CHECK(ends(opened(), "/shown here/two.txt\n"));
+    }
+    ILFree(folder); ILFree(item);
+}
+static void known_folders() {
+    // Each by its number, and by its id where it has one.
+    struct { int csidl; const char *end; } old[] = { { 0x0C, "\\Documents" }, { 0x13, "\\Network Shortcuts" }, { 0x1B, "\\Printer Shortcuts" }, { 0x1D, "\\Startup" }, { 0x1E, "\\Startup" },
+        { 0x1F, "\\Favorites" }, { 0x39, "\\0409" }, { 0x3A, "\\OEM Links" }, { 0x3B, "\\Burn" } };
+    for (auto &o : old) { char t[MAX_PATH] = ""; IS(SHGetFolderPathA(NULL, o.csidl | CSIDL_FLAG_CREATE, NULL, 0, t), S_OK); if (!ends(t, o.end)) { printf("  %x: %s\n", o.csidl, t); failures++; } }
+    struct { const GUID *id; const wchar_t *end; } list[] = { { &FOLDERID_QuickLaunch, L"\\Quick Launch" }, { &FOLDERID_UserPinned, L"\\User Pinned" }, { &FOLDERID_Libraries, L"\\Libraries" },
+        { &FOLDERID_SavedSearches, L"\\Searches" }, { &FOLDERID_CDBurning, L"\\Burn" }, { &FOLDERID_Playlists, L"\\Playlists" } };
+    for (auto &f : list) {
+        PWSTR p = NULL;
+        IS(SHGetKnownFolderPath(*f.id, KF_FLAG_CREATE, NULL, &p), S_OK);
+        CHECK(p && wcslen(p) > wcslen(f.end) && !wcscmp(p + wcslen(p) - wcslen(f.end), f.end) && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES);
+        CoTaskMemFree(p);
+    }
+    PIDLIST_ABSOLUTE l = NULL;
+    char t[MAX_PATH] = "";
+    IS(SHParseDisplayName(L"shell:Personal", NULL, &l, 0, NULL), S_OK);
+    CHECK(l && SHGetPathFromIDListA(l, t) && ends(t, "\\Documents"));
+    CoTaskMemFree(l);
+}
 static void shell() {
+    files();
+    explorers();
+    known_folders();
     SHSTOCKICONINFO i = { sizeof i };
     IS(SHGetStockIconInfo(SIID_FOLDER, SHGSI_ICON, &i), S_OK);
     CHECK(i.hIcon && DestroyIcon(i.hIcon));
@@ -1454,6 +1862,21 @@ static void small() {
             CHECK(pWTSQuerySessionInformationW(NULL, (DWORD)-1, 8, &w, &n)); // WTSConnectState
             IS(n, 4); IS(*(DWORD *)w, 0);
             pWTSFreeMemory(w);
+            // WTSSessionInfo and WTSSessionInfoEx: by the second a program asks whether the screen is locked.
+            FILETIME ft; GetSystemTimeAsFileTime(&ft); LONGLONG now = (LONGLONG)ft.dwHighDateTime << 32 | ft.dwLowDateTime;
+            CHECK(pWTSQuerySessionInformationW(NULL, (DWORD)-1, 24, &w, &n)); IS(n, sizeof(WTSINFOW));
+            if (n == sizeof(WTSINFOW)) { auto *i = (WTSINFOW *)w; CHECK(i->State == WTSActive && i->SessionId == 1 && !wcscmp(i->UserName, name) && !wcscmp(i->WinStationName, L"Console") && i->Domain[0]); CHECK(i->LogonTime.QuadPart > 0 && i->LogonTime.QuadPart < now && i->CurrentTime.QuadPart >= now); pWTSFreeMemory(w); }
+            CHECK(pWTSQuerySessionInformationW(NULL, (DWORD)-1, 25, &w, &n)); IS(n, sizeof(WTSINFOEXW));
+            if (n == sizeof(WTSINFOEXW)) { auto *i = (WTSINFOEXW *)w; auto &d = i->Data.WTSInfoExLevel1; IS(i->Level, 1); CHECK(d.SessionId == 1 && d.SessionState == WTSActive && d.SessionFlags == WTS_SESSIONSTATE_UNLOCK && !wcscmp(d.UserName, name) && !wcscmp(d.WinStationName, L"Console") && d.DomainName[0]); CHECK(d.LogonTime.QuadPart > 0 && d.LogonTime.QuadPart < now && d.CurrentTime.QuadPart >= now); pWTSFreeMemory(w); }
+            FROM("wtsapi32.dll", BOOL, WTSQuerySessionInformationA, (HANDLE, DWORD, int, LPWSTR *, DWORD *)) {
+                CHECK(pWTSQuerySessionInformationA(NULL, (DWORD)-1, 25, &w, &n)); IS(n, sizeof(WTSINFOEXA));
+                if (n == sizeof(WTSINFOEXA)) { auto &d = ((WTSINFOEXA *)w)->Data.WTSInfoExLevel1; CHECK(!strcmp(d.WinStationName, "Console") && d.UserName[0] && d.CurrentTime.QuadPart >= now); pWTSFreeMemory(w); }
+                CHECK(pWTSQuerySessionInformationA(NULL, (DWORD)-1, 24, &w, &n)); IS(n, sizeof(WTSINFOA));
+                if (n == sizeof(WTSINFOA)) { auto *i = (WTSINFOA *)w; CHECK(!strcmp(i->WinStationName, "Console") && i->UserName[0] && i->CurrentTime.QuadPart >= now); pWTSFreeMemory(w); }
+            }
+            CHECK(pWTSQuerySessionInformationW(NULL, (DWORD)-1, 29, &w, &n)); CHECK(n == 1 && !*(BYTE *)w); pWTSFreeMemory(w);      // WTSIsRemoteSession
+            FAILS(pWTSQuerySessionInformationW(NULL, (DWORD)-1, 17, &w, &n), ERROR_NOT_SUPPORTED);
+            FAILS(pWTSQuerySessionInformationW(NULL, (DWORD)-1, 99, &w, &n), ERROR_INVALID_PARAMETER);
         }
         FROM("wtsapi32.dll", BOOL, WTSQueryUserToken, (ULONG, HANDLE *)) { HANDLE h; FAILS(pWTSQueryUserToken(1, &h), ERROR_PRIVILEGE_NOT_HELD); }
     } }
@@ -1497,6 +1920,18 @@ static void small() {
         CHECK(n >= 2 && items[0] == 0 && items[2 * n] == 5 && items[2 * (n - 1)] == 3);
         IS(items[2 * (n - 1) + 1] >> 10 & 1, 1);
         IS(items[2 * (n - 1) + 1] >> 16 & 31, 1);
+        // A number in it runs from left to right, and so has an item and a level of its own.
+        struct { const WCHAR *text; WORD base; const char *want; } texts[] = {
+            { L"\x05D0\x05D1 12 (x)", 0, "0:1 3:2 5:0" }, { L"\x05D0\x05D1 12 \x05D2", 1, "0:1 3:2 5:1" }, { L"\x0627 1,2", 0, "0:1 2:2" }, { L"\x05D0 $1.50-", 0, "0:1 2:2 7:0" }, { L"a \x05D0, b", 0, "0:0 2:1 3:0" },
+            { L"a 12 \x05D0", 0, "0:0 5:1" }, { L"ab 12", 1, "0:2" }, { L"\x05D0 (\x05D1) \x05D2", 0, "0:1" }, { L"\x05D0\x05B0 \x0661\x0662", 1, "0:1 3:2" }, { L" .", 0, "0:0" }, { L" .", 1, "0:1" },
+        };
+        for (auto &v : texts) {
+            DWORD more[32] = {}; int count = 0, length = wcslen(v.text); std::string got;
+            DWORD control = 0; IS(pScriptItemize(v.text, length, 8, &control, &v.base, more, &count), S_OK);
+            for (int k = 0; k < count; k++) { char one[32]; snprintf(one, sizeof one, "%s%lu:%lu", k ? " " : "", more[2 * k], more[2 * k + 1] >> 16 & 31); got += one; IS(more[2 * k + 1] >> 10 & 1, more[2 * k + 1] >> 16 & 1); }
+            IS(more[2 * count], length);
+            if (got != v.want) { printf("  line %d: the items are %s, not %s\n", __LINE__, got.c_str(), v.want); failures++; }
+        }
         IS(pScriptItemize(w, 5, 1, NULL, NULL, items, &n), E_INVALIDARG);
         IS(pScriptItemize(w, 5, 2, NULL, NULL, items, &n), E_OUTOFMEMORY);
         IS(pScriptItemize(w, 2, 8, NULL, NULL, items, &n), S_OK);
@@ -1531,7 +1966,17 @@ static void small() {
             IS(pPdhAddEnglishCounterW(q, L"\\Processor(_Total)\\% Processor Time", 0, &c), 0);
             IS(pPdhAddEnglishCounterW(q, L"\\Memory\\Available MBytes", 0, &d), 0);
             HANDLE none;
-            CHECK(pPdhAddEnglishCounterW(q, L"nothing", 0, &none) != 0);
+            IS((DWORD)pPdhAddEnglishCounterW(q, L"nothing", 0, &none), 0xC0000BC0);
+            IS((DWORD)pPdhAddEnglishCounterW(q, L"\\Nothing(*)\\Usage", 0, &none), 0xC0000BB8);
+            IS((DWORD)pPdhAddEnglishCounterW(q, L"\\Memory\\Nothing", 0, &none), 0xC0000BB9);
+            // What DOOM, BeamNG, Steam and Unreal Engine ask for.
+            HANDLE each, one, pages, card, disk;
+            IS(pPdhAddEnglishCounterW(q, L"\\Processor(*)\\% Processor Time", 0, &each), 0);
+            IS(pPdhAddEnglishCounterW(q, L"\\Processor(0)\\% Processor Time", 0, &one), 0);
+            IS(pPdhAddEnglishCounterW(q, L"\\Processor(999)\\% Processor Time", 0, &none), 0);
+            IS(pPdhAddEnglishCounterW(q, L"\\Memory\\Pages Input/sec", 0, &pages), 0);
+            IS(pPdhAddEnglishCounterW(q, L"\\LogicalDisk(C:)\\Avg. Disk Queue Length", 0, &disk), 0);
+            IS(pPdhAddEnglishCounterW(q, L"\\GPU Adapter Memory(*)\\Dedicated Usage", 0, &card), 0);
             IS(pPdhCollectQueryData(q), 0);
             IS((DWORD)pPdhGetFormattedCounterValue(c, 0x200, NULL, &r), 0xC0000BC6);
             Sleep(300);
@@ -1540,6 +1985,28 @@ static void small() {
             CHECK(r.st <= 1 && r.v >= 0 && r.v <= 100);
             IS(pPdhGetFormattedCounterValue(d, 0x200, NULL, &r), 0);
             CHECK(r.v > 1);
+            DWORD kind = 0;
+            IS(pPdhGetFormattedCounterValue(one, 0x200, &kind, &r), 0); CHECK(r.v >= 0 && r.v <= 100 && kind == PERF_100NSEC_TIMER_INV);
+            IS(pPdhGetFormattedCounterValue(pages, 0x200, &kind, &r), 0); CHECK(r.v >= 0 && kind == PERF_COUNTER_COUNTER);
+            IS(pPdhGetFormattedCounterValue(disk, 0x200, &kind, &r), 0); CHECK(r.v >= 0 && r.v < 10000 && kind == PERF_COUNTER_100NS_QUEUELEN_TYPE);
+            IS((DWORD)pPdhGetFormattedCounterValue(none, 0x200, NULL, &r), 0xC0000BC6); IS(r.st, 0x800007D1);
+            FROM("pdh.dll", LONG, PdhGetFormattedCounterArrayW, (HANDLE, DWORD, DWORD *, DWORD *, void *)) {
+                struct Item { union { WCHAR *name; ULONGLONG room; }; DWORD st; union { double v; LONGLONG n; }; };
+                IS(sizeof(Item), 24);
+                SYSTEM_INFO si; GetSystemInfo(&si);
+                DWORD size = 0, n = 0;
+                IS((DWORD)pPdhGetFormattedCounterArrayW(each, 0x200, &size, &n, NULL), 0x800007D2); IS(n, si.dwNumberOfProcessors + 1);
+                std::vector<BYTE> room(size); auto *item = (Item *)room.data();
+                IS(pPdhGetFormattedCounterArrayW(each, 0x200, &size, &n, item), 0);
+                bool good = true;
+                for (DWORD i = 0; i < n; i++) good = good && item[i].v >= 0 && item[i].v <= 100 && (i + 1 == n ? !wcscmp(item[i].name, L"_Total") : _wtoi(item[i].name) == (int)i);
+                CHECK(good);
+                size = 0;
+                IS((DWORD)pPdhGetFormattedCounterArrayW(card, 0x400, &size, &n, NULL), 0x800007D2); IS(n, 1);
+                room.resize(size); item = (Item *)room.data();
+                IS(pPdhGetFormattedCounterArrayW(card, 0x400, &size, &n, item), 0);
+                CHECK(!wcsncmp(item->name, L"luid_0x", 7) && item->n > 0);
+            }
             FROM("pdh.dll", LONG, PdhCloseQuery, (HANDLE)) { IS(pPdhCloseQuery(q), 0); IS((DWORD)pPdhCloseQuery(q), 0xC0000BBC); }
         } } }
     } }
@@ -1584,6 +2051,34 @@ static void small() {
             a.version = 9;
             CHECK(pDnsQueryEx(&q, &a, NULL) != 0);
         }
+        // What the network is set up with. A Mac without one has no servers.
+        FROM("dnsapi.dll", LONG, DnsQueryConfig, (int, DWORD, LPCWSTR, void *, void *, DWORD *)) {
+            DWORD size = 0;
+            LONG r = pDnsQueryConfig(6, 0, NULL, NULL, NULL, &size);
+            if (r != 9852) {
+                IS(r, ERROR_MORE_DATA);
+                DWORD list[64] = { 0 };
+                CHECK(size >= 8 && size <= sizeof list);
+                size--;
+                IS(pDnsQueryConfig(6, 0, NULL, NULL, list, &size), ERROR_MORE_DATA);
+                IS(list[0], 0);
+                IS(pDnsQueryConfig(6, 0, NULL, NULL, list, &size), 0);
+                IS(size, 4 + 4 * list[0]); CHECK(list[1] != 0);
+                DWORD *own = NULL, its = 0;
+                IS(pDnsQueryConfig(6, 1, NULL, NULL, &own, &its), 0);
+                CHECK(own && its == size && !memcmp(own, list, size));
+                LocalFree(own);
+            }
+            WCHAR host[256], full[512], domain[256]; char narrow[256];
+            size = sizeof host; IS(pDnsQueryConfig(12, 0, NULL, NULL, host, &size), 0); IS(size, 2 * wcslen(host) + 2);
+            size = sizeof narrow; IS(pDnsQueryConfig(13, 0, NULL, NULL, narrow, &size), 0); IS(size, wcslen(host) + 1);
+            size = sizeof domain; IS(pDnsQueryConfig(0, 0, NULL, NULL, domain, &size), 0);
+            size = sizeof full; IS(pDnsQueryConfig(15, 0, NULL, NULL, full, &size), 0);
+            CHECK(host[0] && !wcschr(host, '.') && !wcsncmp(full, host, wcslen(host)));
+            IS(wcslen(full), wcslen(host) + (domain[0] ? 1 + wcslen(domain) : 0));
+            DWORD number = 7; size = 4; IS(pDnsQueryConfig(9, 0, NULL, NULL, &number, &size), 0); IS(number, 0);
+            CHECK(pDnsQueryConfig(8, 0, NULL, NULL, &number, &size) != 0);
+        }
         FROM("dnsapi.dll", BOOL, DnsNameCompare_W, (LPCWSTR, LPCWSTR)) { CHECK(pDnsNameCompare_W(L"Example.com.", L"example.COM")); CHECK(!pDnsNameCompare_W(L"a.com", L"b.com")); }
         FROM("dnsapi.dll", BOOL, DnsFlushResolverCache, (void)) CHECK(pDnsFlushResolverCache());
     } }
@@ -1617,6 +2112,26 @@ static void small() {
         FROM("ktmw32.dll", BOOL, CommitTransaction, (HANDLE)) CHECK(pCommitTransaction(h));
         CloseHandle(h);
     } }
+    // No service for wireless networks runs, so that no handle is right; and each name is there, as Steam looks for them.
+    { FROM("wlanapi.dll", DWORD, WlanOpenHandle, (DWORD, void *, DWORD *, HANDLE *)) {
+        DWORD version = 0;
+        HANDLE h = (HANDLE)5;
+        IS(pWlanOpenHandle(2, NULL, &version, &h), ERROR_SERVICE_NOT_ACTIVE);
+        CHECK(!h);
+        const GUID g = {};
+        FROM("wlanapi.dll", DWORD, WlanQueryInterface, (HANDLE, const GUID *, int, void *, DWORD *, void **, int *)) {
+            DWORD n = 0;
+            void *data = NULL;
+            IS(pWlanQueryInterface((HANDLE)4, &g, 7, NULL, &n, &data, NULL), ERROR_INVALID_HANDLE);
+        }
+        FROM("wlanapi.dll", DWORD, WlanScan, (HANDLE, const GUID *, void *, void *, void *)) IS(pWlanScan((HANDLE)4, &g, NULL, NULL, NULL), ERROR_INVALID_HANDLE);
+        for (auto name : { "WlanSetInterface", "WlanGetInterfaceCapability", "WlanGetNetworkBssList", "WlanConnect", "WlanDisconnect", "WlanGetProfileList", "WlanGetProfile", "WlanSetProfile", "WlanDeleteProfile" }) from("wlanapi.dll", name, (FARPROC)NULL);
+    } }
+    { FROM("qwave.dll", BOOL, QOSSetFlow, (HANDLE, ULONG, int, ULONG, void *, DWORD, OVERLAPPED *)) {
+        DWORD kind = 0;
+        SetLastError(0);
+        CHECK(!pQOSSetFlow((HANDLE)4, 1, 0, sizeof kind, &kind, 0, NULL) && GetLastError() == ERROR_INVALID_HANDLE);
+    } }
     // Every one of these DLLs is there, with something that programs import.
     static const char *const others[][2] = {
         { "urlmon.dll", "ObtainUserAgentString" }, { "cryptbase.dll", "SystemFunction036" }, { "cryptsp.dll", "CryptGetHashParam" },
@@ -1628,6 +2143,676 @@ static void small() {
     for (auto &o : others) from(o[0], o[1], (FARPROC)NULL);
 }
 
+// Which processors a thread may run on and where it is, the background mode, and what an ended process used.
+static void processors() {
+    DWORD_PTR own = 0, all = 0;
+    CHECK(GetProcessAffinityMask(GetCurrentProcess(), &own, &all) && own == all && all);
+    SYSTEM_INFO si; GetSystemInfo(&si);
+    CHECK(GetCurrentProcessorNumber() < si.dwNumberOfProcessors);
+    DWORD_PTR before = all;
+    for (DWORD i = 0; i < si.dwNumberOfProcessors; i++) {
+        IS(SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)1 << i), before);
+        before = (DWORD_PTR)1 << i;
+        IS(GetCurrentProcessorNumber(), i);
+        PROCESSOR_NUMBER at; memset(&at, 0xAA, sizeof at); GetCurrentProcessorNumberEx(&at);
+        CHECK(at.Group == 0 && at.Number == i && at.Reserved == 0);
+    }
+    GROUP_AFFINITY g[2]; memset(g, 0xAA, sizeof g);
+    CHECK(GetThreadGroupAffinity(GetCurrentThread(), g) && g[0].Mask == before && g[0].Group == 0 && g[1].Group == 0xAAAA);
+    if (si.dwNumberOfProcessors < 8 * sizeof(DWORD_PTR)) FAILS(SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)1 << si.dwNumberOfProcessors), 87);
+    FAILS(SetThreadAffinityMask(GetCurrentThread(), 0), 87);
+    IS(SetThreadAffinityMask(GetCurrentThread(), all), before);
+    if (si.dwNumberOfProcessors > 1) {
+        CHECK(SetProcessAffinityMask(GetCurrentProcess(), 1) && GetProcessAffinityMask(GetCurrentProcess(), &own, &all) && own == 1 && all != 1);
+        FAILS(SetThreadAffinityMask(GetCurrentThread(), 2), 87);
+        CHECK(SetProcessAffinityMask(GetCurrentProcess(), all));
+        IS(SetThreadIdealProcessor(GetCurrentThread(), 1), 0);
+        IS(SetThreadIdealProcessor(GetCurrentThread(), 8 * sizeof(void *)), 1);
+        ULONG sets[4] = { 256, 257 }, got[4] = {}, need = 9;
+        CHECK(SetThreadSelectedCpuSets(GetCurrentThread(), sets, 2));
+        FAILS(GetThreadSelectedCpuSets(GetCurrentThread(), got, 1, &need), 122);
+        CHECK(need == 2 && GetThreadSelectedCpuSets(GetCurrentThread(), got, 4, &need) && need == 2 && got[0] == 256 && got[1] == 257);
+        CHECK(SetThreadSelectedCpuSets(GetCurrentThread(), NULL, 0) && GetThreadSelectedCpuSets(GetCurrentThread(), got, 4, &need) && need == 0);
+    }
+    CHECK(SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL));
+    CHECK(SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN));
+    FAILS(SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN), ERROR_THREAD_MODE_ALREADY_BACKGROUND);
+    CHECK(SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END));
+    FAILS(SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END), ERROR_THREAD_MODE_NOT_BACKGROUND);
+    IS(GetThreadPriority(GetCurrentThread()), THREAD_PRIORITY_ABOVE_NORMAL);
+    CHECK(SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL));
+
+    MEMORYSTATUSEX m = { sizeof m }; MEMORYSTATUS o = { sizeof o };
+    CHECK(GlobalMemoryStatusEx(&m) && m.ullAvailPhys >= m.ullTotalPhys / 4 && m.ullAvailPhys <= m.ullTotalPhys);
+    long long share = 100 - (long long)(m.ullAvailPhys / (m.ullTotalPhys / 100)) - (long long)m.dwMemoryLoad;
+    CHECK(share >= -2 && share <= 2);
+    GlobalMemoryStatus(&o); CHECK(o.dwAvailPhys <= o.dwTotalPhys && o.dwMemoryLoad <= 75);
+
+    std::string line = "\"" + self + "\" busy";
+    STARTUPINFOA su = { sizeof su }; PROCESS_INFORMATION pi;
+    if (!CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, 0, NULL, NULL, &su, &pi)) { fail("CreateProcess", __LINE__, GetLastError()); return; }
+    IS(WaitForSingleObject(pi.hProcess, 30000), 0);
+    ULONGLONG made = 0, ended = 0, kernel = 0, user = 0;
+    CHECK(GetProcessTimes(pi.hProcess, (FILETIME *)&made, (FILETIME *)&ended, (FILETIME *)&kernel, (FILETIME *)&user));
+    CHECK(made && ended > made && ended - made < 300000000ull);
+    CHECK(kernel + user >= 1000000ull && user);
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+}
+
+// API sets by name, each with a function that isn't in the DLL that most of its neighbours are in.
+static void sets() {
+    static const char *const names[][2] = {
+        { "api-ms-win-core-heap-l2-1-0.dll", "GlobalAlloc" }, { "api-ms-win-core-heap-obsolete-l1-1-0.dll", "LocalSize" }, { "api-ms-win-core-com-l2-1-1.dll", "StgOpenStorage" },
+        { "api-ms-win-core-com-l1-1-0.dll", "CoCreateInstance" }, { "api-ms-win-core-com-midlproxystub-l1-1-0.dll", "NdrDllGetClassObject" },
+        { "api-ms-win-core-debug-minidump-l1-1-0.dll", "MiniDumpWriteDump" }, { "api-ms-win-core-perfcounters-l1-1-0.dll", "PerfStartProvider" },
+        { "api-ms-win-core-registry-l1-1-0.dll", "RegLoadAppKeyW" }, { "api-ms-win-core-registry-l1-1-0.dll", "RegOpenKeyExW" }, { "api-ms-win-core-registry-l2-1-0.dll", "RegOpenKeyW" },
+        { "api-ms-win-core-shutdown-l1-1-0.dll", "InitiateSystemShutdownExW" }, { "api-ms-win-core-string-l2-1-0.dll", "CharNextW" }, { "api-ms-win-core-string-l2-1-1.dll", "SHLoadIndirectString" },
+        { "api-ms-win-core-string-l1-1-0.dll", "MultiByteToWideChar" }, { "api-ms-win-core-stringansi-l1-1-0.dll", "CharNextA" }, { "api-ms-win-core-url-l1-1-0.dll", "PathCreateFromUrlW" },
+        { "api-ms-win-eventlog-legacy-l1-1-0.dll", "RegisterEventSourceW" }, { "api-ms-win-mm-time-l1-1-0.dll", "timeGetTime" }, { "api-ms-win-ntuser-sysparams-l1-1-0.dll", "GetSystemMetrics" },
+        { "api-ms-win-shell-shdirectory-l1-1-0.dll", "SHGetFolderPathW" }, { "api-ms-win-shcore-path-l1-1-0.dll", "PathIsNetworkPathW" }, { "api-ms-win-shcore-registry-l1-1-0.dll", "SHDeleteKeyA" },
+        { "api-ms-win-shcore-stream-l1-1-0.dll", "IStream_Copy" }, { "api-ms-win-shcore-unicodeansi-l1-1-0.dll", "SHAnsiToUnicode" }, { "api-ms-win-security-base-l1-2-0.dll", "CheckTokenMembershipEx" },
+        { "api-ms-win-core-processthreads-l1-1-0.dll", "SetThreadToken" }, { "api-ms-win-core-timezone-l1-1-0.dll", "EnumDynamicTimeZoneInformation" },
+    };
+    for (auto &n : names) from(n[0], n[1], (FARPROC)NULL);
+    // Of a function that two DLLs have it is the same one.
+    HMODULE a = LoadLibraryA("api-ms-win-core-heap-l2-1-0.dll"), b = GetModuleHandleA("kernel32.dll");
+    CHECK(a && GetProcAddress(a, "GlobalAlloc") == GetProcAddress(b, "GlobalAlloc"));
+
+    FROM("netapi32.dll", DWORD, NetStatisticsGet, (const WCHAR *, const WCHAR *, DWORD, DWORD, BYTE **)) { FROM("netapi32.dll", DWORD, NetApiBufferFree, (void *)) {
+        BYTE *at = NULL; FILETIME f; GetSystemTimeAsFileTime(&f);
+        long long now = ((long long)f.dwHighDateTime << 32 | f.dwLowDateTime) / 10000000 - 11644473600ll;
+        IS(pNetStatisticsGet(NULL, L"LanmanWorkstation", 0, 0, &at), 0);
+        CHECK(at && *(long long *)at > 0 && llabs(now - (long long)(GetTickCount64() / 1000) - *(long long *)at) < 5 && *(long long *)(at + 8) == 0);
+        IS(pNetApiBufferFree(at), 0);
+        IS(pNetStatisticsGet(NULL, L"LanmanServer", 0, 0, &at), 0); CHECK(at && *(DWORD *)at > 0); IS(pNetApiBufferFree(at), 0);
+        IS(pNetStatisticsGet(NULL, L"LanmanWorkstation", 1, 0, &at), 124);
+        IS(pNetStatisticsGet(NULL, L"Nobody", 0, 0, &at), 2185);
+    } }
+}
+
+// What windows are told and by whom: message-only windows and ones that are never shown.
+static int menus, commands, told_times, held, old_ones, busy_ones, texts_told;
+static LPARAM last_menu, last_command;
+static HWND neighbour;
+static DWORD in_send;
+static std::wstring setting;
+static LRESULT CALLBACK listener(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_CONTEXTMENU: menus++; last_menu = l; return 0;
+    case WM_APPCOMMAND: commands++; last_command = l; return TRUE;
+    case WM_APP: in_send = InSendMessageEx(NULL); return 7;
+    case WM_APP + 1: { BOOL r = ReplyMessage(5); in_send = InSendMessageEx(NULL); Sleep(300); held = r; return 9; }
+    case WM_APP + 2: Sleep(400); return 0;
+    case WM_APP + 3: told_times++; return 0;
+    case WM_APP + 4: if (neighbour && neighbour != h) { HWND n = neighbour; neighbour = NULL; DestroyWindow(n); } told_times++; return 0;
+    case WM_SETTINGCHANGE: if (l) { setting = (LPCWSTR)l; texts_told++; in_send = InSendMessageEx(NULL); } return 0;
+    case WM_ACTIVATE: if (LOWORD(w) == WA_INACTIVE && neighbour) { HWND n = neighbour; neighbour = NULL; DestroyWindow(n); DestroyWindow(h); return 0; } break;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+static LRESULT CALLBACK another(HWND h, UINT m, WPARAM w, LPARAM l) { return m == WM_APP ? 22 : DefWindowProcW(h, m, w, l); }
+static HWND lonely(LPCWSTR c, HWND parent = HWND_MESSAGE) { return CreateWindowExW(0, c, L"", WS_POPUP, 0, 0, 10, 10, parent, NULL, GetModuleHandleW(NULL), NULL); }
+static HWND over_there, top_there;
+static DWORD WINAPI listens(void *ready) {
+    over_there = lonely(L"MastListener"); top_there = lonely(L"MastListener", NULL);
+    SetEvent((HANDLE)ready);
+    MSG m;
+    while (GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);
+    DestroyWindow(over_there); DestroyWindow(top_there);
+    return 0;
+}
+static void CALLBACK old_timer(HWND, UINT, UINT_PTR, DWORD) { old_ones++; }
+static void CALLBACK busy_timer(HWND, UINT, UINT_PTR, DWORD) { busy_ones++; Sleep(15); }
+static SIZE_T in_use() { PROCESS_MEMORY_COUNTERS c = { sizeof c }; GetProcessMemoryInfo(GetCurrentProcess(), &c, sizeof c); return c.PagefileUsage; }
+static DWORD WINAPI opens(void *) { return OpenClipboard(NULL); }
+static void messages() {
+    WNDCLASSW c = {};
+    c.lpfnWndProc = listener; c.hInstance = GetModuleHandleW(NULL); c.lpszClassName = L"MastListener";
+    CHECK(RegisterClassW(&c));
+    HWND h = lonely(L"MastListener");
+    CHECK(h != NULL);
+    // The context menu: from the mouse with its place, from the keyboard with -1, -1.
+    SendMessageW(h, WM_RBUTTONUP, 0, MAKELPARAM(3, 4)); IS(menus, 1); IS(last_menu, MAKELPARAM(3, 4));
+    SendMessageW(h, WM_NCRBUTTONUP, HTCAPTION, MAKELPARAM(5, 6)); IS(menus, 2); IS(last_menu, MAKELPARAM(5, 6));
+    SendMessageW(h, WM_KEYUP, VK_APPS, 0); IS(menus, 3); IS(last_menu, -1);
+    BYTE keys[256];
+    GetKeyboardState(keys); keys[VK_SHIFT] = 0x80; SetKeyboardState(keys);
+    SendMessageW(h, WM_SYSKEYDOWN, VK_F10, 0); IS(menus, 4); IS(last_menu, -1);
+    keys[VK_SHIFT] = 0; SetKeyboardState(keys);
+    SendMessageW(h, WM_SYSKEYDOWN, VK_F10, 0); IS(menus, 4);
+    for (LPCWSTR name : { L"SysListView32", L"SysTreeView32" }) {
+        // These tell of it as the button goes down, once.
+        LoadLibraryW(L"comctl32.dll");
+        HWND p = lonely(L"MastListener", NULL), v = CreateWindowExW(0, name, L"", WS_CHILD, 0, 0, 50, 50, p, NULL, NULL, NULL);
+        CHECK(v != NULL);
+        menus = 0;
+        SendMessageW(v, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(3, 4)); SendMessageW(v, WM_RBUTTONUP, 0, MAKELPARAM(3, 4));
+        IS(menus, 1);
+        DestroyWindow(p);
+    }
+    // The mouse's side buttons go back and forward.
+    SendMessageW(h, WM_XBUTTONUP, MAKEWPARAM(MK_CONTROL, XBUTTON1), 0); IS(commands, 1);
+    IS(GET_APPCOMMAND_LPARAM(last_command), APPCOMMAND_BROWSER_BACKWARD); IS(GET_DEVICE_LPARAM(last_command), FAPPCOMMAND_MOUSE); IS(GET_KEYSTATE_LPARAM(last_command), MK_CONTROL);
+    SendMessageW(h, WM_NCXBUTTONUP, MAKEWPARAM(HTCAPTION, XBUTTON2), 0); IS(commands, 2); IS(GET_APPCOMMAND_LPARAM(last_command), APPCOMMAND_BROWSER_FORWARD);
+    // When and where the last message was made.
+    MSG m;
+    PostMessageW(h, WM_USER, 0, 0);
+    Sleep(30);
+    CHECK(GetMessageW(&m, NULL, 0, 0));
+    Sleep(120);
+    IS((DWORD)GetMessageTime(), m.time);
+    IS(GetMessagePos(), (DWORD)MAKELONG(m.pt.x, m.pt.y));
+    POINT at;
+    GetCursorPos(&at);
+    IS(m.pt.x, at.x); IS(m.pt.y, at.y);
+    // A timer that is always due doesn't keep the others from theirs.
+    UINT_PTR a = SetTimer(NULL, 0, 100, old_timer), b = SetTimer(NULL, 0, 10, busy_timer);
+    for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end;) if (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageW(&m); else Sleep(1);
+    KillTimer(NULL, a); KillTimer(NULL, b);
+    CHECK(old_ones >= 4); CHECK(busy_ones >= 20);
+    // A key that went down since the last look, though it is up again.
+    GetAsyncKeyState(VK_F13);
+    keybd_event(VK_F13, 0, 0, 0); keybd_event(VK_F13, 0, KEYEVENTF_KEYUP, 0);
+    IS((USHORT)GetAsyncKeyState(VK_F13), 1); IS((USHORT)GetAsyncKeyState(VK_F13), 0);
+    // Between threads.
+    HANDLE ready = CreateEventW(NULL, FALSE, FALSE, NULL);
+    DWORD id;
+    HANDLE t = CreateThread(NULL, 0, listens, ready, 0, &id);
+    IS(WaitForSingleObject(ready, 10000), WAIT_OBJECT_0);
+    SendMessageW(h, WM_APP, 0, 0); IS(in_send, ISMEX_NOSEND);
+    IS(SendMessageW(over_there, WM_APP, 0, 0), 7); IS(in_send, ISMEX_SEND);
+    ULONGLONG from = GetTickCount64();
+    IS(SendMessageW(over_there, WM_APP + 1, 0, 0), 5);
+    CHECK(GetTickCount64() - from < 250);
+    IS(SendMessageW(over_there, WM_NULL, 0, 0), 0);
+    IS(held, TRUE); IS(in_send, ISMEX_SEND | ISMEX_REPLIED);
+    IS(ReplyMessage(0), FALSE);
+    for (int i = 0; i < 1000; i++) SendMessageW(over_there, WM_APP, 0, 0);
+    SIZE_T before = in_use();
+    for (int i = 0; i < 60000; i++) SendMessageW(over_there, WM_APP, 0, 0);
+    SIZE_T after = in_use();
+    CHECK(after < before + 640 * 1024);
+    // To all windows without waiting for a thread that is busy, and with a text of the sender's that it changes at once.
+    PostMessageW(over_there, WM_APP + 2, 0, 0);
+    Sleep(50);
+    wchar_t text[] = L"Environment";
+    from = GetTickCount64();
+    CHECK(SendNotifyMessageW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)text));
+    CHECK(SendNotifyMessageW(top_there, WM_APP + 3, 0, 0));
+    CHECK(SendNotifyMessageA(top_there, WM_SETTINGCHANGE, 0, (LPARAM)"narrow"));
+    CHECK(GetTickCount64() - from < 250);
+    text[0] = 0;
+    SendMessageW(top_there, WM_NULL, 0, 0);
+    IS(told_times, 1); IS(texts_told, 2); IS(in_send, ISMEX_NOTIFY); CHECK(setting == L"narrow");
+    PostThreadMessageW(id, WM_QUIT, 0, 0);
+    IS(WaitForSingleObject(t, 10000), WAIT_OBJECT_0);
+    FAILS(SendNotifyMessageW(top_there, WM_APP, 0, 0), ERROR_INVALID_WINDOW_HANDLE);
+    // Windows that end others while all are told something.
+    for (int round = 0; round < 50; round++) {
+        HWND w[4];
+        for (HWND &x : w) x = lonely(L"MastListener", NULL);
+        told_times = 0; neighbour = w[round % 4];
+        SendMessageW(HWND_BROADCAST, WM_APP + 4, 0, 0);
+        CHECK(told_times == 3 || told_times == 4);
+        SetActiveWindow(w[(round + 1) % 4]);
+        neighbour = w[(round + 2) % 4];
+        SetActiveWindow(neighbour);
+        CHECK(!IsWindow(w[(round + 1) % 4]) && !IsWindow(w[(round + 2) % 4]));
+        neighbour = NULL;
+        for (HWND x : w) if (IsWindow(x)) DestroyWindow(x);
+    }
+    // A thread that ends with the clipboard open leaves it to the others.
+    t = CreateThread(NULL, 0, opens, NULL, 0, NULL);
+    IS(WaitForSingleObject(t, 10000), WAIT_OBJECT_0);
+    DWORD opened = 0;
+    CHECK(GetExitCodeThread(t, &opened) && opened == TRUE);
+    CHECK(OpenClipboard(h)); IS(GetOpenClipboardWindow(), h); CHECK(CloseClipboard());
+    HWND brief = lonely(L"MastListener");
+    CHECK(OpenClipboard(brief)); DestroyWindow(brief); IS(GetOpenClipboardWindow(), NULL); CHECK(CloseClipboard());
+    CloseHandle(t);
+    // Two modules have a class of the same name.
+    HINSTANCE me = c.hInstance, dll = GetModuleHandleW(L"kernel32.dll");
+    WNDCLASSW d = {}, got;
+    d.lpfnWndProc = another; d.hInstance = dll; d.lpszClassName = L"MastListener";
+    ATOM second = RegisterClassW(&d);
+    CHECK(second != 0);
+    FAILS(RegisterClassW(&d), ERROR_CLASS_ALREADY_EXISTS);
+    FAILS(RegisterClassW(&c), ERROR_CLASS_ALREADY_EXISTS);
+    HWND x = CreateWindowExW(0, L"MastListener", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, dll, NULL);
+    IS(SendMessageW(x, WM_APP, 0, 0), 22); IS(SendMessageW(h, WM_APP, 0, 0), 7);
+    HWND y = CreateWindowExW(0, MAKEINTRESOURCEW(second), L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, me, NULL);
+    IS(SendMessageW(y, WM_APP, 0, 0), 7);
+    CHECK(GetClassInfoW(dll, L"MastListener", &got)); CHECK(got.lpfnWndProc == another);
+    CHECK(GetClassInfoW(me, L"MastListener", &got)); CHECK(got.lpfnWndProc == listener);
+    CHECK(GetClassInfoW(dll, L"Button", &got));
+    DestroyWindow(x); DestroyWindow(y);
+    CHECK(UnregisterClassW(L"MastListener", dll));
+    FAILS(UnregisterClassW(L"MastListener", dll), ERROR_CLASS_DOES_NOT_EXIST);
+    CHECK(GetClassInfoW(me, L"MastListener", &got));
+    DestroyWindow(h);
+    // One for all modules is found from any.
+    c.style = CS_GLOBALCLASS; c.lpszClassName = L"MastForAll";
+    CHECK(RegisterClassW(&c)); CHECK(GetClassInfoW(dll, L"MastForAll", &got));
+    CHECK(UnregisterClassW(L"MastForAll", me)); CHECK(UnregisterClassW(L"MastListener", me));
+}
+
+// What a program sets for the system it finds again, and nothing is said to be there that wasn't written. The display's configuration.
+static void settings() {
+    int mouse[3] = { -1, -1, -1 };
+    CHECK(SystemParametersInfoW(SPI_GETMOUSE, 0, mouse, 0)); CHECK(mouse[0] >= 0 && mouse[1] >= 0 && mouse[2] >= 0);
+    int raw[3] = { 0, 0, 0 }, back[3] = { 9, 9, 9 };
+    CHECK(SystemParametersInfoW(SPI_SETMOUSE, 0, raw, 0)); CHECK(SystemParametersInfoW(SPI_GETMOUSE, 0, back, 0)); CHECK(!memcmp(raw, back, sizeof raw));
+    CHECK(SystemParametersInfoW(SPI_SETMOUSE, 0, mouse, 0));
+    int speed = 0;
+    CHECK(SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &speed, 0)); IS(speed, 10);
+    CHECK(SystemParametersInfoW(SPI_SETMOUSESPEED, 0, (void *)(INT_PTR)4, 0)); CHECK(SystemParametersInfoA(SPI_GETMOUSESPEED, 0, &speed, 0)); IS(speed, 4);
+    FAILS(SystemParametersInfoW(SPI_SETMOUSESPEED, 0, (void *)(INT_PTR)21, 0), ERROR_INVALID_PARAMETER);
+    IS(GetDoubleClickTime(), 500);
+    CHECK(SetDoubleClickTime(300)); IS(GetDoubleClickTime(), 300);
+    CHECK(SystemParametersInfoW(SPI_SETDOUBLECLICKTIME, 9000, NULL, 0)); IS(GetDoubleClickTime(), 5000);
+    CHECK(SetDoubleClickTime(0)); IS(GetDoubleClickTime(), 500);
+    // Games switch these keys off and put them back as they were.
+    STICKYKEYS sticky = { sizeof sticky, 0xAAAAAAAA }, off = { sizeof off, 0 }, now = { sizeof now, 0xAAAAAAAA };
+    CHECK(SystemParametersInfoW(SPI_GETSTICKYKEYS, sizeof sticky, &sticky, 0)); IS(sticky.dwFlags & SKF_STICKYKEYSON, 0);
+    CHECK(SystemParametersInfoW(SPI_SETSTICKYKEYS, sizeof off, &off, 0)); CHECK(SystemParametersInfoW(SPI_GETSTICKYKEYS, sizeof now, &now, 0)); IS(now.dwFlags, 0);
+    CHECK(SystemParametersInfoW(SPI_SETSTICKYKEYS, sizeof sticky, &sticky, 0));
+    FILTERKEYS filter = { sizeof filter, 0xAAAAAAAA, 7, 7, 7, 7 };
+    CHECK(SystemParametersInfoW(SPI_GETFILTERKEYS, sizeof filter, &filter, 0)); IS(filter.dwFlags & FKF_FILTERKEYSON, 0);
+    TOGGLEKEYS toggle = { sizeof toggle, 0xAAAAAAAA };
+    CHECK(SystemParametersInfoW(SPI_GETTOGGLEKEYS, sizeof toggle, &toggle, 0)); IS(toggle.dwFlags & TKF_TOGGLEKEYSON, 0);
+    toggle.cbSize = 4; FAILS(SystemParametersInfoW(SPI_GETTOGGLEKEYS, 4, &toggle, 0), ERROR_INVALID_PARAMETER);
+    int some[8] = { 77 };
+    FAILS(SystemParametersInfoW(0x2FFE, 0, some, 0), ERROR_INVALID_PARAMETER); FAILS(SystemParametersInfoW(0x7777, 0, some, 0), ERROR_INVALID_PARAMETER); IS(some[0], 77);
+    IS(GetSystemMetrics(SM_CONVERTIBLESLATEMODE), 1);
+    // When somebody last did something: never later than now, and what the program sends counts.
+    LASTINPUTINFO last = { sizeof last, 0 };
+    CHECK(GetLastInputInfo(&last)); CHECK((int)(GetTickCount() - last.dwTime) >= -20);
+    Sleep(200);
+    DWORD before = GetTickCount();
+    keybd_event(VK_F13, 0, 0, 0); keybd_event(VK_F13, 0, KEYEVENTF_KEYUP, 0);
+    CHECK(GetLastInputInfo(&last)); CHECK((int)(last.dwTime - before) >= -20);
+    last.cbSize = 4; CHECK(!GetLastInputInfo(&last));
+
+    UINT32 paths = 0, modes = 0;
+    IS(GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &paths, &modes), ERROR_SUCCESS);
+    IS(GetDisplayConfigBufferSizes(0, &paths, &modes), ERROR_INVALID_PARAMETER);
+    CHECK(paths > 0 && modes == 2 * paths);
+    std::vector<DISPLAYCONFIG_PATH_INFO> p(paths); std::vector<DISPLAYCONFIG_MODE_INFO> q(modes);
+    DISPLAYCONFIG_TOPOLOGY_ID topology = (DISPLAYCONFIG_TOPOLOGY_ID)0;
+    IS(QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &paths, p.data(), &modes, q.data(), &topology), ERROR_INVALID_PARAMETER);
+    IS(QueryDisplayConfig(QDC_DATABASE_CURRENT, &paths, p.data(), &modes, q.data(), NULL), ERROR_INVALID_PARAMETER);
+    IS(QueryDisplayConfig(QDC_DATABASE_CURRENT, &paths, p.data(), &modes, q.data(), &topology), ERROR_SUCCESS); CHECK(topology != 0);
+    IS(QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &paths, p.data(), &modes, q.data(), NULL), ERROR_SUCCESS);
+    auto &signal = q[p[0].targetInfo.modeInfoIdx].targetMode.targetVideoSignalInfo;
+    DISPLAYCONFIG_TARGET_PREFERRED_MODE best = {};
+    best.header = { DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_PREFERRED_MODE, sizeof best, p[0].targetInfo.adapterId, p[0].targetInfo.id };
+    IS(DisplayConfigGetDeviceInfo(&best.header), ERROR_SUCCESS);
+    auto &b = best.targetMode.targetVideoSignalInfo;
+    IS(b.activeSize.cx, best.width); IS(b.activeSize.cy, best.height); CHECK(best.width >= 640 && best.height >= 480);
+    CHECK(b.vSyncFreq.Denominator == 1 && b.vSyncFreq.Numerator >= 24 && b.vSyncFreq.Numerator <= 1000);
+    IS(b.pixelRate, (UINT64)best.width * best.height * b.vSyncFreq.Numerator); IS(b.scanLineOrdering, signal.scanLineOrdering);
+    best.header.size = 40; IS(DisplayConfigGetDeviceInfo(&best.header), ERROR_INSUFFICIENT_BUFFER);
+    // Nobody can switch the display's advanced color from here, which is said.
+    DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color = {};
+    color.header = { DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, sizeof color, p[0].targetInfo.adapterId, p[0].targetInfo.id };
+    IS(DisplayConfigGetDeviceInfo(&color.header), ERROR_SUCCESS);
+    DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE set = {};
+    set.header = { DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE, sizeof set, p[0].targetInfo.adapterId, p[0].targetInfo.id };
+    set.enableAdvancedColor = !color.advancedColorEnabled; IS(DisplayConfigSetDeviceInfo(&set.header), ERROR_NOT_SUPPORTED);
+    set.enableAdvancedColor = color.advancedColorEnabled; IS(DisplayConfigSetDeviceInfo(&set.header), ERROR_SUCCESS);
+}
+
+/// A DIB section, bottom up, or top down for a height below 0; with masks, or 256 greys for 8 bits.
+static HBITMAP section(int w, int h, int depth, void *bits, std::vector<DWORD> masks = {}) {
+    struct { BITMAPINFOHEADER h; DWORD c[256]; } i = {};
+    i.h = { sizeof i.h, w, h, 1, (WORD)depth, (DWORD)(masks.empty() ? BI_RGB : BI_BITFIELDS) };
+    for (size_t k = 0; k < masks.size(); k++) i.c[k] = masks[k];
+    if (depth == 8) for (int k = 0; k < 256; k++) i.c[k] = k * 0x10101;
+    HBITMAP b = CreateDIBSection(NULL, (BITMAPINFO *)&i, DIB_RGB_COLORS, (void **)bits, NULL, 0);
+    CHECK(b);
+    return b;
+}
+static double ms() { LARGE_INTEGER n, f; QueryPerformanceCounter(&n); QueryPerformanceFrequency(&f); return 1000.0 * n.QuadPart / f.QuadPart; }
+/// The same drawing on any DC of 200 by 100 pixels; `bits` of a section are what its program writes between two calls.
+static void draw_many(HDC dc, bool text) {
+    PatBlt(dc, 0, 0, 200, 100, WHITENESS);
+    HBRUSH red = CreateSolidBrush(RGB(255, 0, 0)); HPEN blue = CreatePen(PS_SOLID, 3, RGB(0, 0, 255));
+    RECT r = { 10, 10, 60, 40 }; FillRect(dc, &r, red);
+    HGDIOBJ old = SelectObject(dc, blue), brush = SelectObject(dc, red);
+    MoveToEx(dc, 0, 99, NULL); LineTo(dc, 150, 0);
+    Ellipse(dc, 100, 20, 180, 90);
+    SetPixel(dc, 199, 99, RGB(0, 255, 0)); SetPixel(dc, -1, 5, RGB(0, 255, 0));
+    HRGN clip = CreateEllipticRgn(20, 20, 120, 80); SelectClipRgn(dc, clip);
+    PatBlt(dc, 0, 0, 200, 100, DSTINVERT);
+    Rectangle(dc, 50, 50, 90, 70);
+    // Onto itself, overlapping, with the source partly outside the clip.
+    BitBlt(dc, 15, 12, 100, 60, dc, 5, 5, SRCCOPY);
+    SelectClipRgn(dc, NULL); DeleteObject(clip);
+    BitBlt(dc, 120, 40, 90, 70, dc, 100, 10, SRCINVERT);
+    StretchBlt(dc, 5, 60, 80, 30, dc, 90, 10, 40, 60, SRCCOPY);
+    StretchBlt(dc, 199, 0, -50, 30, dc, 0, 0, 50, 30, SRCCOPY);
+    if (text) { SetTextColor(dc, RGB(0, 128, 64)); SetBkMode(dc, TRANSPARENT); TextOutA(dc, 30, 30, "Some words", 10); SetBkMode(dc, OPAQUE); TextOutA(dc, -10, 80, "Others", 6); }
+    SelectObject(dc, red); ExtFloodFill(dc, 198, 97, GetPixel(dc, 198, 97), FLOODFILLSURFACE);
+    SelectObject(dc, old); SelectObject(dc, brush); DeleteObject(red); DeleteObject(blue);
+}
+static void sections() {
+    HDC dc = CreateCompatibleDC(NULL);
+    char *guard = (char *)VirtualAlloc(NULL, 0x20000, MEM_RESERVE, PAGE_NOACCESS);
+    VirtualAlloc(guard, 0x10000, MEM_COMMIT, PAGE_READWRITE);
+    char *end = guard + 0x10000;
+    {   // Bands: the memory has their rows only, here at the end of a page.
+        DWORD *px;
+        HBITMAP b = section(4, 4, 32, &px);
+        for (int k = 0; k < 16; k++) px[k] = 0x111111 * (k / 4 + 1);
+        BITMAPINFO i = { { sizeof i.bmiHeader, 4, 4, 1, 32 } };
+        DWORD *line = (DWORD *)end - 4;
+        for (int y = 0; y < 4; y++) { IS(GetDIBits(dc, b, y, 1, line, &i, DIB_RGB_COLORS), 1); IS(line[0] & 0xFFFFFF, 0x111111 * (y + 1)); IS(line[3] & 0xFFFFFF, 0x111111 * (y + 1)); }
+        IS(GetDIBits(dc, b, 3, 5, line, &i, DIB_RGB_COLORS), 1);
+        IS(GetDIBits(dc, b, 4, 1, line, &i, DIB_RGB_COLORS), 0);
+        IS(GetDIBits(dc, b, 1, 2, line - 4, &i, DIB_RGB_COLORS), 2); IS(line[-4] & 0xFFFFFF, 0x222222); IS(line[0] & 0xFFFFFF, 0x333333);
+        // All of it, upside down.
+        i.bmiHeader.biHeight = -4;
+        IS(GetDIBits(dc, b, 0, 4, line - 12, &i, DIB_RGB_COLORS), 4); IS(line[-12] & 0xFFFFFF, 0x444444); IS(line[0] & 0xFFFFFF, 0x111111);
+        i.bmiHeader.biHeight = 4;
+        for (int k = 0; k < 4; k++) line[k] = 0xABCDEF;
+        IS(SetDIBits(dc, b, 2, 1, line, &i, DIB_RGB_COLORS), 1);
+        IS(px[4] & 0xFFFFFF, 0x222222); IS(px[8] & 0xFFFFFF, 0xABCDEF); IS(px[12] & 0xFFFFFF, 0x444444);
+        IS(SetDIBits(dc, b, 4, 1, line, &i, DIB_RGB_COLORS), 0);
+        HGDIOBJ old = SelectObject(dc, b);
+        PatBlt(dc, 0, 0, 4, 4, BLACKNESS);
+        IS(SetDIBitsToDevice(dc, 0, 0, 4, 4, 0, 0, 2, 1, line, &i, DIB_RGB_COLORS), 1);
+        IS(px[0] & 0xFFFFFF, 0); IS(px[4] & 0xFFFFFF, 0); IS(px[8] & 0xFFFFFF, 0xABCDEF); IS(px[12] & 0xFFFFFF, 0);
+        // A picture band by band is the same as at once.
+        DWORD all[64], once[16];
+        i.bmiHeader.biHeight = 16;
+        for (int k = 0; k < 64; k++) all[k] = 0x10203 * k;
+        SetDIBitsToDevice(dc, 0, 0, 4, 4, 0, 5, 0, 16, all, &i, DIB_RGB_COLORS); memcpy(once, px, sizeof once);
+        PatBlt(dc, 0, 0, 4, 4, WHITENESS);
+        for (int y = 0; y < 16; y += 3) IS(SetDIBitsToDevice(dc, 0, 0, 4, 4, 0, 5, y, 3, all + 4 * y, &i, DIB_RGB_COLORS), y == 15 ? 1 : 3);
+        CHECK(!memcmp(once, px, sizeof once));
+        SelectObject(dc, old); DeleteObject(b);
+    }
+    {   // The old header, whose colors are three bytes each.
+        DWORD *px;
+        HBITMAP b = section(4, 4, 32, &px);
+        struct { BITMAPCOREHEADER h; BYTE table[768], after[256]; } i = { { sizeof i.h, 4, 4, 1, 8 } };
+        memset(i.after, 0xEE, sizeof i.after);
+        px[0] = 0xFFFFFF;
+        BYTE out[16];
+        IS(GetDIBits(dc, b, 0, 4, out, (BITMAPINFO *)&i, DIB_RGB_COLORS), 4);
+        IS(i.after[0], 0xEE); IS(i.table[3 * out[0]], 0xFF); IS(i.table[3 * out[1]], 0);
+        DeleteObject(b);
+    }
+    {   // The bytes of a section of 32 bits, and only as many as there are.
+        DWORD *px, *four = (DWORD *)end - 4;
+        HBITMAP b = section(4, 4, 32, &px);
+        for (int k = 0; k < 4; k++) four[k] = 0x55667788;
+        IS(SetBitmapBits(b, 16, four), 16); IS(px[12], 0x55667788); IS(px[8], 0);
+        IS(GetBitmapBits(b, 16, four), 16); IS(four[0], 0x55667788);
+        DeleteObject(b);
+        b = CreateBitmap(4, 4, 1, 32, NULL);
+        IS(SetBitmapBits(b, 16, four), 16);
+        HGDIOBJ old = SelectObject(dc, b); IS(GetPixel(dc, 0, 0), RGB(0x66, 0x77, 0x88)); IS(GetPixel(dc, 0, 1), 0);
+        SelectObject(dc, old); DeleteObject(b);
+    }
+    {   // Pixels that nobody drew on stay, whatever the format's masks are, and have the colors that it says.
+        DWORD *px;
+        HBITMAP b = section(4, 4, 32, &px, { 0xFF, 0xFF00, 0xFF0000 });
+        for (int k = 0; k < 16; k++) px[k] = 0xFF;
+        HGDIOBJ old = SelectObject(dc, b);
+        for (int k = 0; k < 3; k++) { SetPixel(dc, 0, 0, RGB(0, 0, 255)); IS(px[15], 0xFF); IS(px[12] & 0xFFFFFF, 0xFF0000); }
+        IS(GetPixel(dc, 3, 0), RGB(255, 0, 0));
+        SelectObject(dc, old); DeleteObject(b);
+        WORD *w;
+        b = section(4, 4, 16, &w, { 0xF00, 0xF0, 0xF });
+        for (int k = 0; k < 16; k++) w[k] = 0xF00;
+        old = SelectObject(dc, b); SetPixel(dc, 0, 0, RGB(0, 255, 0)); IS(w[15], 0xF00); IS(w[12], 0xF0); IS(GetPixel(dc, 3, 0), RGB(255, 0, 0));
+        // Masks that no format of 16 bits has.
+        struct { BITMAPINFOHEADER h; DWORD c[3]; } i = { { sizeof i.h, 4, 1, 1, 16, BI_BITFIELDS }, { 0xFFFFFFFF, 0, 0x80000000 } };
+        WORD four[4] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+        StretchDIBits(dc, 0, 0, 4, 1, 0, 0, 4, 1, four, (BITMAPINFO *)&i, DIB_RGB_COLORS, SRCCOPY);
+        SelectObject(dc, old); DeleteObject(b);
+    }
+    {   // HALFTONE: what is made smaller has the averages of the pixels that come together, and stays as it is otherwise.
+        DWORD *px, *to;
+        HBITMAP b = section(8, 8, 32, &px), c = section(8, 8, 32, &to);
+        for (int k = 0; k < 64; k++) px[k] = k & 1 ? 0xFFFFFF : 0;
+        HDC from = CreateCompatibleDC(NULL); HGDIOBJ old = SelectObject(dc, c), was = SelectObject(from, b);
+        IS(SetStretchBltMode(dc, HALFTONE), BLACKONWHITE);
+        CHECK(StretchBlt(dc, 0, 0, 4, 4, from, 0, 0, 8, 8, SRCCOPY)); IS(to[8 * 7] & 0xFFFFFF, 0x808080); IS(to[8 * 4 + 3] & 0xFFFFFF, 0x808080); IS(to[4] & 0xFFFFFF, 0);
+        CHECK(StretchBlt(dc, 7, 7, -4, -4, from, 0, 0, 8, 8, SRCCOPY)); IS(to[12] & 0xFFFFFF, 0x808080);
+        CHECK(StretchBlt(dc, 0, 0, 8, 4, from, 0, 0, 8, 8, SRCCOPY)); IS(to[56] & 0xFFFFFF, 0); IS(to[57] & 0xFFFFFF, 0xFFFFFF);
+        CHECK(BitBlt(dc, 0, 0, 8, 8, from, 0, 0, SRCCOPY)); CHECK(!memcmp(to, px, 256));
+        SetStretchBltMode(dc, COLORONCOLOR); CHECK(StretchBlt(dc, 0, 0, 4, 4, from, 0, 0, 8, 8, SRCCOPY)); IS(to[56] & 0xFFFFFF, 0);
+        SetStretchBltMode(dc, BLACKONWHITE); SelectObject(dc, old); SelectObject(from, was); DeleteDC(from); DeleteObject(b); DeleteObject(c);
+    }
+    {   // Indexes stay too, also where the table has a color twice.
+        BYTE *px;
+        HBITMAP b = section(16, 16, 8, &px);
+        HGDIOBJ old = SelectObject(dc, b);
+        RGBQUAD q[256] = {};
+        SetDIBColorTable(dc, 0, 256, q);
+        for (int k = 0; k < 256; k++) px[k] = k;
+        SetPixel(dc, 0, 0, 0);
+        IS(px[100], 100); IS(px[200], 200);
+        for (int k = 0; k < 256; k++) q[k].rgbRed = k;
+        SetDIBColorTable(dc, 0, 256, q);
+        struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } i = { { sizeof i.h, 16, 16, 1, 8 } };
+        BYTE out[256];
+        IS(GetDIBits(dc, b, 0, 16, out, (BITMAPINFO *)&i, DIB_RGB_COLORS), 16);
+        IS(out[77], 77); IS(i.c[77].rgbRed, 77); IS(i.c[77].rgbBlue, 0);
+        SelectObject(dc, old); DeleteObject(b);
+    }
+    {   // The same drawing gives the same picture on a section of any format as on one of 32 bits.
+        DWORD *want, *px; BYTE *b24; WORD *b16;
+        HBITMAP a = section(200, -100, 32, &want), b = section(200, 100, 24, &b24), c = section(200, -100, 32, &px, { 0xFF, 0xFF00, 0xFF0000 }), d = section(200, 100, 16, &b16, { 0xF800, 0x7E0, 0x1F });
+        HGDIOBJ old = SelectObject(dc, a); draw_many(dc, true);
+        SelectObject(dc, b); draw_many(dc, true);
+        SelectObject(dc, c); draw_many(dc, true);
+        int differ = 0, turned = 0, small = 0;
+        for (int y = 0; y < 100; y++) for (int x = 0; x < 200; x++) {
+            DWORD v = want[200 * (99 - y) + x] & 0xFFFFFF, r = px[200 * (99 - y) + x];
+            BYTE *p = b24 + 600 * y + 3 * x;
+            differ += v != (p[0] | p[1] << 8 | (DWORD)p[2] << 16);
+            turned += v != ((r & 0xFF) << 16 | (r & 0xFF00) | (r >> 16 & 0xFF));
+        }
+        IS(differ, 0); IS(turned, 0);
+        // Without letters, whose edges a format of 16 bits rounds twice.
+        SelectObject(dc, a); draw_many(dc, false);
+        SelectObject(dc, d); draw_many(dc, false);
+        for (int y = 0; y < 100; y++) for (int x = 0; x < 200; x++) { DWORD v = want[200 * (99 - y) + x]; small += (v >> 8 & 0xF800) != (b16[200 * y + x] & 0xF800u) || (v >> 3 & 0x1F) != (b16[200 * y + x] & 0x1Fu); }
+        IS(small, 0);
+        // What the program writes itself is there for the next call.
+        SelectObject(dc, b); memset(b24, 0x40, 600 * 100); SetPixel(dc, 0, 0, 0); IS(GetPixel(dc, 50, 50), RGB(0x40, 0x40, 0x40));
+        SelectObject(dc, old); DeleteObject(a); DeleteObject(b); DeleteObject(c); DeleteObject(d);
+        // And a small drawing on a large one doesn't wait for all of it.
+        b = section(1024, 768, 24, &b24); SelectObject(dc, b);
+        double t = ms(); for (int k = 0; k < 2000; k++) SetPixel(dc, k % 1000, 5, 255); t = ms() - t;
+        if (t > 200) fail("2000 pixels on a section of 24 bits, ms", __LINE__, (long)t);
+        SelectObject(dc, old); DeleteObject(b);
+        b = section(640, 480, 24, &b24); SelectObject(dc, b);
+        HBRUSH red = CreateSolidBrush(255); HGDIOBJ was = SelectObject(dc, red);
+        t = ms(); CHECK(ExtFloodFill(dc, 5, 5, 0, FLOODFILLSURFACE)); t = ms() - t;
+        SelectObject(dc, was); DeleteObject(red);
+        IS(GetPixel(dc, 639, 479), 0xFF);
+        if (t > 1000) fail("a flood fill on a section of 24 bits, ms", __LINE__, (long)t);
+        SelectObject(dc, old); DeleteObject(b);
+    }
+    DeleteDC(dc); VirtualFree(guard, 0, MEM_RELEASE);
+}
+/// What DCs hold, and what goes when they let go of it.
+static void selections() {
+    HDC dc = CreateCompatibleDC(NULL), other = CreateCompatibleDC(NULL);
+    HPEN p = CreatePen(PS_SOLID, 1, 255);
+    HGDIOBJ old = SelectObject(dc, p); DeleteObject(p); IS(GetObjectType(p), OBJ_PEN);
+    SelectObject(dc, old); IS(GetObjectType(p), 0);
+    // Selected between SaveDC and RestoreDC.
+    p = CreatePen(PS_SOLID, 1, 255);
+    IS(SaveDC(dc), 1); SelectObject(dc, p); CHECK(RestoreDC(dc, -1)); CHECK(DeleteObject(p)); IS(GetObjectType(p), 0);
+    // Selected before, and deleted while the saved state alone has it.
+    p = CreatePen(PS_SOLID, 1, 255);
+    SelectObject(dc, p); SaveDC(dc); SelectObject(dc, old); DeleteObject(p); IS(GetObjectType(p), OBJ_PEN);
+    RestoreDC(dc, -1); CHECK(GetCurrentObject(dc, OBJ_PEN) == p); IS(GetObjectType(p), OBJ_PEN);
+    SelectObject(dc, old); IS(GetObjectType(p), 0);
+    // Two states thrown away at once, and a DC that goes with one.
+    p = CreatePen(PS_SOLID, 1, 255);
+    SaveDC(dc); SelectObject(dc, p); SaveDC(dc); SaveDC(dc); RestoreDC(dc, 1); DeleteObject(p); IS(GetObjectType(p), 0);
+    p = CreatePen(PS_SOLID, 1, 255);
+    HDC third = CreateCompatibleDC(NULL); SelectObject(third, p); SaveDC(third); DeleteObject(p); DeleteDC(third); IS(GetObjectType(p), 0);
+    // A bitmap is in one DC at a time.
+    HBITMAP b = CreateBitmap(10, 10, 1, 32, NULL);
+    SaveDC(dc); SelectObject(dc, b); CHECK(!SelectObject(other, b)); RestoreDC(dc, -1);
+    HGDIOBJ was = SelectObject(other, b); CHECK(was); SelectObject(other, was);
+    HGDIOBJ first = SelectObject(dc, b); SaveDC(dc); SelectObject(dc, first); RestoreDC(dc, -1); CHECK(GetCurrentObject(dc, OBJ_BITMAP) == b); CHECK(!SelectObject(other, b));
+    SelectObject(dc, first); CHECK(DeleteObject(b)); IS(GetObjectType(b), 0);
+    // The handle of what is gone isn't the next one's.
+    p = CreatePen(PS_SOLID, 1, 255); DeleteObject(p); HPEN q = CreatePen(PS_SOLID, 1, 255); CHECK(p != q); DeleteObject(p); IS(GetObjectType(q), OBJ_PEN); DeleteObject(q);
+    // Many rounds, none of which leaves anything.
+    PROCESS_MEMORY_COUNTERS before = {}, after = {};
+    for (int round = 0; round < 2; round++) {
+        for (int k = 0; k < 3000; k++) {
+            HBITMAP m = CreateBitmap(100, 100, 1, 32, NULL); HFONT f = CreateFontA(-20, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, "Arial");
+            SaveDC(dc); SelectObject(dc, m); SelectObject(dc, f); PatBlt(dc, 0, 0, 100, 100, WHITENESS); RestoreDC(dc, -1); DeleteObject(m); DeleteObject(f);
+        }
+        GetProcessMemoryInfo(GetCurrentProcess(), round ? &after : &before, sizeof before);
+    }
+    if (after.WorkingSetSize > before.WorkingSetSize + (30 << 20)) fail("bytes that selected objects left", __LINE__, (long)(after.WorkingSetSize - before.WorkingSetSize));
+    DeleteDC(dc); DeleteDC(other);
+}
+/// Icons and cursors: those that programs share, and those that are their own.
+static void icons() {
+    std::string copy = "icons.exe";
+    CHECK(CopyFileA(self.c_str(), copy.c_str(), FALSE));
+    // A picture of 32 by 32 pixels, all of one color, as an icon's resource and a cursor's, whose hot spot comes first.
+    struct { WORD x, y; BITMAPINFOHEADER h; DWORD px[32 * 32], mask[32]; } image = { 3, 4, { sizeof(BITMAPINFOHEADER), 32, 64, 1, 32 } };
+    for (DWORD &p : image.px) p = 0xFF336699;
+#pragma pack(push, 2)
+    struct { WORD zero, kind, n; union { struct { BYTE w, h, colors, zero; } icon; struct { WORD w, h; } cursor; } size; WORD planes, bits; DWORD bytes; WORD id; } group = { 0, 1, 1, { { 32, 32, 0, 0 } }, 1, 32, sizeof image - 4, 1 };
+#pragma pack(pop)
+    HANDLE u = BeginUpdateResourceA(copy.c_str(), FALSE);
+    CHECK(UpdateResourceA(u, RT_ICON, MAKEINTRESOURCEA(1), 0x409, &image.h, sizeof image - 4));
+    CHECK(UpdateResourceA(u, RT_GROUP_ICON, MAKEINTRESOURCEA(6), 0x409, &group, sizeof group));
+    CHECK(UpdateResourceA(u, RT_GROUP_ICON, "NAMED", 0x409, &group, sizeof group));
+    group.kind = 2; group.size.cursor = { 32, 64 }; group.bytes = sizeof image; group.id = 2;
+    CHECK(UpdateResourceA(u, RT_CURSOR, MAKEINTRESOURCEA(2), 0x409, &image, sizeof image));
+    CHECK(UpdateResourceA(u, RT_GROUP_CURSOR, MAKEINTRESOURCEA(5), 0x409, &group, sizeof group));
+    CHECK(EndUpdateResourceA(u, FALSE));
+    HMODULE m = LoadLibraryExA(copy.c_str(), NULL, LOAD_LIBRARY_AS_DATAFILE);
+    CHECK(m);
+    ICONINFO info = {};
+    HCURSOR c = LoadCursorA(m, MAKEINTRESOURCEA(5)); CHECK(c && c == LoadCursorW(m, MAKEINTRESOURCEW(5)));
+    CHECK(DestroyCursor(c)); CHECK(GetIconInfo(c, &info)); IS(info.xHotspot, 3); IS(info.yHotspot, 4); DeleteObject(info.hbmColor); DeleteObject(info.hbmMask);
+    HICON i = LoadIconA(m, MAKEINTRESOURCEA(6)), n = LoadIconA(m, "NAMED");
+    CHECK(i && (HANDLE)i != (HANDLE)c && i == LoadIconA(m, MAKEINTRESOURCEA(6)) && n && n != i && n == LoadIconW(m, L"NAMED"));
+    CHECK(LoadImageA(m, MAKEINTRESOURCEA(6), IMAGE_ICON, 16, 16, LR_SHARED) == LoadImageA(m, MAKEINTRESOURCEA(6), IMAGE_ICON, 16, 16, LR_SHARED));
+    // One of the program's own goes when it says so.
+    HICON own = (HICON)LoadImageA(m, MAKEINTRESOURCEA(6), IMAGE_ICON, 32, 32, 0), second = (HICON)LoadImageA(m, MAKEINTRESOURCEA(6), IMAGE_ICON, 32, 32, 0);
+    CHECK(own && second && own != second && own != i);
+    CHECK(DestroyIcon(own)); FAILS(GetIconInfo(own, &info), ERROR_INVALID_CURSOR_HANDLE); CHECK(GetIconInfo(second, &info)); DeleteObject(info.hbmColor); DeleteObject(info.hbmMask); CHECK(DestroyIcon(second));
+    FreeLibrary(m); DeleteFileA(copy.c_str());
+
+    // Half clear white on black is grey, and GetIconInfo gives the white back.
+    HBITMAP mask = CreateBitmap(4, 4, 1, 1, NULL); DWORD *px, half[16];
+    for (DWORD &p : half) p = 0x80FFFFFF;
+    HBITMAP color = CreateBitmap(4, 4, 1, 32, half), b = section(4, 4, 32, &px);
+    info = { TRUE, 0, 0, mask, color };
+    HICON h = CreateIconIndirect(&info); CHECK(h);
+    HDC dc = CreateCompatibleDC(NULL); HGDIOBJ old = SelectObject(dc, b);
+    CHECK(DrawIconEx(dc, 0, 0, h, 4, 4, 0, NULL, DI_NORMAL)); IS(px[5] & 0xFFFFFF, 0x808080);
+    ICONINFO got = {}; CHECK(GetIconInfo(h, &got)); DWORD back[16] = {}; IS(GetBitmapBits(got.hbmColor, sizeof back, back), 64); IS(back[5], 0x80FFFFFF);
+    DeleteObject(got.hbmColor); DeleteObject(got.hbmMask); DestroyIcon(h); DeleteObject(mask); DeleteObject(color);
+    SelectObject(dc, old); DeleteObject(b); DeleteDC(dc);
+}
+/// What a DC says of its display, its colors and its font.
+static int CALLBACK a_profile(LPWSTR name, LPARAM to) { *(std::wstring *)to = name; return 7; }
+static void capabilities() {
+    HDC dc = CreateCompatibleDC(NULL);
+    DEVMODEW mode = {}; mode.dmSize = sizeof mode;
+    CHECK(EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &mode)); IS(GetDeviceCaps(dc, VREFRESH), mode.dmDisplayFrequency);
+    IS(GetDeviceCaps(dc, COLORMGMTCAPS), CM_GAMMA_RAMP);
+    // The profile: a file that is there.
+    DWORD n = 0; WCHAR path[MAX_PATH] = {}; char narrow[MAX_PATH] = {};
+    CHECK(GetICMProfileW(dc, &n, NULL)); CHECK(n > 10 && n < MAX_PATH);
+    DWORD less = n - 1; FAILS(GetICMProfileW(dc, &less, path), ERROR_INSUFFICIENT_BUFFER); IS(less, n);
+    less = MAX_PATH; CHECK(GetICMProfileW(dc, &less, path)); IS(less, n); IS(wcslen(path), n - 1);
+    less = MAX_PATH; CHECK(GetICMProfileA(dc, &less, narrow)); IS(strlen(narrow), n - 1);
+    FILE *f = _wfopen(path, L"rb"); CHECK(f); BYTE head[128] = {};
+    if (f) { IS(fread(head, 1, 128, f), 128); fseek(f, 0, SEEK_END); IS(ftell(f), head[0] << 24 | head[1] << 16 | head[2] << 8 | head[3]); fclose(f); }
+    CHECK(!memcmp(head + 36, "acsp", 4)); CHECK(!memcmp(head + 16, "RGB ", 4));
+    std::wstring name; IS(EnumICMProfilesW(dc, a_profile, (LPARAM)&name), 7); CHECK(name == path);
+    IS(SetICMMode(dc, ICM_QUERY), ICM_OFF); CHECK(SetICMMode(dc, ICM_ON)); IS(SetICMMode(dc, ICM_QUERY), ICM_ON); CHECK(SetICMMode(dc, ICM_OFF)); IS(SetICMMode(dc, ICM_QUERY), ICM_OFF);
+    // The characters of a font are its own.
+    HFONT arial = CreateFontA(-20, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, "Arial"); HGDIOBJ old = SelectObject(dc, arial);
+    DWORD size = GetFontUnicodeRanges(dc, NULL); std::vector<BYTE> room(size + 4, 0xEE); GLYPHSET *g = (GLYPHSET *)room.data();
+    IS(GetFontUnicodeRanges(dc, g), size); IS(g->cbThis, size); IS(room[size], 0xEE); IS(size, 16 + 4 * g->cRanges);
+    DWORD total = 0; bool latin = false, han = false; int missing = 0;
+    for (DWORD k = 0; k < g->cRanges; k++) {
+        WCRANGE r = g->ranges[k]; total += r.cGlyphs; WCHAR ends[2] = { r.wcLow, (WCHAR)(r.wcLow + r.cGlyphs - 1) }; WORD glyphs[2];
+        GetGlyphIndicesW(dc, ends, 2, glyphs, GGI_MARK_NONEXISTING_GLYPHS); missing += glyphs[0] == 0xFFFF || glyphs[1] == 0xFFFF;
+        latin |= r.wcLow <= 'A' && 'A' < r.wcLow + r.cGlyphs; han |= r.wcLow <= 0x4E00 && 0x4E00 < r.wcLow + r.cGlyphs;
+    }
+    IS(total, g->cGlyphsSupported); IS(missing, 0); CHECK(latin && !han);
+    // Arial has Arabic and Hebrew letters.
+    IS(GetFontLanguageInfo(dc) & (GCP_REORDER | GCP_GLYPHSHAPE), GCP_REORDER | GCP_GLYPHSHAPE); IS(GetFontLanguageInfo(NULL), GCP_ERROR);
+    SelectObject(dc, old); DeleteObject(arial); DeleteDC(dc);
+}
+/// Regions against pictures of them.
+static void regions() {
+    enum { W = 40, H = 40 };
+    static BYTE a[H][W], b[H][W];
+    unsigned seed = 12345;
+    auto next = [&](int n) { seed = seed * 1103515245 + 12345; return (int)((seed >> 16) % n); };
+    HRGN x = CreateRectRgn(0, 0, 0, 0), y = CreateRectRgn(0, 0, 0, 0);
+    memset(a, 0, sizeof a);
+    auto rects = [&](HRGN r, std::vector<RECT> &to) {
+        std::vector<char> data(GetRegionData(r, 0, NULL)); RGNDATA *d = (RGNDATA *)data.data();
+        GetRegionData(r, data.size(), d); to.assign((RECT *)d->Buffer, (RECT *)d->Buffer + d->rdh.nCount);
+    };
+    int wrong = 0, bad_order = 0, bad_kind = 0, other = 0;
+    for (int round = 0; round < 3000; round++) {
+        memset(b, 0, sizeof b); SetRectRgn(y, 0, 0, 0, 0);
+        for (int n = next(4) + 1; n; n--) {
+            int l = next(W), t = next(H), r = l + 1 + next(W - l), u = t + 1 + next(H - t);
+            HRGN one = CreateRectRgn(l, t, r, u); CombineRgn(y, y, one, RGN_OR); DeleteObject(one);
+            for (int j = t; j < u; j++) for (int i = l; i < r; i++) b[j][i] = 1;
+        }
+        static const int modes[] = { RGN_AND, RGN_OR, RGN_XOR, RGN_DIFF, RGN_OR, RGN_XOR };
+        int mode = modes[next(6)], got = CombineRgn(x, x, y, mode), pixels = 0;
+        for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) { bool p = a[j][i], q = b[j][i]; a[j][i] = mode == RGN_AND ? p && q : mode == RGN_OR ? p || q : mode == RGN_XOR ? p != q : p && !q; pixels += a[j][i]; }
+        std::vector<RECT> list; rects(x, list);
+        static BYTE c[H][W]; memset(c, 0, sizeof c); int area = 0;
+        for (size_t k = 0; k < list.size(); k++) {
+            RECT r = list[k]; area += (r.right - r.left) * (r.bottom - r.top);
+            for (int j = r.top; j < r.bottom; j++) for (int i = r.left; i < r.right; i++) c[j][i] = 1;
+            // In bands: from the top down, and from left to right with something between.
+            if (k) { RECT s = list[k - 1]; if (!(r.top == s.top ? r.bottom == s.bottom && r.left > s.right : r.top >= s.bottom)) bad_order++; }
+        }
+        wrong += memcmp(a, c, sizeof a) != 0 || area != pixels;
+        bad_kind += got != (list.empty() ? NULLREGION : list.size() == 1 ? SIMPLEREGION : COMPLEXREGION);
+        // The same pixels, row by row and as one list, are an equal region.
+        if (round % 50 == 0) {
+            std::vector<char> data(sizeof(RGNDATAHEADER)); int n = 0;
+            for (int j = H - 1; j >= 0; j--) for (int i = 0; i < W; i++) if (a[j][i]) { RECT r = { i, j, i + 1, j + 1 }; data.insert(data.end(), (char *)&r, (char *)(&r + 1)); n++; }
+            RGNDATAHEADER h = { sizeof h, RDH_RECTANGLES, (DWORD)n, (DWORD)(16 * n), { 0, 0, W, H } }; memcpy(data.data(), &h, sizeof h);
+            if (n) { HRGN z = ExtCreateRegion(NULL, data.size(), (RGNDATA *)data.data()); other += !z || !EqualRgn(x, z); DeleteObject(z); }
+        }
+    }
+    IS(wrong, 0); IS(bad_order, 0); IS(bad_kind, 0); IS(other, 0);
+    // A window's shape made from a picture: thousands of rectangles.
+    int n = 5000;
+    std::vector<char> data(sizeof(RGNDATAHEADER) + 16 * n); RGNDATAHEADER h = { sizeof h, RDH_RECTANGLES, (DWORD)n, (DWORD)(16 * n), { 0, 0, 0, 0 } }; memcpy(data.data(), &h, sizeof h);
+    RECT *r = (RECT *)(data.data() + sizeof h);
+    for (int k = 0; k < n; k++) { int row = k / 4; r[k] = { k % 4 * 50 + row % 7, row, k % 4 * 50 + 30 + row % 5, row + 1 }; }
+    double t = ms(); HRGN z = ExtCreateRegion(NULL, data.size(), (RGNDATA *)data.data()); t = ms() - t;
+    CHECK(z && GetRegionData(z, 0, NULL) == data.size());
+    if (t > 100) fail("a region of 5000 rectangles, ms", __LINE__, (long)t);
+    SetRectRgn(y, 0, 0, 0, 0);
+    t = ms(); for (int k = 0; k < n; k++) { HRGN one = CreateRectRgnIndirect(r + k); CombineRgn(y, y, one, RGN_OR); DeleteObject(one); } t = ms() - t;
+    CHECK(EqualRgn(y, z));
+    if (t > 1500) fail("5000 rectangles one after the other, ms", __LINE__, (long)t);
+    DeleteObject(x); DeleteObject(y); DeleteObject(z);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) return 2;
     char t[MAX_PATH];
@@ -1636,12 +2821,14 @@ int main(int argc, char **argv) {
     std::string what = argv[1];
     setvbuf(stdout, NULL, _IONBF, 0);
     if (what == "service") { SERVICE_TABLE_ENTRYA e[] = { { (LPSTR)"MastTest", service_main }, { NULL, NULL } }; return StartServiceCtrlDispatcherA(e) ? 0 : 1; }
+    if (what == "busy") { DWORD until = GetTickCount() + 300; volatile unsigned n = 0; while (GetTickCount() < until) n++; return 0; }
     static const struct { const char *name; void (*run)(); } parts[] = {
-        { "power", power }, { "atoms", atoms }, { "contexts", contexts }, { "resources", resources }, { "volumes", volumes }, { "companions", companions }, { "loader_lock", loader_lock },
+        { "power", power }, { "sleeps", sleeps }, { "atoms", atoms }, { "contexts", contexts }, { "resources", resources }, { "volumes", volumes }, { "companions", companions }, { "loader_lock", loader_lock },
         { "memory", memory }, { "process", process }, { "texts", texts }, { "paths", paths }, { "pool", pool }, { "crypto", crypto },
-        { "trustees", trustees }, { "services", services }, { "credentials", credentials }, { "registry", registry },
+        { "trustees", trustees }, { "services", services }, { "credentials", credentials }, { "registry", registry }, { "adapters", adapters },
         { "images", images }, { "shell", shell }, { "network", network }, { "windows", windows }, { "drawing", drawing }, { "glyphs", glyphs },
-        { "old_metafiles", old_metafiles }, { "dde", dde }, { "barriers", barriers }, { "shown", shown }, { "small", small },
+        { "old_metafiles", old_metafiles }, { "dde", dde }, { "barriers", barriers }, { "shown", shown }, { "small", small }, { "processors", processors }, { "sets", sets }, { "messages", messages }, { "settings", settings },
+        { "sections", sections }, { "selections", selections }, { "icons", icons }, { "regions", regions }, { "capabilities", capabilities },
     };
     for (auto &p : parts) if (what == p.name) { p.run(); printf("%s: done, %d failed\n", p.name, failures); return failures != 0; }
     return 2;

@@ -15,8 +15,8 @@ const ERROR_INVALID_PARAMETER: u64 = 87;
 
 /// The call of `host/ui.m` that tells of the battery: bit 0 if the Mac has one, 1 if it runs on the mains, 2 if it
 /// charges, from bit 8 the percentage, and from bit 32 the seconds left, or 0 if they aren't known. A host that
-/// doesn't know the call gives 0, which is a Mac without a battery.
-const UI_POWER: u64 = 60;
+/// doesn't know the call gives 0, which is a Mac without a battery. With 1 and a thread's records it tells of changes, see `display`.
+pub const UI_POWER: u64 = 60;
 /// Keeps the system, and the display, from sleeping.
 const UI_AWAKE: u64 = 38;
 
@@ -82,8 +82,8 @@ fn keep_awake<S: Sys>(s: &S) {
     s.ui(UI_AWAKE, bool_of(system), bool_of(wanted & ES_DISPLAY_REQUIRED != 0), 0, 0, 0, 0);
 }
 
-/// SetThreadExecutionState: the state before, or 0 for flags that there aren't. Partial: a state set without
-/// ES_CONTINUOUS starts the Mac's idle timer anew on Windows; here it is taken and changes nothing.
+/// SetThreadExecutionState: the state before, or 0 for flags that there aren't. A state set without ES_CONTINUOUS starts the Mac's
+/// idle timers anew once.
 pub fn SetThreadExecutionState<S: Sys>(s: &S, flags: u64) -> Answer {
     let flags = flags & 0xFFFFFFFF;
     let known = ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED | ES_USER_PRESENT | ES_AWAYMODE_REQUIRED | ES_CONTINUOUS;
@@ -93,6 +93,8 @@ pub fn SetThreadExecutionState<S: Sys>(s: &S, flags: u64) -> Answer {
     if flags & ES_CONTINUOUS != 0 {
         s.set_t(EXECUTION_STATE, flags);
         keep_awake(s);
+    } else if flags & (ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED) != 0 {
+        s.ui(UI_AWAKE, 0, 0, if flags & ES_DISPLAY_REQUIRED != 0 { 2 } else { 1 }, 0, 0, 0);
     }
     Ok(before)
 }
@@ -155,6 +157,22 @@ pub fn GetSystemTimes<S: Sys>(s: &S, idle: u64, kernel: u64, user: u64) -> Answe
     Ok(1)
 }
 
+/// SystemProcessorPerformanceInformation, for so many processors: the times of `GetSystemTimes` for each, 48 bytes long.
+pub fn processor_times<S: Sys>(s: &S, count: u64, b: &mut crate::own::Buffer<S>) {
+    let room = scratch(s, 16 * count);
+    fill(room, 0, 16 * count);
+    let known = s.processor_counts(room, count);
+    for i in 0..count {
+        // A program may be told of more processors than the Mac has.
+        let one = room + 16 * if known == 0 { 0 } else { i % known };
+        let unit = 100000;
+        b.u64(peek32(one + 8) * unit);
+        b.u64((peek32(one + 4) + peek32(one + 8)) * unit);
+        b.u64((peek32(one) + peek32(one + 12)) * unit);
+        b.u64(0); b.u64(0); b.u64(0);
+    }
+}
+
 /// The bytes of memory that nothing uses or that can be taken back at once, and those of the files' cache; from
 /// HOST_VM_INFO64, whose first words are the free, active, inactive and wired pages, and whose words 16 and 17 those
 /// that can go and those read ahead.
@@ -197,12 +215,13 @@ pub fn handle_count<S: Sys>(s: &S) -> u64 {
     while i < s.p(HANDLE_LIMIT) { if peek(s.p(HANDLES) + 8 * i) != 0 { n += 1; } i += 1; }
     n
 }
-/// GetProcessHandleCount. Partial: only this process's are known.
+/// GetProcessHandleCount. Another process tells its own number; one that has ended has none.
 pub fn GetProcessHandleCount<S: Sys>(s: &S, h: u64, to: u64) -> Answer {
-    match object::get(s, h, object::PROCESS_OBJECT) {
-        Ok(o) => if crate::child::other(o) { fail(s, 5) } else { s.w32(to, handle_count(s))?; Ok(1) },
-        Err(e) => refuse(s, e),
-    }
+    let o = match object::get(s, h, object::PROCESS_OBJECT) { Ok(o) => o, Err(e) => return refuse(s, e) };
+    crate::peers::refresh(s, o);
+    let n = if !crate::child::other(o) { handle_count(s) } else if peek(o + object::SIGNAL) != 0 { 0 } else { match crate::door::handles(s, o) { Ok(n) => n, Err(e) => return refuse(s, e) } };
+    s.w32(to, n)?;
+    Ok(1)
 }
 
 /// GetPhysicallyInstalledSystemMemory: in kilobytes.
@@ -236,8 +255,7 @@ pub fn QueryMemoryResourceNotification<S: Sys>(s: &S, h: u64, to: u64) -> Answer
     if kind > 1 || to == 0 { return fail(s, ERROR_INVALID_PARAMETER); }
     s.span(to, 4, WRITE)?;
     let now = memory_is(s, kind);
-    poke(o + object::SIGNAL, bool_of(now));
-    if now { crate::sync::signal(s, o); }
+    if now { crate::sync::set(s, o); } else { crate::sync::reset(s, o); }
     s.w32(to, bool_of(now))?;
     set_last_error(s, 0);
     Ok(1)
@@ -249,7 +267,9 @@ pub fn held_closed<S: Sys>(s: &S, o: u64) {
         object::HELD_POWER => request_closed(s, o),
         object::HELD_UPDATE => crate::k_resources::update_closed(o),
         object::HELD_SERVICE => crate::services::closed(o),
+        object::HELD_QUERY => crate::pdh::closed(o),
         object::HELD_CONTEXT => crate::k_actctx::closed(o),
+        object::HELD_ASKED => crate::net_more::asked_closed(s, o),
         object::HELD_STATION | object::HELD_DESKTOP => crate::desktops::closed(s, o),
         _ => {}
     }

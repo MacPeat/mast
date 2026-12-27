@@ -241,7 +241,7 @@ static u64 get_signed(void) { u64 v = get_number(); return v >> 1 ^ (0 - (v & 1)
     X(WAITPID) X(KILL) X(PIPE) X(SPAWN) X(CONFINE) X(OFFLINE) X(INTERFACES) X(APPS) X(CRASH) X(SECTRUST) X(CERTIFICATE) X(CFDATA) X(CFARRAY) X(CFSTRING) X(CFCHARACTERS) \
     X(DISPLAY) X(EXECUTABLE) X(MSYNC) X(TRY_LOCK) X(STEAL_LOCK) X(THREAD_INFO) X(SOCKETPAIR) X(RECV) X(SEND) X(SETSOCKOPT) X(SOCKET) X(BIND) X(LISTEN) X(ACCEPT) X(CONNECT) \
     X(SHUTDOWN) X(POLL) X(GETSOCKOPT) X(SENDMSG) X(RECVMSG) X(SOCKNAME) X(PEERNAME) X(KQUEUE) X(KEVENT) X(ADDRINFO) X(NAMEINFO) X(HOSTNAME) X(IFINDEX) X(IFNAME) \
-    X(SERVICE) X(PROTOCOL) X(RUSAGE) X(OWN_USAGE) X(UI) X(GDI) X(HOST_COUNTS) X(SECURE) X(LOCALE) X(CHANGES) X(SOCKETS) X(SHARE_WORD) X(VIEW) X(NAME_AT)
+    X(SERVICE) X(PROTOCOL) X(RUSAGE) X(OWN_USAGE) X(UI) X(GDI) X(HOST_COUNTS) X(SECURE) X(LOCALE) X(CHANGES) X(SOCKETS) X(SHARE_WORD) X(VIEW) X(NAME_AT) X(SET_BORN)
 enum { NOTHING,
 #define X(n) T_##n,
     CALLS(X)
@@ -1045,6 +1045,12 @@ PATH2(linkat, T_LINKAT, (u64 a, u64 from, u64 b, u64 to, u64 how), a, b, linkat(
 PATH2(fsetxattr, T_FSETXATTR, (u64 fd, u64 name, u64 from, u64 size, u64 at, u64 how), fd, size, fsetxattr((int)fd, P(name), P(from), size, (uint32_t)at, (int)how))
 PATH2(flock, T_FLOCK, (u64 fd, u64 how), fd, how, flock((int)fd, (int)how))
 PATH2(futimens, T_FUTIMENS, (u64 fd, u64 times), fd, 0, futimens((int)fd, P(times)))
+// When a file was made, which futimens can't say.
+static int set_born(int fd, struct timespec *t) {
+    struct attrlist l = { .bitmapcount = ATTR_BIT_MAP_COUNT, .commonattr = ATTR_CMN_CRTIME };
+    return fsetattrlist(fd, &l, t, sizeof *t, 0);
+}
+PATH2(set_born, T_SET_BORN, (u64 fd, u64 time), fd, 0, set_born((int)fd, P(time)))
 PATH2(fchflags, T_FCHFLAGS, (u64 fd, u64 flags), fd, flags, fchflags((int)fd, (uint32_t)flags))
 PATH2(isatty, T_ISATTY, (u64 fd), fd, 0, isatty((int)fd))
 PATH2(access, T_ACCESS, (u64 path, u64 how), how, 0, access(P(path), (int)how))
@@ -1207,6 +1213,13 @@ u64 tape_waitpid(u64 id, u64 status, u64 how) {
     keep(status, 4);
     return r;
 }
+u64 tape_wait4(u64 id, u64 status, u64 how, u64 used) {
+    if (off()) return (u64)wait4((pid_t)id, P(status), (int)how, P(used));
+    u64 r = ANSWER32(T_WAITPID, id, how, wait4((pid_t)id, P(status), (int)how, P(used)));
+    keep(status, 4);
+    keep(used, sizeof(struct rusage));
+    return r;
+}
 u64 tape_pipe(u64 to) {
     if (off()) return (u64)pipe(P(to));
     u64 r = ANSWER32(T_PIPE, 0, 0, pipe(P(to)));
@@ -1251,6 +1264,29 @@ u64 tape_host_statistics64(u64 host, u64 kind, u64 to, u64 count) {
     if (!r) keep(to, 4 * *(uint32_t *)P(count));
     return r;
 }
+// How long each processor ran programs, the system, nothing, and programs of low priority, as four numbers of 32 bits in ticks
+// of 10 ms: for at most this many, and how many there were.
+static u64 processor_counts(u64 to, u64 most) {
+    natural_t count = 0;
+    processor_info_array_t all = NULL;
+    mach_msg_type_number_t size = 0;
+    mach_port_t host = mach_host_self();
+    kern_return_t r = host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &count, &all, &size);
+    mach_port_deallocate(mach_task_self(), host);
+    if (r != KERN_SUCCESS) return 0;
+    if (count > most) count = (natural_t)most;
+    processor_cpu_load_info_t from = (processor_cpu_load_info_t)(void *)all;
+    uint32_t *out = P(to);
+    for (natural_t i = 0; i < count; i++) for (int k = 0; k < 4; k++) out[4 * i + (natural_t)k] = from[i].cpu_ticks[k == 0 ? CPU_STATE_USER : k == 1 ? CPU_STATE_SYSTEM : k == 2 ? CPU_STATE_IDLE : CPU_STATE_NICE];
+    vm_deallocate(mach_task_self(), (vm_address_t)all, size * sizeof(integer_t));
+    return count;
+}
+u64 tape_processor_counts(u64 to, u64 most) {
+    if (off()) return processor_counts(to, most);
+    u64 r = ANSWER(T_HOST_COUNTS, 1000, 0, processor_counts(to, most));
+    if (r) keep(to, 16 * r);
+    return r;
+}
 extern u64 mast_confine(u64 a, u64 b, u64 c, u64 d), mast_offline(void), mast_apps_update(void), mast_apps_tell(void), mast_app_add(u64 a, u64 b), mast_crash_report(u64 a, u64 b, u64 c);
 u64 tape_confine(u64 a, u64 b, u64 c, u64 d) { return off() ? mast_confine(a, b, c, d) : ANSWER32(T_CONFINE, 0, 0, mast_confine(a, b, c, d)); }
 u64 tape_offline(void) { return off() ? mast_offline() : ANSWER32(T_OFFLINE, 0, 0, mast_offline()); }
@@ -1268,15 +1304,16 @@ u64 tape_display_wide(u64 d) { return off() ? CGDisplayPixelsWide((CGDirectDispl
 u64 tape_display_high(u64 d) { return off() ? CGDisplayPixelsHigh((CGDirectDisplayID)d) : ANSWER(T_DISPLAY, 2, 0, CGDisplayPixelsHigh((CGDirectDisplayID)d)); }
 
 // CoreFoundation's objects are numbers in a replay: only what comes out of them is on the tape.
+extern OSStatus mast_trusted(u64 from, CFArrayRef *out);        // host/secure.c's, without those that are set to be never trusted
 u64 tape_anchors(u64 to) {
-    if (off()) return (u64)SecTrustCopyAnchorCertificates(P(to));
-    u64 r = ANSWER32(T_SECTRUST, 0, 0, SecTrustCopyAnchorCertificates(P(to)));
+    if (off()) return (u64)mast_trusted(0, P(to));
+    u64 r = ANSWER32(T_SECTRUST, 0, 0, mast_trusted(0, P(to)));
     keep(to, 8);
     return r;
 }
 u64 tape_trusted(u64 of, u64 to) {
-    if (off()) return (u64)SecTrustSettingsCopyCertificates((SecTrustSettingsDomain)of, P(to));
-    u64 r = ANSWER32(T_SECTRUST, 1, of, SecTrustSettingsCopyCertificates((SecTrustSettingsDomain)of, P(to)));
+    if (off()) return (u64)mast_trusted(1 + of, P(to));
+    u64 r = ANSWER32(T_SECTRUST, 1, of, mast_trusted(1 + of, P(to)));
     keep(to, 8);
     return r;
 }
@@ -1466,6 +1503,14 @@ u64 tape_sockets(u64 process, u64 udp, u64 rows, u64 most) {
     keep(rows, r * 56); // Row in host/sockets.c.
     return r;
 }
+extern u64 mast_network(u64 rows, u64 most, u64 domain, u64 room);
+u64 tape_network(u64 rows, u64 most, u64 domain, u64 room) {
+    if (off()) return mast_network(rows, most, domain, room);
+    u64 r = ANSWER(T_SOCKETS, 2, most, mast_network(rows, most, domain, room));
+    keep(rows, r * 40); // Fact in host/sockets.c.
+    keep(domain, room);
+    return r;
+}
 
 // Mast's own functions with many parts. Each says what it writes where it is; here are the sizes.
 
@@ -1493,7 +1538,7 @@ u64 tape_changes(u64 what, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f) {
 extern u64 mast_secure(u64 what, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f);
 u64 tape_secure(u64 what, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f) {
     // AES-GCM and a key from a password only compute.
-    if (off() || what == 50 || what == 51) return mast_secure(what, a, b, c, d, e, f);
+    if (off() || (what >= 50 && what <= 54)) return mast_secure(what, a, b, c, d, e, f);
     u64 r = ANSWER(T_SECURE, what, 0, mast_secure(what, a, b, c, d, e, f));
     switch (what) {
     // TLS, see mast_tls: a step tells how much it took, a record what it had.
@@ -1532,6 +1577,7 @@ u64 tape_ui(u64 what, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f) {
     case 24: keep(a + 8, 32); keep(*(u64 *)P(a), 64); break;     // UI_FONT
     case 37: if (r && b) keep(b, a == ~0ull - 2 ? 8 * 64 : a == ~0ull - 1 ? 8 : 24); break; // UI_MODE
     case 40: if (a == 2 && r) keep(c, 32); break;                // UI_TRAY
+    case 65: keep(b, a == 1 ? 16 * least(r, c) : a == 4 ? 8 * least(r, 4) : r ? 8 : 0); break; // UI_COUNTS
     case 13: {                                                   // UI_PANEL
         Panel *p = P(a);
         keep(N(&p->answer), 8);
@@ -1552,7 +1598,7 @@ u64 tape_gdi(u64 what, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f) {
     if (off()) return mast_gdi(what, a, b, c, d, e, f);
     // The program keeps no address that these give, so a replay's fonts are its own.
     switch (what) {
-    case 1: case 2: case 3: case 5: case 8: case 9: case 10: case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 12: return mast_gdi(what, a, b, c, d, e, f);
+    case 1: case 2: case 3: case 5: case 8: case 9: case 10: case 17: case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 12: case 31: case 32: return mast_gdi(what, a, b, c, d, e, f);
     }
     u64 r = ANSWER(T_GDI, what, 0, mast_gdi(what, a, b, c, d, e, f));
     switch (what) {
@@ -1564,9 +1610,10 @@ u64 tape_gdi(u64 what, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f) {
     case 14: return keep_string(mast_tape == TAPE_PLAYS ? 0 : r);  // G_FONT_FILE
     case 15: keep(a, a ? least(r, b) : 0); break;                  // G_FONT_FILES
     case 25: keep(a, a ? 2 * least(r, b) : 0); break;              // G_FAMILIES
+    case 31: keep(a, r <= b ? r : 0); break;                       // G_FONT_NAMES
     case 26: keep(c, c && d ? least(r, d) * 320 : 0); break;       // G_FACES
     case 27: if (r) { keep(b, 45 * 8); keep(c, 4 * 128 * 2); } break;    // G_FONT_OUTLINE
-    case 28: if (r) { u64 *to = P(c); u64 at = keep_bytes(mast_tape == TAPE_PLAYS ? 0 : *to, r); *to = at; } break; // G_FONT_DATA
+    case 28: case 33: if (r) { u64 *to = P(c); u64 at = keep_bytes(mast_tape == TAPE_PLAYS ? 0 : *to, r); *to = at; } break; // G_FONT_DATA, G_PROFILE
     case 29: if (r) { u64 *to = P(b); u64 at = keep_bytes(mast_tape == TAPE_PLAYS ? 0 : *to, 8 * r); *to = at; } break; // G_KERNING
     case PRINT_ABOUT: if (r) { keep(b, 2 * c); keep(d, 48); } break;
     case PRINT_RAW_NEW: if (r) keep_text(a); break;

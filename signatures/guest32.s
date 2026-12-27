@@ -695,6 +695,182 @@ QUICK RtlFreeHeap
     pop ebx
 9:
 
+// Events, semaphores and mutexes that no thread waits for, as in guest.s. edi = the word's place, esi = the generation, to 8 if the
+// handle has none or its kind isn't between \least and \most, with the three registers on the stack. The word is read in one piece.
+.macro CELL least, most
+    push ebx
+    push esi
+    push edi
+    mov eax, fs:[0x30]
+    mov ecx, [esp + 16]
+    sub ecx, 4
+    cmp ecx, [eax + 0xF10]
+    jae 8f
+    test cl, 3
+    jnz 8f
+    mov edi, [eax + 0xF08]
+    movq xmm0, [edi + ecx * 2]
+    movd eax, xmm0
+    psrlq xmm0, 32
+    movd esi, xmm0
+    mov ecx, eax
+    and ecx, 127
+    cmp ecx, \least
+    jb 8f
+    cmp ecx, \most
+    ja 8f
+    and eax, -128
+    add edi, eax
+.endm
+.macro HALVES
+    movq xmm0, [edi]
+    movd eax, xmm0
+    psrlq xmm0, 32
+    movd edx, xmm0
+.endm
+.macro CELL_END
+    pop edi
+    pop esi
+    pop ebx
+.endm
+.irp name, SetEvent, ResetEvent
+QUICK \name
+    CELL 1, 2
+1:  HALVES
+    cmp edx, esi
+    jne 8f
+    mov ecx, edx
+    mov ebx, eax
+    .ifc \name, SetEvent
+    or ebx, 1
+    .else
+    and ebx, -2
+    .endif
+    lock cmpxchg8b [edi]
+    jne 1b
+    CELL_END
+    mov eax, 1
+    ret 4
+8:  CELL_END
+9:
+.endr
+QUICK ReleaseSemaphore
+    cmp dword ptr [esp + 12], 0
+    jne 9f
+    cmp dword ptr [esp + 8], 0
+    jle 9f
+    CELL 3, 3
+1:  HALVES
+    cmp edx, esi
+    jne 8f
+    mov ecx, edx
+    mov ebx, eax
+    add ebx, [esp + 20]
+    cmp ebx, [edi + 8]
+    ja 8f
+    lock cmpxchg8b [edi]
+    jne 1b
+    CELL_END
+    mov eax, 1
+    ret 12
+8:  CELL_END
+9:
+QUICK WaitForSingleObject
+    CELL 1, 4
+    cmp ecx, 4
+    je 5f
+    cmp ecx, 1
+    je 3f
+1:  HALVES
+    cmp edx, esi
+    jne 8f
+    xor ecx, ecx
+    test eax, eax
+    jz 3f
+    mov ecx, edx
+    lea ebx, [eax - 1]
+    lock cmpxchg8b [edi]
+    jne 1b
+2:  CELL_END
+    xor eax, eax
+    ret 8
+// ecx is 1 only for an event that stays set.
+3:  mov ebx, ecx
+    mfence
+    HALVES
+    cmp edx, esi
+    jne 8f
+    test eax, eax
+    jz 4f
+    cmp ebx, 1
+    je 2b
+    jmp 1b
+4:  cmp dword ptr [esp + 20], 0
+    jne 8f
+    CELL_END
+    mov eax, 0x102
+    ret 8
+
+5:  HALVES
+    test eax, eax
+    jnz 6f
+    cmp edx, esi
+    jne 8f
+    mov ecx, edx
+    mov ebx, fs:[0x24]
+    lock cmpxchg8b [edi]
+    jne 5b
+    jmp 2b
+6:  mov ecx, edx
+    and ecx, 0xC03FFFFF
+    cmp ecx, esi
+    jne 8f
+    cmp eax, fs:[0x24]
+    jne 7f
+    lea ecx, [edx + 0x400000]
+    test ecx, 0x40000000
+    jnz 8f
+    mov ebx, eax
+    lock cmpxchg8b [edi]
+    jne 5b
+    jmp 2b
+7:  cmp dword ptr [esp + 20], 0
+    jne 8f
+    mov ebx, eax
+    mov ecx, edx
+    mfence
+    HALVES
+    cmp eax, ebx
+    jne 5b
+    cmp edx, ecx
+    jne 5b
+    CELL_END
+    mov eax, 0x102
+    ret 8
+8:  CELL_END
+9:
+QUICK ReleaseMutex
+    CELL 4, 4
+1:  HALVES
+    cmp eax, fs:[0x24]
+    jne 8f
+    xor ebx, ebx
+    mov ecx, edx
+    cmp edx, esi
+    je 2f
+    and ecx, 0xC03FFFFF
+    cmp ecx, esi
+    jne 8f
+    lea ecx, [edx - 0x400000]
+    mov ebx, eax
+2:  lock cmpxchg8b [edi]
+    jne 1b
+    CELL_END
+    mov eax, 1
+    ret 4
+8:  CELL_END
+9:
+
 QUICK RtlEnterCriticalSection
     mov ecx, [esp + 4]
     mov edx, fs:[0x24]
@@ -1211,3 +1387,614 @@ QUICK _isnan
     sbb eax, eax
     inc eax
     ret
+// See the same functions in guest.s.
+QUICK memchr
+    mov edx, [esp + 12]
+    test edx, edx
+    jz 3f
+    movzx eax, byte ptr [esp + 8]
+    movd xmm1, eax
+    punpcklbw xmm1, xmm1
+    pshuflw xmm1, xmm1, 0
+    pshufd xmm1, xmm1, 0
+    push esi
+    mov ecx, [esp + 8]
+    // edx: the end, or the last place that there is.
+    add edx, ecx
+    sbb esi, esi
+    or edx, esi
+    mov esi, ecx
+    and esi, -16
+    movdqa xmm0, [esi]
+    pcmpeqb xmm0, xmm1
+    pmovmskb eax, xmm0
+    and ecx, 15
+    shr eax, cl
+    shl eax, cl
+    test eax, eax
+    jnz 2f
+1:  add esi, 16
+    // The end of what can be addressed.
+    jz 4f
+    cmp esi, edx
+    jae 4f
+    movdqa xmm0, [esi]
+    pcmpeqb xmm0, xmm1
+    pmovmskb eax, xmm0
+    test eax, eax
+    jz 1b
+2:  bsf eax, eax
+    add eax, esi
+    cmp eax, edx
+    pop esi
+    jae 3f
+    ret
+4:  pop esi
+3:  xor eax, eax
+    ret
+// How many bytes of text are at edx before its zero, in eax. ecx, xmm0 and xmm1 are used.
+.macro LENGTH equal
+    mov ecx, edx
+    push edx
+    and edx, -16
+    pxor xmm0, xmm0
+    movdqa xmm1, [edx]
+    \equal xmm1, xmm0
+    pmovmskb eax, xmm1
+    and ecx, 15
+    shr eax, cl
+    shl eax, cl
+    test eax, eax
+    jnz 2f
+1:  add edx, 16
+    movdqa xmm1, [edx]
+    \equal xmm1, xmm0
+    pmovmskb eax, xmm1
+    test eax, eax
+    jz 1b
+2:  bsf eax, eax
+    add eax, edx
+    pop edx
+    sub eax, edx
+.endm
+.macro COPY_TEXT equal, unit
+    mov edx, [esp + 8]
+    .if \unit == 2
+    test dl, 1
+    jnz 9f
+    .endif
+    LENGTH \equal
+    add eax, \unit
+    push eax
+    push edx
+    push [esp + 12]
+    call 8f
+    add esp, 12
+    ret
+8:  COPY 0
+9:
+.endm
+.macro APPEND_TEXT equal, unit
+    mov edx, [esp + 4]
+    .if \unit == 2
+    mov eax, edx
+    or eax, [esp + 8]
+    test al, 1
+    jnz 9f
+    .endif
+    LENGTH \equal
+    add eax, edx
+    mov edx, [esp + 8]
+    push eax
+    LENGTH \equal
+    pop ecx
+    add eax, \unit
+    push eax
+    push edx
+    push ecx
+    call 8f
+    add esp, 12
+    mov eax, [esp + 4]
+    ret
+8:  COPY 0
+9:
+.endm
+QUICK strcpy
+    COPY_TEXT pcmpeqb, 1
+QUICK wcscpy
+    COPY_TEXT pcmpeqw, 2
+QUICK strcat
+    APPEND_TEXT pcmpeqb, 1
+QUICK wcscat
+    APPEND_TEXT pcmpeqw, 2
+.macro COPY_SOME size, unit, low, equal
+    mov eax, [esp + 12]
+    .if \unit == 2
+    // A count that can't be is the runtime's.
+    test eax, 0xC0000000
+    jnz 9f
+    add eax, eax
+    .endif
+    push esi
+    push edi
+    mov ecx, [esp + 12]
+    mov edx, [esp + 16]
+    lea edi, [ecx + eax]
+    pxor xmm1, xmm1
+6:  mov eax, edi
+    sub eax, ecx
+    cmp eax, 16
+    jb 1f
+    mov eax, edx
+    and eax, 0xFFF
+    cmp eax, 0xFF0
+    ja 1f
+    movdqu xmm0, [edx]
+    movdqa xmm2, xmm0
+    \equal xmm2, xmm1
+    pmovmskb eax, xmm2
+    test eax, eax
+    jnz 1f
+    movdqu [ecx], xmm0
+    add edx, 16
+    add ecx, 16
+    jmp 6b
+1:  cmp ecx, edi
+    je 5f
+    movzx eax, \size ptr [edx]
+    mov [ecx], \low
+    add edx, \unit
+    add ecx, \unit
+    test eax, eax
+    jz 3f
+    test edx, 15
+    jnz 1b
+    jmp 6b
+3:  lea esi, [ecx + 16]
+    cmp esi, edi
+    ja 2f
+    movdqu [ecx], xmm1
+    mov ecx, esi
+    jmp 3b
+2:  lea esi, [ecx + 8]
+    cmp esi, edi
+    ja 4f
+    movq qword ptr [ecx], xmm1
+    mov ecx, esi
+4:  cmp ecx, edi
+    je 5f
+    mov \size ptr [ecx], 0
+    add ecx, \unit
+    jmp 4b
+5:  mov eax, [esp + 12]
+    pop edi
+    pop esi
+    ret
+9:
+.endm
+QUICK strncpy
+    COPY_SOME byte, 1, al, pcmpeqb
+QUICK wcsncpy
+    COPY_SOME word, 2, ax, pcmpeqw
+.macro FIND_LAST size, unit
+    mov ecx, [esp + 4]
+    movzx edx, \size ptr [esp + 8]
+    push esi
+    xor eax, eax
+1:  movzx esi, \size ptr [ecx]
+    cmp esi, edx
+    jne 2f
+    mov eax, ecx
+2:  add ecx, \unit
+    test esi, esi
+    jnz 1b
+    pop esi
+    ret
+.endm
+QUICK strrchr
+    FIND_LAST byte, 1
+QUICK wcsrchr
+    FIND_LAST word, 2
+.macro FIND_TEXT size, unit
+    push ebx
+    push esi
+    push edi
+    mov ecx, [esp + 16]
+    mov edx, [esp + 20]
+    movzx ebx, \size ptr [edx]
+    test ebx, ebx
+    jz 5f
+1:  movzx eax, \size ptr [ecx]
+    cmp eax, ebx
+    je 3f
+2:  add ecx, \unit
+    test eax, eax
+    jnz 1b
+    jmp 6f
+3:  mov edi, \unit
+4:  movzx esi, \size ptr [edx + edi]
+    test esi, esi
+    jz 5f
+    push eax
+    movzx eax, \size ptr [ecx + edi]
+    add edi, \unit
+    cmp esi, eax
+    pop eax
+    je 4b
+    jmp 2b
+5:  mov eax, ecx
+6:  pop edi
+    pop esi
+    pop ebx
+    ret
+.endm
+QUICK strstr
+    FIND_TEXT byte, 1
+QUICK wcsstr
+    FIND_TEXT word, 2
+.macro COMPARE_LETTERS size, unit, counted
+    mov ecx, [esp + 4]
+    mov edx, [esp + 8]
+    test ecx, ecx
+    jz 9f
+    test edx, edx
+    jz 9f
+    push ebx
+    push esi
+    .if \counted
+    push edi
+    mov edi, [esp + 24]
+    .endif
+1:
+    .if \counted
+    sub edi, 1
+    jb 4f
+    .endif
+    movzx eax, \size ptr [ecx]
+    movzx ebx, \size ptr [edx]
+    add ecx, \unit
+    add edx, \unit
+    cmp eax, ebx
+    jne 2f
+    test eax, eax
+    jnz 1b
+4:  xor eax, eax
+    jmp 5f
+2:  cmp eax, 127
+    ja 3f
+    cmp ebx, 127
+    ja 3f
+    lea esi, [eax - 65]
+    cmp esi, 26
+    sbb esi, esi
+    and esi, 32
+    or eax, esi
+    lea esi, [ebx - 65]
+    cmp esi, 26
+    sbb esi, esi
+    and esi, 32
+    or ebx, esi
+    cmp eax, ebx
+    je 1b
+    sbb eax, eax
+    or eax, 1
+5:
+    .if \counted
+    pop edi
+    .endif
+    pop esi
+    pop ebx
+    ret
+3:
+    .if \counted
+    pop edi
+    .endif
+    pop esi
+    pop ebx
+9:
+.endm
+QUICK _stricmp
+    COMPARE_LETTERS byte, 1, 0
+QUICK _wcsicmp
+    COMPARE_LETTERS word, 2, 0
+QUICK _strnicmp
+    COMPARE_LETTERS byte, 1, 1
+QUICK _wcsnicmp
+    COMPARE_LETTERS word, 2, 1
+
+// The first 128 characters are the same in every locale. The results have the bits of the runtime's table, see `text::kind`:
+// upper case 1, lower case 2, digit 4, space 8, punctuation 0x10, control 0x20, blank 0x40, digit of base 16 0x80, letter 0x100.
+.macro ASCII wide
+    .if \wide
+    movzx ecx, word ptr [esp + 4]
+    .else
+    mov ecx, [esp + 4]
+    .endif
+    cmp ecx, 127
+    ja 9f
+.endm
+// The bits if the character is one of `count` from `first` on.
+.macro BETWEEN first, count, bits
+    lea eax, [ecx - \first]
+    cmp eax, \count
+    sbb eax, eax
+    and eax, \bits
+    ret
+.endm
+// A letter's two bits as the result, or on.
+.macro LETTER
+    mov eax, ecx
+    or eax, 32
+    sub eax, 97
+    cmp eax, 26
+    jae 1f
+    mov eax, ecx
+    shr eax, 5
+    and eax, 1
+    add eax, 0x101
+    ret
+1:
+.endm
+.macro DIGIT
+    lea eax, [ecx - 48]
+    cmp eax, 10
+    jae 1f
+    mov eax, 4
+    ret
+1:
+.endm
+.macro IS_UPPER
+    BETWEEN 65, 26, 1
+9:
+.endm
+.macro IS_LOWER
+    BETWEEN 97, 26, 2
+9:
+.endm
+.macro IS_DIGIT
+    BETWEEN 48, 10, 4
+9:
+.endm
+.macro IS_ALPHA
+    LETTER
+    xor eax, eax
+    ret
+9:
+.endm
+.macro IS_ALNUM
+    LETTER
+    BETWEEN 48, 10, 4
+9:
+.endm
+.macro IS_XDIGIT
+    mov eax, ecx
+    or eax, 32
+    sub eax, 97
+    cmp eax, 6
+    jb 2f
+    BETWEEN 48, 10, 0x80
+2:  mov eax, 0x80
+    ret
+9:
+.endm
+.macro IS_SPACE
+    mov eax, 8
+    cmp ecx, 32
+    je 2f
+    BETWEEN 9, 5, 8
+2:  ret
+9:
+.endm
+.macro IS_CNTRL
+    mov eax, 0x20
+    cmp ecx, 127
+    je 2f
+    BETWEEN 0, 32, 0x20
+2:  ret
+9:
+.endm
+.macro IS_GRAPH
+    LETTER
+    DIGIT
+    BETWEEN 33, 94, 0x10
+9:
+.endm
+.macro IS_PRINT
+    mov eax, 0x40
+    cmp ecx, 32
+    je 2f
+    LETTER
+    DIGIT
+    BETWEEN 33, 94, 0x10
+2:  ret
+9:
+.endm
+.macro IS_PUNCT
+    mov eax, ecx
+    or eax, 32
+    sub eax, 97
+    cmp eax, 26
+    jb 2f
+    lea eax, [ecx - 48]
+    cmp eax, 10
+    jb 2f
+    BETWEEN 33, 94, 0x10
+2:  xor eax, eax
+    ret
+9:
+.endm
+QUICK isupper
+    ASCII 0
+    IS_UPPER
+QUICK iswupper
+    ASCII 1
+    IS_UPPER
+QUICK islower
+    ASCII 0
+    IS_LOWER
+QUICK iswlower
+    ASCII 1
+    IS_LOWER
+QUICK isdigit
+    ASCII 0
+    IS_DIGIT
+QUICK iswdigit
+    ASCII 1
+    IS_DIGIT
+QUICK isalpha
+    ASCII 0
+    IS_ALPHA
+QUICK iswalpha
+    ASCII 1
+    IS_ALPHA
+QUICK isalnum
+    ASCII 0
+    IS_ALNUM
+QUICK iswalnum
+    ASCII 1
+    IS_ALNUM
+QUICK isxdigit
+    ASCII 0
+    IS_XDIGIT
+QUICK iswxdigit
+    ASCII 1
+    IS_XDIGIT
+QUICK isspace
+    ASCII 0
+    IS_SPACE
+QUICK iswspace
+    ASCII 1
+    IS_SPACE
+QUICK iscntrl
+    ASCII 0
+    IS_CNTRL
+QUICK iswcntrl
+    ASCII 1
+    IS_CNTRL
+QUICK isgraph
+    ASCII 0
+    IS_GRAPH
+QUICK iswgraph
+    ASCII 1
+    IS_GRAPH
+QUICK isprint
+    ASCII 0
+    IS_PRINT
+QUICK iswprint
+    ASCII 1
+    IS_PRINT
+QUICK ispunct
+    ASCII 0
+    IS_PUNCT
+QUICK iswpunct
+    ASCII 1
+    IS_PUNCT
+QUICK tolower
+    ASCII 0
+    lea eax, [ecx - 65]
+    cmp eax, 26
+    sbb eax, eax
+    and eax, 32
+    xor eax, ecx
+    ret
+9:
+QUICK toupper
+    ASCII 0
+    lea eax, [ecx - 97]
+    cmp eax, 26
+    sbb eax, eax
+    and eax, 32
+    xor eax, ecx
+    ret
+9:
+QUICK towlower
+    ASCII 1
+    lea eax, [ecx - 65]
+    cmp eax, 26
+    sbb eax, eax
+    and eax, 32
+    xor eax, ecx
+    ret
+9:
+QUICK towupper
+    ASCII 1
+    lea eax, [ecx - 97]
+    cmp eax, 26
+    sbb eax, eax
+    and eax, 32
+    xor eax, ecx
+    ret
+9:
+
+// modf of a number whose whole part fits in 32 bits, which most do. The rest is the runtime's. The sign stays in both parts, also a zero's,
+// and goes in before a part is stored: a number that is stored in pieces is slow to read as a whole. floor and its like gain nothing here.
+QUICK modf
+    mov eax, [esp + 8]
+    and eax, 0x7FF00000
+    cmp eax, 0x41E00000
+    jae 9f
+    movsd xmm0, qword ptr [esp + 4]
+    cvttsd2si eax, xmm0
+    cvtsi2sd xmm1, eax
+    mov eax, [esp + 8]
+    and eax, 0x80000000
+    movd xmm2, eax
+    psllq xmm2, 32
+    subsd xmm0, xmm1
+    orpd xmm1, xmm2
+    orpd xmm0, xmm2
+    mov ecx, [esp + 12]
+    movsd qword ptr [ecx], xmm1
+    movsd qword ptr [esp + 4], xmm0
+    fld qword ptr [esp + 4]
+    ret
+9:
+QUICK modff
+    mov eax, [esp + 4]
+    and eax, 0x7F800000
+    cmp eax, 0x4F000000
+    jae 9f
+    movss xmm0, dword ptr [esp + 4]
+    cvttss2si eax, xmm0
+    cvtsi2ss xmm1, eax
+    mov eax, [esp + 4]
+    and eax, 0x80000000
+    movd xmm2, eax
+    subss xmm0, xmm1
+    orps xmm1, xmm2
+    orps xmm0, xmm2
+    mov ecx, [esp + 8]
+    movss dword ptr [ecx], xmm1
+    movss dword ptr [esp + 4], xmm0
+    fld dword ptr [esp + 4]
+    ret
+9:
+QUICK fabs
+    fld qword ptr [esp + 4]
+    fabs
+    ret
+QUICK fabsf
+    fld dword ptr [esp + 4]
+    fabs
+    ret
+// The root of a number below 0 is an error, which the runtime tells.
+QUICK sqrt
+    movsd xmm0, qword ptr [esp + 4]
+    xorps xmm1, xmm1
+    ucomisd xmm0, xmm1
+    jb 9f
+    sqrtsd xmm0, xmm0
+    movsd qword ptr [esp + 4], xmm0
+    fld qword ptr [esp + 4]
+    ret
+9:
+QUICK sqrtf
+    movss xmm0, dword ptr [esp + 4]
+    xorps xmm1, xmm1
+    ucomiss xmm0, xmm1
+    jb 9f
+    sqrtss xmm0, xmm0
+    movss dword ptr [esp + 4], xmm0
+    fld dword ptr [esp + 4]
+    ret
+9:

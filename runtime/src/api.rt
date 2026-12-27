@@ -41,6 +41,7 @@ pub fn nt_NtEnumerateKey(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5
 pub fn nt_NtEnumerateValueKey(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::nt::NtEnumerateValueKey(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
 pub fn nt_NtQueryKey(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::nt::NtQueryKey(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn nt_NtFlushKey(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::nt::NtFlushKey(&s, a0); finish(&s, m, r) }
+pub fn nt_NtPowerInformation(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::nt::NtPowerInformation(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn nt_NtQueryInformationProcess(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::nt::NtQueryInformationProcess(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn nt_NtQueryInformationThread(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::nt::NtQueryInformationThread(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn nt_NtSetInformationThread(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::nt::NtSetInformationThread(&s, a0, a1, a2, a3); finish(&s, m, r) }
@@ -97,6 +98,8 @@ pub fn rtl_RtlGetVersion(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; le
 pub fn rtl_RtlVerifyVersionInfo(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlVerifyVersionInfo(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn rtl_RtlQueryElevationFlags(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlQueryElevationFlags(&s, a0); finish(&s, m, r) }
 pub fn rtl_RtlGetDeviceFamilyInfoEnum(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlGetDeviceFamilyInfoEnum(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn rtl_RtlConvertDeviceFamilyInfoToString(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlConvertDeviceFamilyInfoToString(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn rtl_RtlDllShutdownInProgress(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlDllShutdownInProgress(&s); finish(&s, m, r) }
 pub fn rtl_RtlGetNtVersionNumbers(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlGetNtVersionNumbers(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn rtl_RtlGetLastWin32Error(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlGetLastWin32Error(&s); finish(&s, m, r) }
 pub fn rtl_RtlSetLastWin32Error(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rtl::RtlSetLastWin32Error(&s, a0); finish(&s, m, r) }
@@ -591,6 +594,7 @@ pub fn k_files_MoveFileExA(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = M
 pub fn k_files_MoveFileW(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_files::MoveFileW(&s, a0, a1); finish(&s, m, r) }
 pub fn k_files_MoveFileA(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_files::MoveFileA(&s, a0, a1); finish(&s, m, r) }
 pub fn k_files_GetFileInformationByHandleEx(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_files::GetFileInformationByHandleEx(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn k_files_ReOpenFile(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_files::ReOpenFile(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn k_files_GetCurrentDirectoryW(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_files::GetCurrentDirectoryW(&s, a0, a1); finish(&s, m, r) }
 pub fn k_files_GetCurrentDirectoryA(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_files::GetCurrentDirectoryA(&s, a0, a1); finish(&s, m, r) }
 pub fn k_files_SetCurrentDirectoryW(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_files::SetCurrentDirectoryW(&s, a0); finish(&s, m, r) }
@@ -914,7 +918,6 @@ pub fn system_SetDllDirectoryA(t: u64, a0: u64) -> u64 { let s = Mac { thread: t
 pub fn system_GetDllDirectoryW(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::system::GetDllDirectoryW(&s, a0, a1); finish(&s, m, r) }
 pub fn system_NeedCurrentDirectoryForExePathW(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::system::NeedCurrentDirectoryForExePathW(&s, a0); finish(&s, m, r) }
 pub fn system_NeedCurrentDirectoryForExePathA(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::system::NeedCurrentDirectoryForExePathA(&s, a0); finish(&s, m, r) }
-pub fn system_ReOpenFile(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::system::ReOpenFile(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn system_FindFirstVolumeW(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::system::FindFirstVolumeW(&s, a0, a1); finish(&s, m, r) }
 pub fn system_FindNextVolumeW(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::system::FindNextVolumeW(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn system_FindVolumeClose(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::system::FindVolumeClose(&s, a0); finish(&s, m, r) }
@@ -1518,6 +1521,7 @@ pub fn odds_InterlockedPushListSListEx(t: u64, a0: u64, a1: u64, a2: u64, a3: u6
 pub fn odds_LoadModule(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::odds::LoadModule(&s, a0, a1); finish(&s, m, r) }
 pub fn odds_GetNumaNodeProcessorMask2(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::odds::GetNumaNodeProcessorMask2(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn odds_GetProcessDefaultCpuSetMasks(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::odds::GetProcessDefaultCpuSetMasks(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn odds_SetProcessDefaultCpuSetMasks(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::odds::SetProcessDefaultCpuSetMasks(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn odds_GetThreadSelectedCpuSetMasks(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::odds::GetThreadSelectedCpuSetMasks(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn odds_SetThreadSelectedCpuSetMasks(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::odds::SetThreadSelectedCpuSetMasks(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn odds_CheckTokenMembershipEx(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::odds::CheckTokenMembershipEx(&s, a0, a1, a2, a3); finish(&s, m, r) }
@@ -2109,6 +2113,14 @@ pub fn crt_io__cputs(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m 
 pub fn crt_io__cputws(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::_cputws(&s, a0); finish(&s, m, r) }
 pub fn crt_io__putch(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::_putch(&s, a0); finish(&s, m, r) }
 pub fn crt_io__putwch(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::_putwch(&s, a0); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcprintf(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcprintf(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcprintf_s(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcprintf_s(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcprintf_p(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcprintf_p(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcwprintf(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcwprintf(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcwprintf_s(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcwprintf_s(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcwprintf_p(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcwprintf_p(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcscanf(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcscanf(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn crt_io___conio_common_vcwscanf(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::__conio_common_vcwscanf(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn crt_io__fstat64i32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::_fstat64i32(&s, a0, a1); finish(&s, m, r) }
 pub fn crt_io__fstat32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::_fstat32(&s, a0, a1); finish(&s, m, r) }
 pub fn crt_io__findfirst64(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::_findfirst64(&s, a0, a1); finish(&s, m, r) }
@@ -2153,6 +2165,8 @@ pub fn crt_math__fdsign(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let
 pub fn crt_math__chgsign(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_math::_chgsign(&s, a0); finish(&s, m, r) }
 pub fn crt_math__chgsignf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_math::_chgsignf(&s, a0); finish(&s, m, r) }
 pub fn crt_math___fpe_flt_rounds(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_math::__fpe_flt_rounds(&s); finish(&s, m, r) }
+pub fn crt_math__set_FMA3_enable(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_math::_set_FMA3_enable(&s, a0); finish(&s, m, r) }
+pub fn crt_math__get_FMA3_enable(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_math::_get_FMA3_enable(&s); finish(&s, m, r) }
 pub fn crt_time__localtime64(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_time::_localtime64(&s, a0); finish(&s, m, r) }
 pub fn crt_time__localtime32(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_time::_localtime32(&s, a0); finish(&s, m, r) }
 pub fn crt_time__gmtime64(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_time::_gmtime64(&s, a0); finish(&s, m, r) }
@@ -2597,6 +2611,14 @@ pub fn oldcrt__cwprintf_p(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; l
 pub fn oldcrt__vcwprintf_p(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_vcwprintf_p(&s, a0, a1); finish(&s, m, r) }
 pub fn oldcrt__cwprintf_p_l(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cwprintf_p_l(&s, a0, a1); finish(&s, m, r) }
 pub fn oldcrt__vcwprintf_p_l(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_vcwprintf_p_l(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn oldcrt__cscanf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cscanf(&s, a0); finish(&s, m, r) }
+pub fn oldcrt__cscanf_l(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cscanf_l(&s, a0, a1); finish(&s, m, r) }
+pub fn oldcrt__cscanf_s(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cscanf_s(&s, a0); finish(&s, m, r) }
+pub fn oldcrt__cscanf_s_l(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cscanf_s_l(&s, a0, a1); finish(&s, m, r) }
+pub fn oldcrt__cwscanf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cwscanf(&s, a0); finish(&s, m, r) }
+pub fn oldcrt__cwscanf_l(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cwscanf_l(&s, a0, a1); finish(&s, m, r) }
+pub fn oldcrt__cwscanf_s(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cwscanf_s(&s, a0); finish(&s, m, r) }
+pub fn oldcrt__cwscanf_s_l(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_cwscanf_s_l(&s, a0, a1); finish(&s, m, r) }
 pub fn oldcrt_scanf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::scanf(&s, a0); finish(&s, m, r) }
 pub fn oldcrt_vscanf(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::vscanf(&s, a0, a1); finish(&s, m, r) }
 pub fn oldcrt__scanf_l(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::_scanf_l(&s, a0, a1); finish(&s, m, r) }
@@ -3588,6 +3610,11 @@ pub fn cabinet_FDICreate(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5
 pub fn cabinet_FDIIsCabinet(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cabinet::FDIIsCabinet(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn cabinet_FDICopy(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cabinet::FDICopy(&s, a0, a1, a2, a3, a4, a5, a6); finish(&s, m, r) }
 pub fn cabinet_FDIDestroy(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cabinet::FDIDestroy(&s, a0); finish(&s, m, r) }
+pub fn fci_FCICreate(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64, a9: u64, a10: u64, a11: u64, a12: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::fci::FCICreate(&s, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12); finish(&s, m, r) }
+pub fn fci_FCIAddFile(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::fci::FCIAddFile(&s, a0, a1, a2, a3, a4, a5, a6, a7); finish(&s, m, r) }
+pub fn fci_FCIFlushFolder(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::fci::FCIFlushFolder(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn fci_FCIFlushCabinet(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::fci::FCIFlushCabinet(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn fci_FCIDestroy(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::fci::FCIDestroy(&s, a0); finish(&s, m, r) }
 pub fn tools_ChcpStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::tools::ChcpStart(&s, a0); finish(&s, m, r) }
 pub fn tools_ChoiceStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::tools::ChoiceStart(&s, a0); finish(&s, m, r) }
 pub fn cmd_CmdStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cmd::CmdStart(&s, a0); finish(&s, m, r) }
@@ -4103,6 +4130,7 @@ pub fn images_DnsQuery_W(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5
 pub fn images_DnsQuery_A(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::images::DnsQuery_A(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
 pub fn images_DnsQuery_UTF8(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::images::DnsQuery_UTF8(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
 pub fn images_DnsQueryEx(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::images::DnsQueryEx(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn images_DnsQueryConfig(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::images::DnsQueryConfig(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
 pub fn images_DnsCancelQuery(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::images::DnsCancelQuery(&s, a0); finish(&s, m, r) }
 pub fn images_DnsFree(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::images::DnsFree(&s, a0, a1); finish(&s, m, r) }
 pub fn images_DnsRecordListFree(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::images::DnsRecordListFree(&s, a0, a1); finish(&s, m, r) }
@@ -4135,6 +4163,7 @@ pub fn theme_DwmTetherContact(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s 
 pub fn theme_DwmRenderGesture(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::theme::DwmRenderGesture(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn theme_DwmUnregisterThumbnail(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::theme::DwmUnregisterThumbnail(&s, a0); finish(&s, m, r) }
 pub fn theme_DwmUpdateThumbnailProperties(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::theme::DwmUpdateThumbnailProperties(&s, a0, a1); finish(&s, m, r) }
+pub fn tools_DxdiagStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::tools::DxdiagStart(&s, a0); finish(&s, m, r) }
 pub fn mfdevice_DXVA2CreateDirect3DDeviceManager9(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::mfdevice::DXVA2CreateDirect3DDeviceManager9(&s, a0, a1); finish(&s, m, r) }
 pub fn mfdevice_DXVA2CreateVideoService(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::mfdevice::DXVA2CreateVideoService(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn mfdevice_MastDxva_ResetDevice(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::mfdevice::MastDxva_ResetDevice(&s, a0, a1, a2); finish(&s, m, r) }
@@ -4151,6 +4180,7 @@ pub fn esent_JetTerm(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m 
 pub fn esent_JetBeginSessionW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::esent::JetBeginSessionW(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn esent_JetAttachDatabase2W(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::esent::JetAttachDatabase2W(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn esent_JetOpenDatabaseW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::esent::JetOpenDatabaseW(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellapi_ExplorerStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::ExplorerStart(&s, a0); finish(&s, m, r) }
 pub fn filetools_FindStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::filetools::FindStart(&s, a0); finish(&s, m, r) }
 pub fn filetools_FindstrStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::filetools::FindstrStart(&s, a0); finish(&s, m, r) }
 pub fn fontsub_CreateFontPackage(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64, a9: u64, a10: u64, a11: u64, a12: u64, a13: u64, a14: u64, a15: u64, a16: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::fontsub::CreateFontPackage(&s, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16); finish(&s, m, r) }
@@ -4377,7 +4407,10 @@ pub fn display_GetPixelFormat(t: u64, a0: u64) -> u64 { let s = Mac { thread: t 
 pub fn display_SwapBuffers(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::display::SwapBuffers(&s, a0); finish(&s, m, r) }
 pub fn display_SetDeviceGammaRamp(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::display::SetDeviceGammaRamp(&s, a0, a1); finish(&s, m, r) }
 pub fn display_GetDeviceGammaRamp(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::display::GetDeviceGammaRamp(&s, a0, a1); finish(&s, m, r) }
+pub fn d3dkmt_D3DKMTEnumAdapters(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTEnumAdapters(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTEnumAdapters2(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTEnumAdapters2(&s, a0); finish(&s, m, r) }
+pub fn d3dkmt_D3DKMTEnumAdapters3(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTEnumAdapters3(&s, a0); finish(&s, m, r) }
+pub fn d3dkmt_D3DKMTOpenAdapterFromDeviceName(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTOpenAdapterFromDeviceName(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTOpenAdapterFromLuid(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTOpenAdapterFromLuid(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTOpenAdapterFromGdiDisplayName(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTOpenAdapterFromGdiDisplayName(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTOpenAdapterFromHdc(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTOpenAdapterFromHdc(&s, a0); finish(&s, m, r) }
@@ -4426,9 +4459,10 @@ pub fn d3dkmt_D3DKMTSignalSynchronizationObject(t: u64, a0: u64) -> u64 { let s 
 pub fn d3dkmt_D3DKMTSignalSynchronizationObject2(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTSignalSynchronizationObject2(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTWaitForSynchronizationObject(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTWaitForSynchronizationObject(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTWaitForSynchronizationObject2(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTWaitForSynchronizationObject2(&s, a0); finish(&s, m, r) }
-pub fn d3dkmt_D3DKMTQueryVideoMemoryInfo(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTQueryVideoMemoryInfo(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTQueryStatistics(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTQueryStatistics(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTCheckVidPnExclusiveOwnership(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTCheckVidPnExclusiveOwnership(&s, a0); finish(&s, m, r) }
+pub fn d3dkmt_D3DKMTCheckExclusiveOwnership(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTCheckExclusiveOwnership(&s); finish(&s, m, r) }
+pub fn d3dkmt_D3DKMTGetMultiPlaneOverlayCaps(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTGetMultiPlaneOverlayCaps(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTSetVidPnSourceOwner(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTSetVidPnSourceOwner(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTGetScanLine(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTGetScanLine(&s, a0); finish(&s, m, r) }
 pub fn d3dkmt_D3DKMTSetVidPnSourceOwner1(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::d3dkmt::D3DKMTSetVidPnSourceOwner1(&s, a0); finish(&s, m, r) }
@@ -4537,6 +4571,8 @@ pub fn gdi_rest_SetColorAdjustment(t: u64, a0: u64, a1: u64) -> u64 { let s = Ma
 pub fn gdi_rest_SetICMMode(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::gdi_rest::SetICMMode(&s, a0, a1); finish(&s, m, r) }
 pub fn gdi_rest_CheckColorsInGamut(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::gdi_rest::CheckColorsInGamut(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn gdi_rest_EnumObjects(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::gdi_rest::EnumObjects(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn gdi_rest_EnumICMProfilesW(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::gdi_rest::EnumICMProfilesW(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn gdi_rest_EnumICMProfilesA(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::gdi_rest::EnumICMProfilesA(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn display_GdiEntry13(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::display::GdiEntry13(&s); finish(&s, m, r) }
 pub fn firewall_DllGetClassObject(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::firewall::DllGetClassObject(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn firewall_DllCanUnloadNow(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::firewall::DllCanUnloadNow(&s); finish(&s, m, r) }
@@ -5399,6 +5435,8 @@ pub fn xmldom_MastXmlError_get_srcText(t: u64, a0: u64, a1: u64) -> u64 { let s 
 pub fn xmldom_MastXmlError_get_line(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmldom::MastXmlError_get_line(&s, a0, a1); finish(&s, m, r) }
 pub fn xmldom_MastXmlError_get_linepos(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmldom::MastXmlError_get_linepos(&s, a0, a1); finish(&s, m, r) }
 pub fn xmldom_MastXmlError_get_filepos(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmldom::MastXmlError_get_filepos(&s, a0, a1); finish(&s, m, r) }
+pub fn xmlnames_MastXml_GetIDsOfNames(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmlnames::MastXml_GetIDsOfNames(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
+pub fn xmlnames_MastXml_Invoke(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmlnames::MastXml_Invoke(&s, a0, a1, a2, a3, a4, a5, a6, a7, a8); finish(&s, m, r) }
 pub fn cng_NCryptOpenStorageProvider(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cng::NCryptOpenStorageProvider(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn cng_NCryptIsAlgSupported(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cng::NCryptIsAlgSupported(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn cng_NCryptCreatePersistedKey(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cng::NCryptCreatePersistedKey(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
@@ -5435,6 +5473,7 @@ pub fn sys_rest_NetServerGetInfo(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let
 pub fn sys_rest_NetUserEnum(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::NetUserEnum(&s, a0, a1, a2, a3, a4, a5, a6, a7); finish(&s, m, r) }
 pub fn sys_rest_NetUserGetLocalGroups(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::NetUserGetLocalGroups(&s, a0, a1, a2, a3, a4, a5, a6, a7); finish(&s, m, r) }
 pub fn sys_rest_NetUserGetGroups(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::NetUserGetGroups(&s, a0, a1, a2, a3, a4, a5, a6); finish(&s, m, r) }
+pub fn sys_rest_NetStatisticsGet(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::NetStatisticsGet(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn netlist_DllGetClassObject(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::netlist::DllGetClassObject(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn netlist_DllCanUnloadNow(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::netlist::DllCanUnloadNow(&s); finish(&s, m, r) }
 pub fn netlist_MastNet_CreateInstance(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::netlist::MastNet_CreateInstance(&s, a0, a1, a2, a3); finish(&s, m, r) }
@@ -6170,8 +6209,9 @@ pub fn powrprof_PowerReadDCValueIndex(t: u64, a0: u64, a1: u64, a2: u64, a3: u64
 pub fn powrprof_PowerWriteACValueIndex(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::powrprof::PowerWriteACValueIndex(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn powrprof_PowerWriteDCValueIndex(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::powrprof::PowerWriteDCValueIndex(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn sys_rest_GetActivePwrScheme(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::GetActivePwrScheme(&s, a0); finish(&s, m, r) }
-pub fn sys_rest_PowerRegisterSuspendResumeNotification(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::PowerRegisterSuspendResumeNotification(&s, a0, a1, a2); finish(&s, m, r) }
-pub fn sys_rest_PowerSettingRegisterNotification(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::PowerSettingRegisterNotification(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn display_PowerRegisterSuspendResumeNotification(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::display::PowerRegisterSuspendResumeNotification(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn display_PowerUnregisterSuspendResumeNotification(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::display::PowerUnregisterSuspendResumeNotification(&s, a0); finish(&s, m, r) }
+pub fn display_PowerSettingRegisterNotification(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::display::PowerSettingRegisterNotification(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn sys_rest_PowerRegisterForEffectivePowerModeNotifications(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::sys_rest::PowerRegisterForEffectivePowerModeNotifications(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn propsys_PropVariantToString(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::propsys::PropVariantToString(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn propsys_VariantToString(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::propsys::VariantToString(&s, a0, a1, a2); finish(&s, m, r) }
@@ -6813,6 +6853,7 @@ pub fn shellapi_SHGetFileInfoW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u
 pub fn shellapi_SHGetFileInfoA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::SHGetFileInfoA(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn shellapi_SHFileOperationW(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::SHFileOperationW(&s, a0); finish(&s, m, r) }
 pub fn shellapi_SHFileOperationA(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::SHFileOperationA(&s, a0); finish(&s, m, r) }
+pub fn shellapi_SHFreeNameMappings(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::SHFreeNameMappings(&s, a0); finish(&s, m, r) }
 pub fn shellapi_ExtractIconW(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::ExtractIconW(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn shellapi_ExtractIconA(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::ExtractIconA(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn shellapi_ExtractIconExW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::ExtractIconExW(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
@@ -6828,6 +6869,8 @@ pub fn shell_SHGetSpecialFolderPathA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64)
 pub fn shell_SHCreateDirectoryExW(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell::SHCreateDirectoryExW(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn shell_SHCreateDirectory(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell::SHCreateDirectory(&s, a0, a1); finish(&s, m, r) }
 pub fn shell_SHCreateDirectoryExA(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell::SHCreateDirectoryExA(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellapi_SHDefExtractIconW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::SHDefExtractIconW(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
+pub fn shellapi_SHDefExtractIconA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellapi::SHDefExtractIconA(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
 pub fn taskbar_MastTaskbar_QueryInterface(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::taskbar::MastTaskbar_QueryInterface(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn taskbar_MastTaskbar_AddRef(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::taskbar::MastTaskbar_AddRef(&s, a0); finish(&s, m, r) }
 pub fn taskbar_MastTaskbar_Release(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::taskbar::MastTaskbar_Release(&s, a0); finish(&s, m, r) }
@@ -7005,6 +7048,131 @@ pub fn shelllink_MastLinkFile_Load(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { l
 pub fn shelllink_MastLinkFile_Save(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkFile_Save(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn shelllink_MastLinkFile_SaveCompleted(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkFile_SaveCompleted(&s, a0, a1); finish(&s, m, r) }
 pub fn shelllink_MastLinkFile_GetCurFile(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkFile_GetCurFile(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_QueryInterface(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_QueryInterface(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_AddRef(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_AddRef(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_Release(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_Release(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_GetCount(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_GetCount(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_GetAt(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_GetAt(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_GetValue(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_GetValue(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_SetValue(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_SetValue(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkStore_Commit(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStore_Commit(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_QueryInterface(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_QueryInterface(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_AddRef(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_AddRef(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_Release(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_Release(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_GetClassID(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_GetClassID(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_IsDirty(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_IsDirty(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_Load(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_Load(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_Save(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_Save(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkStream_GetSizeMax(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkStream_GetSizeMax(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_QueryInterface(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_QueryInterface(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_AddRef(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_AddRef(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_Release(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_Release(&s, a0); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_AddDataBlock(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_AddDataBlock(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_CopyDataBlock(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_CopyDataBlock(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_RemoveDataBlock(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_RemoveDataBlock(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_GetFlags(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_GetFlags(&s, a0, a1); finish(&s, m, r) }
+pub fn shelllink_MastLinkData_SetFlags(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shelllink::MastLinkData_SetFlags(&s, a0, a1); finish(&s, m, r) }
+pub fn com_MastShellItem_GetPropertyStore(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetPropertyStore(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn com_MastShellItem_GetPropertyStoreWithCreateObject(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetPropertyStoreWithCreateObject(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn com_MastShellItem_GetPropertyStoreForKeys(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetPropertyStoreForKeys(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
+pub fn com_MastShellItem_GetPropertyDescriptionList(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetPropertyDescriptionList(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn com_MastShellItem_Update(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_Update(&s, a0, a1); finish(&s, m, r) }
+pub fn com_MastShellItem_GetProperty(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetProperty(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastShellItem_GetCLSID(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetCLSID(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastShellItem_GetFileTime(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetFileTime(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastShellItem_GetInt32(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetInt32(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastShellItem_GetString(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetString(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastShellItem_GetUInt32(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetUInt32(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastShellItem_GetUInt64(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetUInt64(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastShellItem_GetBool(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastShellItem_GetBool(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastItemImage_QueryInterface(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastItemImage_QueryInterface(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn com_MastItemImage_AddRef(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastItemImage_AddRef(&s, a0); finish(&s, m, r) }
+pub fn com_MastItemImage_Release(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastItemImage_Release(&s, a0); finish(&s, m, r) }
+pub fn com_MastItemImage_GetImage(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::com::MastItemImage_GetImage(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_FolderIdFromCsidl(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_FolderIdFromCsidl(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_FolderIdToCsidl(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_FolderIdToCsidl(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_GetFolderIds(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_GetFolderIds(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_GetFolder(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_GetFolder(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_GetFolderByName(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_GetFolderByName(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_RegisterFolder(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_RegisterFolder(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_UnregisterFolder(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_UnregisterFolder(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_FindFolderFromPath(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_FindFolderFromPath(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_FindFolderFromIDList(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_FindFolderFromIDList(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastFolders_Redirect(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastFolders_Redirect(&s, a0, a1, a2, a3, a4, a5, a6, a7); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetId(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetId(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetCategory(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetCategory(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetShellItem(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetShellItem(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetPath(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetPath(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_SetPath(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_SetPath(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetIDList(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetIDList(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetFolderType(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetFolderType(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetRedirectionCapabilities(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetRedirectionCapabilities(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastKnown_GetFolderDefinition(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastKnown_GetFolderDefinition(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_Advise(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_Advise(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_Unadvise(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_Unadvise(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_SetOperationFlags(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_SetOperationFlags(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_SetProgressMessage(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_SetProgressMessage(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_SetProgressDialog(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_SetProgressDialog(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_SetProperties(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_SetProperties(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_SetOwnerWindow(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_SetOwnerWindow(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_ApplyPropertiesToItem(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_ApplyPropertiesToItem(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_ApplyPropertiesToItems(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_ApplyPropertiesToItems(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_RenameItem(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_RenameItem(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_RenameItems(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_RenameItems(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_MoveItem(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_MoveItem(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_MoveItems(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_MoveItems(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_CopyItem(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_CopyItem(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_CopyItems(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_CopyItems(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_DeleteItem(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_DeleteItem(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_DeleteItems(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_DeleteItems(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_NewItem(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_NewItem(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_PerformOperations(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_PerformOperations(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastOperation_GetAnyOperationsAborted(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastOperation_GetAnyOperationsAborted(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastCollection_GetCount(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastCollection_GetCount(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastCollection_GetAt(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastCollection_GetAt(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastCollection_AddObject(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastCollection_AddObject(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastCollection_AddFromArray(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastCollection_AddFromArray(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastCollection_RemoveObjectAt(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastCollection_RemoveObjectAt(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastCollection_Clear(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastCollection_Clear(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_SetAppID(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_SetAppID(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_BeginList(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_BeginList(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_AppendCategory(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_AppendCategory(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_AppendKnownCategory(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_AppendKnownCategory(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_AddUserTasks(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_AddUserTasks(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_CommitList(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_CommitList(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_GetRemovedDestinations(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_GetRemovedDestinations(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_DeleteList(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_DeleteList(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_AbortList(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_AbortList(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_RemoveDestination(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_RemoveDestination(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_RemoveAllDestinations(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_RemoveAllDestinations(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastJumps_GetList(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastJumps_GetList(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellobjects_MastDropPicture_DragEnter(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDropPicture_DragEnter(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellobjects_MastDropPicture_DragLeave(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDropPicture_DragLeave(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastDropPicture_DragOver(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDropPicture_DragOver(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastDropPicture_Drop(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDropPicture_Drop(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastDropPicture_Show(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDropPicture_Show(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastDragPicture_InitializeFromBitmap(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDragPicture_InitializeFromBitmap(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastDragPicture_InitializeFromWindow(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDragPicture_InitializeFromWindow(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastDragPicture_SetFlags(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDragPicture_SetFlags(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_StartProgressDialog(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_StartProgressDialog(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_StopProgressDialog(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_StopProgressDialog(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_SetTitle(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_SetTitle(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_SetAnimation(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_SetAnimation(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_HasUserCancelled(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_HasUserCancelled(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_SetProgress(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_SetProgress(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_SetProgress64(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_SetProgress64(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_SetLine(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_SetLine(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_SetCancelMsg(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_SetCancelMsg(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastProgress_Timer(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastProgress_Timer(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastDefaults_QueryCurrentDefault(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDefaults_QueryCurrentDefault(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn shellobjects_MastDefaults_QueryAppIsDefault(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDefaults_QueryAppIsDefault(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
+pub fn shellobjects_MastDefaults_QueryAppIsDefaultAll(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDefaults_QueryAppIsDefaultAll(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastDefaults_SetAppAsDefault(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDefaults_SetAppAsDefault(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn shellobjects_MastDefaults_SetAppAsDefaultAll(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDefaults_SetAppAsDefaultAll(&s, a0, a1); finish(&s, m, r) }
+pub fn shellobjects_MastDefaults_ClearUserAssociations(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDefaults_ClearUserAssociations(&s, a0); finish(&s, m, r) }
+pub fn shellobjects_MastDesktops_IsWindowOnCurrentVirtualDesktop(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDesktops_IsWindowOnCurrentVirtualDesktop(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastDesktops_GetWindowDesktopId(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDesktops_GetWindowDesktopId(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn shellobjects_MastDesktops_MoveWindowToDesktop(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shellobjects::MastDesktops_MoveWindowToDesktop(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn dragdrop_MastDataObject_QueryInterface(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::dragdrop::MastDataObject_QueryInterface(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn dragdrop_MastDataObject_AddRef(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::dragdrop::MastDataObject_AddRef(&s, a0); finish(&s, m, r) }
 pub fn dragdrop_MastDataObject_Release(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::dragdrop::MastDataObject_Release(&s, a0); finish(&s, m, r) }
@@ -7029,8 +7197,6 @@ pub fn shell_more_SHGetStockIconInfo(t: u64, a0: u64, a1: u64, a2: u64) -> u64 {
 pub fn shell_more_SHQueryUserNotificationState(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHQueryUserNotificationState(&s, a0); finish(&s, m, r) }
 pub fn shell_more_SHChangeNotifyRegister(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHChangeNotifyRegister(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
 pub fn shell_more_SHChangeNotifyDeregister(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHChangeNotifyDeregister(&s, a0); finish(&s, m, r) }
-pub fn shell_more_SHDefExtractIconW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHDefExtractIconW(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
-pub fn shell_more_SHDefExtractIconA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHDefExtractIconA(&s, a0, a1, a2, a3, a4, a5); finish(&s, m, r) }
 pub fn shell_more_SHGetKnownFolderIDList(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHGetKnownFolderIDList(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn shell_more_SHOpenWithDialog(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHOpenWithDialog(&s, a0, a1); finish(&s, m, r) }
 pub fn shell_more_SHGetImageList(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::shell_more::SHGetImageList(&s, a0, a1, a2); finish(&s, m, r) }
@@ -8386,6 +8552,7 @@ pub fn crt_more___telemetry_main_return_trigger(t: u64, a0: u64) -> u64 { let s 
 pub fn crt_more__SetWinRTOutOfMemoryExceptionCallback(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::_SetWinRTOutOfMemoryExceptionCallback(&s, a0); finish(&s, m, r) }
 pub fn crt_more_set_unexpected(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::set_unexpected(&s, a0); finish(&s, m, r) }
 pub fn crt_more_unexpected(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::unexpected(&s); finish(&s, m, r) }
+pub fn k_reg_GetFileVersionInfoByHandle(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_reg::GetFileVersionInfoByHandle(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn small_WerReportCreate(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::small::WerReportCreate(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn small_WerReportSetParameter(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::small::WerReportSetParameter(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn small_WerReportAddDump(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::small::WerReportAddDump(&s, a0, a1, a2, a3, a4, a5, a6); finish(&s, m, r) }
@@ -8531,6 +8698,7 @@ pub fn winpads_MastRtPads(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; l
 pub fn winfacts_MastRtNetwork(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winfacts::MastRtNetwork(&s, a0); finish(&s, m, r) }
 pub fn winqueue_MastRtQueue(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winqueue::MastRtQueue(&s, a0); finish(&s, m, r) }
 pub fn winqueue_MastRtQueueProc(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winqueue::MastRtQueueProc(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn wintoast_MastRtToast(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::wintoast::MastRtToast(&s, a0); finish(&s, m, r) }
 pub fn fontsub_WinUsb_Initialize(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::fontsub::WinUsb_Initialize(&s, a0, a1); finish(&s, m, r) }
 pub fn small_WlanOpenHandle(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::small::WlanOpenHandle(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn small_WlanFreeMemory(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::small::WlanFreeMemory(&s, a0); finish(&s, m, r) }
@@ -8622,6 +8790,7 @@ pub fn winsock_GetHostNameW(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thr
 pub fn winsock_AcceptEx(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winsock::AcceptEx(&s, a0, a1, a2, a3, a4, a5, a6, a7); finish(&s, m, r) }
 pub fn winsock_GetAcceptExSockaddrs(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winsock::GetAcceptExSockaddrs(&s, a0, a1, a2, a3, a4, a5, a6, a7); finish(&s, m, r) }
 pub fn winsock_ConnectEx(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winsock::ConnectEx(&s, a0, a1, a2, a3, a4, a5, a6); finish(&s, m, r) }
+pub fn winsock_WSARecvMsg(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winsock::WSARecvMsg(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn winsock_DisconnectEx(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winsock::DisconnectEx(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn winsock_TransmitFile(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::winsock::TransmitFile(&s, a0, a1, a2, a3, a4, a5, a6); finish(&s, m, r) }
 pub fn net_more_WSAAsyncSelect(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::WSAAsyncSelect(&s, a0, a1, a2, a3); finish(&s, m, r) }
@@ -8643,6 +8812,7 @@ pub fn net_more_WSAEnumNameSpaceProvidersA(t: u64, a0: u64, a1: u64) -> u64 { le
 pub fn net_more_WSAEnumProtocolsW(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::WSAEnumProtocolsW(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn net_more_WSAEnumProtocolsA(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::WSAEnumProtocolsA(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn net_more_MastAsyncSelect(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::MastAsyncSelect(&s, a0); finish(&s, m, r) }
+pub fn net_more_MastAddrInfoEx(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::MastAddrInfoEx(&s, a0); finish(&s, m, r) }
 pub fn net_more_WSCEnumProtocols(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::WSCEnumProtocols(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn net_more_WSCGetProviderPath(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::WSCGetProviderPath(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn net_more_GetAddrInfoExW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64, a9: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::net_more::GetAddrInfoExW(&s, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9); finish(&s, m, r) }
@@ -8685,6 +8855,48 @@ pub fn own_FormatMessageA(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; l
 pub fn own_FormatMessageW(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::FormatMessageW(&s, at); finish(&s, m, r) }
 pub fn own_MastCatchGuard(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::MastCatchGuard(&s, at); finish(&s, m, r) }
 pub fn own_MastCxxDropThrown(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::MastCxxDropThrown(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_10(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_10(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_11(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_11(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_12(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_12(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_13(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_13(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_14(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_14(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_15(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_15(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_16(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_16(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_17(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_17(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_18(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_18(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_19(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_19(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_20(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_20(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_21(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_21(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_22(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_22(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_23(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_23(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_24(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_24(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_25(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_25(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_26(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_26(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_27(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_27(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_28(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_28(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_29(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_29(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_3(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_3(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_30(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_30(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_31(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_31(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_32(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_32(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_33(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_33(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_34(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_34(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_35(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_35(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_36(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_36(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_37(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_37(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_38(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_38(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_39(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_39(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_4(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_4(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_40(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_40(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_41(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_41(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_42(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_42(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_43(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_43(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_44(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_44(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_5(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_5(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_6(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_6(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_7(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_7(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_8(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_8(&s, at); finish(&s, m, r) }
+pub fn own_MastRt_9(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_9(&s, at); finish(&s, m, r) }
 pub fn own_NtContinue(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::NtContinue(&s, at); finish(&s, m, r) }
 pub fn own_NtRaiseException(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::NtRaiseException(&s, at); finish(&s, m, r) }
 pub fn own_RaiseException(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::RaiseException(&s, at); finish(&s, m, r) }

@@ -93,6 +93,10 @@ static int exchange_part(uint64_t *at, uint64_t part, uint64_t old, uint64_t new
     return 0;
 }
 
+// What CPUID says, see cpu/host.s.
+extern uint64_t x86_processors;
+uint64_t mast_tell_processors(uint64_t count) { x86_processors = count; return 0; }
+
 // Words that the program's own code changes too, without the runtime's lock: see `signatures/guest.s`. Whether the word of 4 or
 // 8 bytes was `old` and is `new` now. What this thread reads afterwards is read after that. The word is anywhere, as a program may
 // have its critical section in a packed structure. The Mac's atomic instructions take only what lies in 16 aligned bytes: what
@@ -143,3 +147,6 @@ uint64_t mast_counter_scale(void) {
     return 0;
 }
 #endif
+
+// The processor that this thread runs on now.
+uint64_t mast_cpu_number(uint64_t to) { size_t n = 0; int r = pthread_cpu_number_np(&n); *(uint64_t *)to = r ? 0 : n; return (uint64_t)r; }

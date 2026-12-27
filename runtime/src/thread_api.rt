@@ -130,6 +130,26 @@ fn set_context<S: Sys>(s: &S, h: u64, from: u64) -> Result<u64, Fault> {
     Ok(SUCCESS)
 }
 
+/// All registers of a thread for a dump, into a CONTEXT that the runtime made; whether they are there. Those of the thread that writes the
+/// dump are where MiniDumpWriteDump, whose seven arguments a 32-bit program has on the stack, returns to.
+pub fn registers<S: Sys>(s: &S, o: u64, place: u64) -> bool {
+    let (narrow, arm) = (s.narrow(), s.arm());
+    let (at, flags) = if narrow { (0, 0x1003F) } else if arm { (0, 0x40001F) } else { (0x30, 0x10001F) };
+    poke32(place + at, flags);
+    let t = threads::records_of(o);
+    if t == 0 { return crate::far::is(o) && match crate::far::get(s, o, place, narrow) { Ok(()) => true, Err(_) => false }; }
+    stopped(s, t);
+    if narrow {
+        crate::narrow_exception::capture_at(t, place, flags);
+        if t == s.thread() { let sp = s.t(RSP); poke32(place + 0xB8, s.r32(sp).unwrap_or(0)); poke32(place + 0xC4, sp + 32); }
+    } else if t == s.thread() {
+        let Ok(c) = crate::rtl::caller(s) else { return false; };
+        copy(place, c, crate::rtl::size_of(s));
+    } else if arm { crate::arm::capture_other(t, place); } else { exception::capture_at(t, place); }
+    poke32(place + at, flags);
+    true
+}
+
 pub fn GetThreadContext<S: Sys>(s: &S, h: u64, to: u64) -> Answer { let r = get_context(s, h, to)?; crate::k_base::truth(s, r) }
 pub fn SetThreadContext<S: Sys>(s: &S, h: u64, from: u64) -> Answer { let r = set_context(s, h, from)?; crate::k_base::truth(s, r) }
 pub fn NtGetContextThread<S: Sys>(s: &S, h: u64, to: u64) -> Answer { get_context(s, h, to) }
@@ -194,11 +214,14 @@ pub fn SetThreadStackGuarantee<S: Sys>(s: &S, size: u64) -> Answer {
     s.w32(size, before)?;
     Ok(1)
 }
-/// SetThreadIdealProcessor: the Mac places threads itself, so the one before is always the first.
+/// SetThreadIdealProcessor: the one before. The Mac places threads itself; what is asked is kept. MAXIMUM_PROCESSORS only asks.
 pub fn SetThreadIdealProcessor<S: Sys>(s: &S, h: u64, processor: u64) -> Answer {
-    match object::get(s, h, THREAD_OBJECT) { Ok(_) => {}, Err(e) => { refuse(s, e)?; return Ok(0xFFFFFFFF); } }
-    if processor & 0xFFFFFFFF > 64 { fail(s, 87)?; return Ok(0xFFFFFFFF); }
-    Ok(0)
+    let o = match object::get(s, h, THREAD_OBJECT) { Ok(o) => o, Err(e) => { refuse(s, e)?; return Ok(0xFFFFFFFF); } };
+    let (processor, before) = (processor & 0xFFFFFFFF, crate::system::ideal(o));
+    if processor == if s.narrow() { 32 } else { 64 } { return Ok(before); }
+    if processor >= s.processors() { fail(s, 87)?; return Ok(0xFFFFFFFF); }
+    crate::system::set_ideal(o, processor);
+    Ok(before)
 }
 pub fn SetThreadPriorityBoost<S: Sys>(s: &S, h: u64, _off: u64) -> Answer { match object::get(s, h, THREAD_OBJECT) { Ok(_) => Ok(1), Err(e) => refuse(s, e) } }
 pub fn GetThreadPriorityBoost<S: Sys>(s: &S, h: u64, off: u64) -> Answer { match object::get(s, h, THREAD_OBJECT) { Ok(_) => { s.w32(off, 0)?; Ok(1) } Err(e) => refuse(s, e) } }
@@ -219,7 +242,7 @@ fn signal_object<S: Sys>(s: &S, h: u64) -> Answer {
     }
 }
 fn wait_for<S: Sys>(s: &S, h: u64, limit: u64, alertable: bool) -> Answer {
-    match object::any(s, h) { Ok(o) => sync::wait(s, sync::one(s, o), 1, false, limit, alertable), Err(e) => Ok(e) }
+    match object::awaited(s, h) { Ok(o) => sync::wait(s, sync::one(s, o), 1, false, limit, alertable), Err(e) => Ok(e) }
 }
 pub fn SignalObjectAndWait<S: Sys>(s: &S, signal: u64, wait: u64, time: u64, alertable: u64) -> Answer {
     let status = signal_object(s, signal)?;
@@ -295,10 +318,16 @@ pub fn NtSuspendThread<S: Sys>(s: &S, h: u64, before: u64) -> Answer {
 pub fn NtResumeThread<S: Sys>(s: &S, h: u64, before: u64) -> Answer {
     match object::get(s, h, THREAD_OBJECT) { Ok(o) => { let n = threads::resume(s, o); s.want32(before, n)?; Ok(SUCCESS) } Err(e) => Ok(e) }
 }
-/// NtOpenThread: by the thread's number in a CLIENT_ID.
+/// NtOpenThread: by the thread's number in a CLIENT_ID, and its process's if that is given.
 pub fn NtOpenThread<S: Sys>(s: &S, out: u64, _access: u64, _attributes: u64, client: u64) -> Answer {
     s.span(out, 8, WRITE)?;
-    let t = by_number(s, s.r64(client + 8)?);
+    let (process, number) = (s.r64(client)? & 0xFFFFFFFF, s.r64(client + 8)? & 0xFFFFFFFF);
+    let t = by_number(s, number);
+    if process != 0 && process != number & 0xFFFFF000 { return Ok(INVALID_CID); }
+    // A thread of another process, as OpenThread has them.
+    if t == 0 && number & 0xFFFFF000 != s.id() & 0xFFFFF000 {
+        if let Ok(h) = crate::far::open(s, number) { s.w64(out, h)?; return Ok(SUCCESS); }
+    }
     if t == 0 { return Ok(INVALID_CID); }
     match nt::open_handle(s, peek(t + OWN_OBJECT)) { Ok(h) => { s.w64(out, h)?; Ok(SUCCESS) } Err(e) => Ok(e) }
 }

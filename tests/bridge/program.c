@@ -45,6 +45,8 @@ IMPORT int32_t MakeThing(int32_t, const GUID *, void **);
 IMPORT Thing *GiveThing(int32_t);
 IMPORT int32_t UseFolded(Guest *, Guest *);
 IMPORT int32_t MakeNewer(int32_t, Thing **);
+IMPORT int32_t MakePatched(int32_t, Thing **);
+IMPORT void Patch(void);
 IMPORT double CallTyped(Typed, int32_t);
 IMPORT int64_t CallPlain(Plain, void *, int64_t);
 IMPORT int64_t CallOnThread(Plain, void *);
@@ -157,6 +159,20 @@ int main(void) {
     CHECK(t->v->Release(t) == 2 && o->v->Release(o) == 1);
     CHECK(t->v->Clone(t, &clone) == 0 && clone->v->Get(clone) == 26);
     CHECK(clone->v->Release(clone) == 0);
+#ifdef __x86_64__
+    // From code in each place that a program can have some: a method of the bridge's object, Get.
+    static const uintptr_t places[] = { 0x10000000, 0x7100000000, 0x9000000000, 0x1FFF0000000, 0x7FF650000000 };
+    int had = 0;
+    for (int i = 0; i < 5; i++) {
+        unsigned char *code = VirtualAlloc((void *)places[i], 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+        if (!code) continue;        // the main build has nothing so low
+        had++;
+        // sub rsp, 28h; mov rax, [rcx]; call [rax+8]; add rsp, 28h; ret: AddRef
+        memcpy(code, "\x48\x83\xEC\x28\x48\x8B\x01\xFF\x50\x08\x48\x83\xC4\x28\xC3", 15);
+        CHECK(((uint32_t (*)(Thing *))code)(t) == 2 && t->v->Release(t) == 1, "code at %llx", (unsigned long long)places[i]);
+    }
+    CHECK(had >= 4, "%d places", had);
+#endif
     uint64_t d[3] = { 0 };
     t->v->Describe(t, d);
     CHECK(d[0] == 7 && d[1] == 25 && d[2] == 9);
@@ -170,6 +186,12 @@ int main(void) {
     // A newer interface's method on an object that came as the older one, without asking: on Windows both are one object.
     t = 0;
     CHECK(MakeNewer(6, &t) == 0 && t && ((int32_t (**)(Thing *, int32_t))t->v)[8](t, 7) == 42 && t->v->Release(t) == 0);
+    // The bridge writes other functions into a table that the program knows: they are called from then on.
+    Thing *old = 0, *fresh = 0, *copy = 0;
+    CHECK(MakePatched(7, &old) == 0 && old->v->Get(old) == 7);
+    Patch();
+    CHECK(MakePatched(8, &fresh) == 0 && fresh->v->Get(fresh) == -8 && old->v->Get(old) == -7);
+    CHECK(old->v->Clone(old, &copy) == 0 && copy->v->Get(copy) == 1007 && copy->v->Release(copy) == 0 && old->v->Release(old) == 0 && fresh->v->Release(fresh) == 0);
     t = GiveThing(5);
     CHECK(t && t->v->Get(t) == 5 && t->v->Release(t) == 0);
 

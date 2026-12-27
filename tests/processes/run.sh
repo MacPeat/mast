@@ -13,6 +13,9 @@ mkdir -p "$out/32" && i686-w64-mingw32-gcc -O2 -Wall -static tests/processes/pro
 export MAST_CONTAINERS="$out/containers" MAST_TRANSLATIONS="$out/translations"
 mast=${MAST:-$PWD/build/mast.framework/Helpers/mast}
 failed=0
+# Links into a folder, for the part `batches`.
+mkdir -p "$out/stays/deep" "$out/linked" && echo 1 > "$out/stays/one.txt" && echo 2 > "$out/stays/deep/two.txt"
+ln -s ../stays "$out/linked/way" && ln -s ../stays/one.txt "$out/linked/file" && ln -s stays "$out/link"
 echo "translated:"
 (cd "$out" && "$mast" run procs.exe ${1:+"$1"}) || failed=$((failed + 1))
 # As the Finder starts them: with 256 descriptors at most.
@@ -21,7 +24,7 @@ echo "from the Finder:"
 echo "interpreted:"
 (cd "$out" && MAST_INTERPRET=1 "$mast" run procs.exe ${1:+"$1"}) || failed=$((failed + 1))
 if [ $# = 0 ]; then
-  for part in peers folders suspended shell_names; do echo "32 bits, $part:"; (cd "$out/32" && "$mast" run procs.exe $part) || failed=$((failed + 1)); done
+  for part in peers folders suspended shell_names batches ends queries jobs other_parent; do echo "32 bits, $part:"; (cd "$out/32" && "$mast" run procs.exe $part) || failed=$((failed + 1)); done
   for c in x86_64 i686; do
     $c-w64-mingw32-gcc -O2 -Wall -static tests/processes/pseudo.c -o "$out/pseudo-$c.exe"
     (cd "$out" && "$mast" run "pseudo-$c.exe") || failed=$((failed + 1))
@@ -32,6 +35,26 @@ if [ $# = 0 ]; then
     # A search for one name.
     $c-w64-mingw32-gcc -O1 -Wall -static tests/processes/names.c -o "$out/names-$c.exe"
     (cd "$out" && "$mast" run "names-$c.exe") || failed=$((failed + 1))
+    # Sharing modes and locks.
+    $c-w64-mingw32-gcc -O1 -Wall -static tests/processes/files.c -o "$out/files-$c.exe"
+    (cd "$out" && "$mast" run "files-$c.exe") || failed=$((failed + 1))
+    # The Mac's links in the program's folder, and one out of it: what they lead to stays, whatever deletes the folders.
+    l=$out/links-$c; mkdir -p "$l/safe/deep" "$l/round" "$out/far"
+    for f in "$l/safe/one.txt" "$l/safe/deep/two.txt" "$out/far/far.txt"; do printf canary > "$f"; done
+    printf round > "$l/round/r.txt"; ln -s . "$l/round/self"
+    for n in A B C D E F G H; do
+      mkdir -p "$l/$n/sub"; printf plain > "$l/$n/plain.txt"; printf own > "$l/$n/own.txt"
+      ln -s ../safe "$l/$n/dir"; ln -s ../safe/one.txt "$l/$n/file"; ln -s nowhere "$l/$n/lost"; ln -s ../../safe "$l/$n/sub/again"
+      ln -s "$out/far" "$l/$n/out"; ln -s "$out/far/far.txt" "$l/$n/outfile"
+    done
+    rm "$l/A/own.txt"; ln -s own.txt "$l/B/own"
+    cp "$out/files-$c.exe" "$l/files.exe"
+    (cd "$l" && "$mast" run files.exe links) || failed=$((failed + 1))
+    (cd "$l" && "$mast" run files.exe links make) || failed=$((failed + 1))
+    disk=$(find "$MAST_CONTAINERS" -path "*/linked/safe/one.txt" | head -1); disk=${disk%/linked/safe/one.txt}
+    mkdir -p "$disk/Windows"; ln -s safe "$disk/linked/dir"; ln -s "$disk/linked/safe" "$disk/linked/whole"; ln -s ../linked/safe/one.txt "$disk/Windows/win.ini"
+    (cd "$l" && "$mast" run files.exe links C) || failed=$((failed + 1))
+    [ "$(cat "$out/far/far.txt" "$l/safe/one.txt" "$l/safe/deep/two.txt")" = canarycanarycanary ] || { echo "links, $c: FAILED: a file behind a link is gone"; failed=$((failed + 1)); }
     # The processor's time that a process used, itself and another.
     $c-w64-mingw32-gcc -O1 -Wall -static tests/processes/spent.c -o "$out/spent-$c.exe"
     (cd "$out" && "$mast" run "spent-$c.exe") || failed=$((failed + 1))

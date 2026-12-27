@@ -283,14 +283,14 @@ void add(std::shared_ptr<Device> d) {
     { std::lock_guard g(lock); all.push_back(d); }
     if (pipe != NO_HANDLE) accept(d, pipe); else say(MBI_LOG_WARNING, "no pipe for %s: error %u", d->path.c_str(), host->get_last_error());
     say(MBI_LOG_INFO, "device %04x:%04x %s", d->vendor, d->model, d->name.c_str());
-    if (started) announce();
+    if (started) { announce(); device_told(d->path, true); }
 }
 void remove(const std::shared_ptr<Device> &d) {
     { std::lock_guard g(lock); all.erase(std::remove(all.begin(), all.end(), d), all.end()); }
     d->there = false;
     if (d->source) d->source->gone();
     if (d->raw) host->input_device_gone(d->raw);
-    if (started) announce();
+    if (started) { announce(); device_told(d->path, false); }
 }
 // An input report in Windows' form, of the whole length.
 void reported(const std::shared_ptr<Device> &d, std::vector<uint8_t> r) {
@@ -375,7 +375,7 @@ void appeared(void *, IOReturn, void *, IOHIDDeviceRef r) {
     auto *p = d->info();
     for (WORD k = 0; k < p->items; k++) d->ids |= p->item()[k].id != 0;
     if (IOHIDDeviceOpen(d->ref, kIOHIDOptionsTypeNone) != kIOReturnSuccess) { say(MBI_LOG_WARNING, "the Mac doesn't let %s be opened", d->name.c_str()); return; }
-    if (p->page == 1 && (p->usage == 4 || p->usage == 5 || p->usage == 8)) d->source = std::make_shared<Stick>(*d);
+    if (p->page == 1 && (p->usage == 4 || p->usage == 5 || p->usage == 8)) d->source = returned(std::make_shared<Stick>(*d));
     d->buffer.resize(std::max<size_t>(number(r, CFSTR(kIOHIDMaxInputReportSizeKey)), 1) + 1);
     add(d);
     d->listen(d, [](void *context, IOReturn, void *, IOHIDReportType, uint32_t, uint8_t *data, CFIndex n) {
@@ -460,7 +460,7 @@ void test_device(const char *path) {
         d->preparsed = parse(bytes.data(), bytes.size());
         if (d->preparsed.empty()) { d = nullptr; return; }
         d->path = path_of(*d, "", "test");
-        d->source = std::make_shared<Stick>(*d);
+        d->source = returned(std::make_shared<Stick>(*d));
         add(d);
     }
     if (line[2][0] && d->now != line[2]) { d->now = line[2]; reported(d, hex(line[2])); }
@@ -582,6 +582,7 @@ BYTE HidD_FlushQueue(HANDLE h) {
 }
 
 } // namespace
+std::shared_ptr<Device> by_handle(HANDLE h) { return of(h); }
 } // namespace hid
 
 std::vector<std::shared_ptr<Source>> hid_sources() {

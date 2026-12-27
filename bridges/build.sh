@@ -21,7 +21,7 @@ build() { # NAME LIBRARY FRAMEWORKS... : the C++ of bridges/NAME and of bridges/
   for f in bridges/common/*.cpp "bridges/$name"/*.cpp "bridges/$name"/*.mm; do
     [ -e "$f" ] || continue
     o="$work/$name-$(basename "$f").o"
-    if [ ! -e "$o" ] || [ -n "$(find include bridges/common "bridges/$name" $([[ $name != media ]] || echo bridges/audio) -newer "$o" \( -name '*.h*' -o -path "$f" -o -name format.cpp \) | head -1)" ]; then
+    if [ ! -e "$o" ] || [ -n "$(find include bridges/common "bridges/$name" $([[ $name != media ]] || echo bridges/audio) $([[ $name != net ]] || echo host/issuers.h) -newer "$o" \( -name '*.h*' -o -path "$f" -o -name format.cpp \) | head -1)" ]; then
       clang++ -target "$target" -std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter -Werror -fvisibility=hidden -isystem "$third/native/include" $([[ " $strict " != *" $name "* ]] || echo -DMBI_STRICT) $([[ $f != *.mm ]] || echo -fobjc-arc) -c "$f" -o "$o"
     fi
     objects+=("$o")
@@ -36,5 +36,5 @@ build net libmast-net.dylib Foundation Network Security CFNetwork
 build gdiplus libmast-gdiplus.dylib CoreFoundation CoreGraphics CoreText ImageIO
 build drawing libmast-drawing.dylib CoreFoundation CoreGraphics CoreText ImageIO Metal QuartzCore Foundation
 build services libmast-services.dylib Foundation CoreFoundation AudioToolbox CoreAudio
-build media libmast-media.dylib CoreFoundation
+build media libmast-media.dylib CoreFoundation Foundation
 build ddraw libmast-ddraw.dylib Metal QuartzCore Foundation

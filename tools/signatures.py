@@ -71,6 +71,8 @@ def page(header, name):
     if header == 'crt':
         return 'https://learn.microsoft.com/en-us/cpp/c-runtime-library/' + PAGES[name] if name in PAGES else None
     start = 'https://learn.microsoft.com/en-us/windows%s/' % ('-hardware/drivers/ddi' if header in DRIVER else '/win32/api')
+    # A program gets it from WSAIoctl only, so its page is that of the pointer.
+    if name == 'WSARecvMsg': return start + 'mswsock/nc-mswsock-lpfn_wsarecvmsg'
     return '%s%s/nf-%s-%s' % (start, header, header, name.lower())
 
 
@@ -228,6 +230,17 @@ def guest_code(clang, name='guest', target='x86_64'):
         i += 1 + more
     found.sort()
     return {name: trimmed(text[at:(found[i + 1][0] if i + 1 < len(found) else len(text))], target) for i, (at, name) in enumerate(found)}
+
+
+def setters(clang):
+    """What stands before the stubs of a Direct3D 11 context's setters and draws, of calls.s and calls32.s, for host/calls.c."""
+    lines = []
+    for name, target in (('calls', 'x86_64'), ('calls32', 'i686')):
+        rows = guest_code(clang, name, target)
+        for method, code in rows.items():
+            lines.append('static const uint8_t %s_%s[] = { %s };\n' % (name, method, ', '.join(map(str, code))))
+        lines.append('static const Setter %s[] = {\n%s};\n' % (name, ''.join('    { "%s", %s_%s, sizeof %s_%s },\n' % (m, name, m, name, m) for m in rows)))
+    return '// Made by tools/signatures.py of signatures/calls.s and calls32.s.\n' + ''.join(lines)
 
 
 def trimmed(code, target):
@@ -463,7 +476,7 @@ def image(library, code, place=None, tables32=None, arm=False, libraries=None):
 
 def subsystem(name):
     """What a program of the system is: one with windows 2, or one for the console 3."""
-    return 2 if name in ('regsvr32.exe', 'rundll32.exe', 'regedit.exe') else 3
+    return 2 if name in ('regsvr32.exe', 'rundll32.exe', 'regedit.exe', 'dxdiag.exe', 'explorer.exe') else 3
 
 
 def narrowed(library, code):
@@ -559,6 +572,11 @@ def real(f):
     return not f.guest
 
 
+# What Q_ALLOCATE and the numbers after it in runtime/src/heap.rt are.
+HEAP = {'rtl_RtlAllocateHeap': 4, 'rtl_RtlFreeHeap': 5, 'rtl_RtlReAllocateHeap': 6, 'rtl_RtlSizeHeap': 7,
+        'crt_malloc': 8, 'crt_free': 9, 'crt_calloc': 10, 'crt_realloc': 11}
+
+
 def assembly(functions):
     out = [HOLDER + '\n#include "host/state.h"\n#include "host/thunk.h"\n\n.text\n.p2align 2\n']
     used = sorted({f.kinds for f in functions if real(f) and f.status != 'stub' and not f.only32})
@@ -573,8 +591,9 @@ def assembly(functions):
             out.append('    .quad _mast_thunk_missing, 0x%X, Ln%d, 0x%X\n' % (result, f.id, 1 << 63 if error is None else error))
         else:
             # Which of those go without the runtime's lock, see `Lfree` in host/dispatch.s: the Mac's functions of one or two
-            # real numbers, double or single, and SwitchToThread. No error of a missing function looks like it.
-            free = 1 if f.kinds in ('Hd_d', 'Hdd_d') else 2 if f.kinds in ('Hf_f', 'Hff_f') else 3 if f.name == 'SwitchToThread' else 0
+            # real numbers, double or single, SwitchToThread, and those of the heaps, see `quick` in runtime/src/heap.rt. No error of a missing
+            # function looks like it.
+            free = 1 if f.kinds in ('Hd_d', 'Hdd_d') else 2 if f.kinds in ('Hf_f', 'Hff_f') else 3 if f.name == 'SwitchToThread' else HEAP.get(f.key, 0)
             out.append('    .quad _mast_thunk_%s, _%s, Ln%d, 0x%X\n' % (f.kinds, f.host or 'mast_' + f.key, f.id, free and 1 << 62 | free))
     # Of an ARM64 program, see shape_arm.
     out.append('.globl _mast_arm_shapes\n_mast_arm_shapes:\n    .quad 0\n')
@@ -714,12 +733,15 @@ def build(clang):
     # Its files are the Mac's fonts, see runtime/src/file.rt.
     os.makedirs(os.path.join(BUILD, 'resources/system/Windows/Fonts'), exist_ok=True)
     for library in libraries.values():
-        write(os.path.join(BUILD, 'resources/system/Windows/System32', library.name), image(library, code, libraries=libraries))
+        # explorer.exe is the one that is beside System32.
+        folder = 'resources/system/Windows' if library.name == 'explorer.exe' else 'resources/system/Windows/System32'
+        write(os.path.join(BUILD, folder, library.name), image(library, code, libraries=libraries))
         names = ''.join('%s%s\n' % (n, ' DATA' if n in library.data else '') for n in list(library.exports) + list(library.data))
         write(os.path.join(BUILD, 'imports', library.name.rsplit('.', 1)[0] + '.def'), 'LIBRARY "%s"\nEXPORTS\n%s' % (library.name, names))
     write(os.path.join(BUILD, 'thunks.s'), assembly(functions) + thin.assembly(functions, owned))
     sources(functions, owned, messages)
     write(os.path.join(BUILD, 'prototypes.h'), header(libraries))
+    write(os.path.join(BUILD, 'calls.h'), setters(clang))
     rows = []
     for library in libraries.values():
         for name, row in sorted(library.exports.items()):

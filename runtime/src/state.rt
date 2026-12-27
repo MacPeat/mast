@@ -17,12 +17,15 @@ pub const RSI: u64 = 0x30;
 pub const RDI: u64 = 0x38;
 pub const R8: u64 = 0x40;
 pub const R9: u64 = 0x48;
+pub const R10: u64 = 0x50;
 pub const RIP: u64 = 0x80;
 pub const FLAGS: u64 = 0x88;
 pub const FS: u64 = 0x90;
 pub const GS: u64 = 0x98;
 pub const MXCSR: u64 = 0xA0;
 pub const FAULT_AT: u64 = 0xB0;
+/// The processors that the thread bound itself to, for `rdtscp`, see cpu/src/state.rt.
+pub const BOUND: u64 = 0x1170;
 pub const FAULT_KIND: u64 = 0xB8;
 pub const PAGES: u64 = 0xC0;
 pub const OPCODES: u64 = 0xC8;
@@ -57,7 +60,8 @@ pub const WAKE: u64 = 0x360;
 pub const OWN_OBJECT: u64 = 0x368;
 /// The next thread of the process.
 pub const NEXT_THREAD: u64 = 0x370;
-/// What it waits for in `sync::wait_key`, or 0, and the next thread in that list.
+/// What it waits for in `sync::wait_key`, or 0, and the next thread in that list. The one before and whether it wants an SRW lock
+/// alone are at KEYED_LAST and KEYED_ALONE.
 pub const KEYED: u64 = 0x378;
 pub const KEYED_NEXT: u64 = 0x380;
 /// How often it was suspended, and whether it is to end.
@@ -181,6 +185,10 @@ pub const DEBUG_ONCE: u64 = 0x1F30;
 pub const DEBUG_CHANGED: u64 = 0x1F38;
 /// Blocks of memory for what the thread's scratch space has no room for: a list, the latest first, see `own`.
 pub const SPILLED: u64 = 0x1F40;
+pub const KEYED_LAST: u64 = 0x1F48;
+pub const KEYED_ALONE: u64 = 0x1F50;
+/// Its shelf of free blocks, or 0, see heap.rt.
+pub const SHELF: u64 = 0x1F58;
 pub const THREAD_SIZE: u64 = 0x2000;
 
 // The process's.
@@ -240,8 +248,8 @@ pub const STANDARD: u64 = 0x150; // and 0x158, 0x160: the handles of input, outp
 pub const THREAD_NEXT: u64 = 0x1A0;
 pub const THREADS: u64 = 0x1A8;
 pub const THREAD_COUNT: u64 = 0x1B0;
-/// The first thread that waits in `sync::wait_key`.
-pub const KEYED_FIRST: u64 = 0x1B8;
+/// The lists of the threads that wait in `sync::wait_key`, or 0 until one does.
+pub const KEYED_LISTS: u64 = 0x1B8;
 /// The stack that the program's headers ask for, which threads get unless they ask for more.
 pub const STACK_RESERVE: u64 = 0x1C0;
 pub const STACK_COMMIT: u64 = 0x1C8;
@@ -505,7 +513,29 @@ pub const PIPES_MADE: u64 = 0x888;
 /// `KUSER_SHARED_DATA` lies above the one that the guest sees.
 pub const PLACES_AT: u64 = 0x890;
 pub const SHARED_MOVED: u64 = 0x898;
-pub const PROCESS_SIZE: u64 = 0x8A0;
+/// The table of open files and locks that the session's processes share, and when this process started: see `opens`.
+pub const OPENS: u64 = 0x8A0;
+pub const OPENS_BORN: u64 = 0x8A8;
+/// What the serial numbers of the drives come from, see `disk`, once it was asked for.
+pub const DRIVE_NUMBERS: u64 = 0x8B0;
+/// What calls that wait for sockets are woken by when one is closed, see `winsock::wake_queue`.
+pub const SOCKET_WAKE: u64 = 0x8B8;
+/// No handle's place below this one is free, see `object::open`.
+pub const HANDLE_FREE: u64 = 0x8C0;
+/// The memory of `cell`, how many cells were ever used, and the first free one's number, plus 1.
+pub const CELLS: u64 = 0x8C8;
+pub const CELLS_USED: u64 = 0x8D0;
+pub const CELL_FREE: u64 = 0x8D8;
+/// Whether the process is recorded, or this is the replay.
+pub const TAPED: u64 = 0x8E0;
+/// Whether the host tells of the Mac's power, see `display::watch_power`, and the thread pool of those callbacks.
+pub const POWER_WATCHED: u64 = 0x8E8;
+pub const NOTICE_POOL: u64 = 0x8F0;
+/// Whether the registry's list of fonts is there, see `gdi_fonts::font_values`.
+pub const FONTS_LISTED: u64 = 0x8F8;
+/// The vtables of shell32.dll's newer classes, see shellobjects.rt.
+pub const SHELL_TABLES: u64 = 0x900;
+pub const PROCESS_SIZE: u64 = 0x908;
 
 /// Memory of the host's: plain loads and stores, at any alignment.
 pub fn peek8(at: u64) -> u64 { unsafe { load(at as usize as *const u8) as u64 } }

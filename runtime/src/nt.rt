@@ -103,17 +103,29 @@ fn offset_of<S: Sys>(s: &S, at: u64) -> Result<Option<u64>, Fault> { if at == 0 
 fn io_done<S: Sys>(s: &S, o: u64, event: u64, routine: u64, context: u64, io: u64, status: u64, n: u64) -> Answer {
     let r = io_status(s, io, status, n)?;
     if status == SUCCESS || status == END_OF_FILE || status == BUFFER_OVERFLOW {
-        let set = crate::port::finished(s, o, context, status, n, 0);
-        if set { done_event(s, event); }
+        crate::port::finished(s, o, context, status, n, 0);
+        done_event(s, event);
         if routine != 0 { crate::sync::queue_apc(s, s.thread(), routine, context, io, 0); }
     }
     Ok(r)
+}
+/// The same for one that was pending, asked for by the thread with the records `thread`.
+pub fn io_ended<S: Sys>(s: &S, o: u64, event: u64, routine: u64, thread: u64, context: u64, io: u64, status: u64, n: u64) -> Result<(), Fault> {
+    crate::layout::set_result(s, io, status, n)?;
+    // Without a context there is no packet.
+    crate::port::completed(s, o, context, status, n, if context == 0 { 1 } else { 0 });
+    done_event(s, event);
+    if routine != 0 { crate::sync::queue_apc(s, thread, routine, context, io, 0); }
+    Ok(())
 }
 pub fn NtReadFile<S: Sys>(s: &S, handle: u64, event: u64, routine: u64, context: u64, io: u64, to: u64, size: u64, offset: u64, _key: u64) -> Answer {
     let o = match object::get(s, handle, FILE) { Ok(o) => o, Err(e) => return Ok(e) };
     let place = s.span(to, size, WRITE)?;
     let at = offset_of(s, offset)?;
     s.span(io, 2 * s.word(io), WRITE)?;
+    if peek(o + file::DEVICE) == crate::path::PIPE_DEVICE {
+        if let Some(r) = crate::named_pipe::ask_native(s, o, true, place, size, io, event, routine, context)? { return Ok(r); }
+    }
     // A message longer than the buffer gives what fits, and says there is more.
     let r = if peek(o + file::DEVICE) == crate::path::PIPE_DEVICE { crate::named_pipe::receive(s, o, place, size) } else {
         match file::read(s, o, place, size, at) { Ok(n) => Ok((n, false)), Err(e) => Err(e) }
@@ -128,6 +140,11 @@ pub fn NtWriteFile<S: Sys>(s: &S, handle: u64, event: u64, routine: u64, context
     let place = s.span(from, size, READ)?;
     let at = offset_of(s, offset)?;
     s.span(io, 2 * s.word(io), WRITE)?;
+    if peek(o + file::DEVICE) == crate::path::PIPE_DEVICE {
+        if let Some(r) = crate::named_pipe::ask_native(s, o, false, place, size, io, event, routine, context)? {
+            return if r == PENDING { Ok(r) } else { io_done(s, o, event, routine, context, io, r, if r == SUCCESS { size } else { 0 }) };
+        }
+    }
     match file::write(s, o, place, size, at) {
         Ok(n) => io_done(s, o, event, routine, context, io, SUCCESS, n),
         Err(e) => io_done(s, o, event, routine, context, io, e, 0),
@@ -150,7 +167,7 @@ pub fn file_information<S: Sys>(s: &S, o: u64, class: u64) -> Result<(u64, u64, 
     let mut b = Buffer::new(s);
     let device = peek(o + file::DEVICE) != 0;
     if device && class != 14 && class != 16 && class != 8 && (class != 9 || peek(o + file::FULL) == 0) { return Err(INVALID_PARAMETER); }
-    let stat = if device { empty_stat() } else { s.stat_open(peek(o + file::FD)).map_err(from_host)? };
+    let stat = if device { empty_stat() } else { file::facts(s, o)? };
     let attributes = file::attributes(s, peek(o + file::ROOT), &stat);
     let folder = stat.kind == FOLDER;
     let size = if folder { 0 } else { stat.size };
@@ -171,8 +188,20 @@ pub fn file_information<S: Sys>(s: &S, o: u64, class: u64) -> Result<(u64, u64, 
         16 => b.u32(mode(o)),
         17 => b.u32(0),
         34 => { b.u64(stat.created); b.u64(stat.accessed); b.u64(stat.written); b.u64(stat.changed); b.u64(allocated); b.u64(size); b.u32(attributes); b.u32(0); }
-        35 => { b.u32(attributes); b.u32(0); }
-        59 => { b.u64(stat.volume); b.u64(stat.id); b.u64(0); }
+        35 => { b.u32(attributes); b.u32(file::tag(&stat)); }
+        // The one stream that every file has. A folder has none.
+        22 => {
+            if folder { return Err(END_OF_FILE); }
+            b.u32(0);
+            b.u32(14);
+            b.u64(size);
+            b.u64(allocated);
+            least_size = b.size;
+            b.ascii(b"::$DATA");
+        }
+        // Not compressed.
+        28 => { b.u64(size); b.u64(0); }
+        59 => { b.u64(crate::disk::serial(s, peek(o + file::DRIVE))); b.u64(stat.id); b.u64(0); }
         9 | 48 | 18 => {
             if class == 18 {
                 basic(&mut b);
@@ -215,10 +244,9 @@ pub fn set_file_information<S: Sys>(s: &S, o: u64, class: u64, at: u64, size: u6
     match class {
         4 => {
             needs(40)?;
-            let stat = s.stat_open(fd).map_err(from_host)?;
-            let keep = |v: u64, old: u64| -> u64 { if v == 0 || negative(v) { old } else { v } };
             // Zero leaves a time as it is, and -1 and -2 turn updates off and on, which files of the Mac's don't have.
-            s.set_times(fd, keep(peek(at + 8), stat.accessed), keep(peek(at + 16), stat.written)).map_err(from_host)?;
+            let given = |v: u64| -> Option<u64> { if v == 0 || negative(v) { None } else { Some(v) } };
+            file::set_times(s, o, given(peek(at)), given(peek(at + 8)), given(peek(at + 16)))?;
             let attributes = peek32(at + 32);
             if attributes != 0 { file::set_attributes(s, o, attributes)?; }
             Ok(())
@@ -232,7 +260,8 @@ pub fn set_file_information<S: Sys>(s: &S, o: u64, class: u64, at: u64, size: u6
             if size < start + 2 * count { return Err(INVALID_PARAMETER); }
             let name = Wide { at: at + start, count };
             let flags = if class == 10 { peek8(at) } else { peek32(at) };
-            let spot = if name.starts(b"\\??\\") { path::locate(s, name)? } else {
+            let whole = name.starts(b"\\\\?\\") || (name.get(1) == 58 && name.get(2) == 92);
+            let spot = if name.starts(b"\\??\\") { path::locate(s, name)? } else if whole { path::resolve(s, name)? } else {
                 let mut b = Buffer::new(s);
                 let full = if root != 0 { object::get(s, root, FILE)? } else { o };
                 let own = Wide { at: peek(full + file::FULL), count: peek(full + file::FULL + 8) };
@@ -247,7 +276,8 @@ pub fn set_file_information<S: Sys>(s: &S, o: u64, class: u64, at: u64, size: u6
             needs(1)?;
             if peek(o + file::ACCESS) & file::DELETE == 0 { return Err(ACCESS_DENIED); }
             let wanted = peek8(at) & 1 != 0;
-            if wanted {
+            // A link itself goes whatever it leads to.
+            if wanted && peek(o + file::STATE) & file::IS_LINK == 0 {
                 let found = file::find(s, peek(o + file::DRIVE), peek(o + file::PATH))?;
                 if crate::module::holds(s, found.stat.id, found.stat.volume) { return Err(CANNOT_DELETE); }
                 if !found.stat.writable && !crate::file::lower_layer(s, found.root) && !(class == 64 && peek32(at) & 0x10 != 0) { return Err(CANNOT_DELETE); }
@@ -283,28 +313,38 @@ pub fn NtSetInformationFile<S: Sys>(s: &S, handle: u64, io: u64, from: u64, size
 pub fn NtQueryDirectoryFile<S: Sys>(s: &S, handle: u64, event: u64, _apc: u64, _context: u64, io: u64, to: u64, size: u64, class: u64, one: u64, name: u64, restart: u64) -> Answer {
     let o = match object::get(s, handle, FILE) { Ok(o) => o, Err(e) => return Ok(e) };
     if peek(o + file::STATE) & file::IS_FOLDER == 0 { return Ok(INVALID_PARAMETER); }
-    let start = match class { 1 => 64u64, 2 => 68, 3 => 94, 12 => 12, 37 => 104, 38 => 80, _ => return Ok(INVALID_INFO_CLASS) };
+    if names_start(class) == 0 { return Ok(INVALID_INFO_CLASS); }
     let first = peek(o + file::LIST) == 0;
     if restart & 0xFF != 0 { file::restart(o); }
     if name != 0 && (first || restart & 0xFF != 0) { file::set_pattern(o, s.unicode(name)?); }
     let p = s.span(to, size, WRITE)?;
+    match list_names(s, o, p, size, class, one & 0xFF != 0) {
+        Ok(n) => { done_event(s, event); io_status(s, io, SUCCESS, n) }
+        Err(e) => {
+            if e == INFO_LENGTH_MISMATCH || e == BUFFER_OVERFLOW { return Ok(e); }
+            done_event(s, event);
+            io_status(s, io, if e == NO_MORE_FILES && first { NO_SUCH_FILE } else { e }, 0)
+        }
+    }
+}
+/// Where the name of a file is in an entry of these classes, or 0 for a class that doesn't tell of a folder's files.
+fn names_start(class: u64) -> u64 { match class { 1 => 64, 2 => 68, 3 => 94, 12 => 12, 37 => 104, 38 => 80, 60 => 88, _ => 0 } }
+/// Puts the next files of an open folder at `p`, as many as there is room for: how many bytes they took.
+pub fn list_names<S: Sys>(s: &S, o: u64, p: u64, size: u64, class: u64, one: bool) -> Result<u64, u64> {
+    let start = names_start(class);
     let (mut at, mut last) = (0u64, 0u64);
     let mut any = false;
     loop {
         let before = peek(o + file::LIST_AT);
         let (text, found) = match file::next(s, o) {
             Ok(x) => x,
-            Err(e) => {
-                if any { break; }
-                done_event(s, event);
-                return io_status(s, io, if e == NO_MORE_FILES && first { NO_SUCH_FILE } else { e }, 0);
-            }
+            Err(e) => { if any { break; } return Err(e); }
         };
         let need = start + 2 * text.count;
         if at + need > size {
             if any { poke(o + file::LIST_AT, before); break; }
             poke(o + file::LIST_AT, before);
-            return Ok(if size < start { INFO_LENGTH_MISMATCH } else { BUFFER_OVERFLOW });
+            return Err(if size < start { INFO_LENGTH_MISMATCH } else { BUFFER_OVERFLOW });
         }
         let e = p + at;
         crate::own::fill(e, 0, start);
@@ -318,8 +358,10 @@ pub fn NtQueryDirectoryFile<S: Sys>(s: &S, handle: u64, event: u64, _apc: u64, _
             poke(e + 48, if stat.kind == FOLDER { 0 } else { stat.allocated });
             poke32(e + 56, file::attributes(s, found.root, &stat));
             poke32(e + 60, 2 * text.count);
+            // EaSize, which is the tag for a link; FILE_ID_EXTD_DIR_INFORMATION has that beside it.
+            if class == 2 || class == 3 || class == 37 || class == 38 { poke32(e + 64, file::tag(&stat)); } else if class == 60 { poke32(e + 68, file::tag(&stat)); }
             if class == 37 { poke(e + 96, stat.id); }
-            if class == 38 { poke(e + 72, stat.id); }
+            if class == 38 || class == 60 { poke(e + 72, stat.id); }
         }
         copy(e + start, text.at, 2 * text.count);
         if any { poke32(p + last, at - last); }
@@ -327,12 +369,11 @@ pub fn NtQueryDirectoryFile<S: Sys>(s: &S, handle: u64, event: u64, _apc: u64, _
         any = true;
         at += need;
         let total = at;
-        if one & 0xFF != 0 { break; }
+        if one { break; }
         at = round_up(total, 8);
         if at >= size { at = total; break; }
     }
-    done_event(s, event);
-    io_status(s, io, SUCCESS, at)
+    Ok(at)
 }
 
 /// NtCancelIoFileEx: the request with this IO_STATUS_BLOCK, or all of the file's. An OVERLAPPED begins with one.
@@ -352,7 +393,7 @@ pub fn NtFlushBuffersFile<S: Sys>(s: &S, handle: u64, io: u64) -> Answer {
 pub fn NtQueryAttributesFile<S: Sys>(s: &S, attributes: u64, to: u64) -> Answer {
     let spot = match file_spot(s, attributes)? { Ok(spot) => spot, Err(e) => return Ok(e) };
     if spot.drive <= path::DISK_DEVICE { return Ok(INVALID_DEVICE_REQUEST); }
-    match file::find(s, spot.drive, spot.path) {
+    match file::find_itself(s, spot.drive, spot.path) {
         Ok(f) => {
             let p = s.span(to, 40, WRITE)?;
             poke(p, f.stat.created);
@@ -370,7 +411,7 @@ pub fn NtQueryAttributesFile<S: Sys>(s: &S, attributes: u64, to: u64) -> Answer 
 pub fn NtQueryFullAttributesFile<S: Sys>(s: &S, attributes: u64, to: u64) -> Answer {
     let spot = match file_spot(s, attributes)? { Ok(spot) => spot, Err(e) => return Ok(e) };
     if spot.drive <= path::DISK_DEVICE { return Ok(INVALID_DEVICE_REQUEST); }
-    let f = match file::find(s, spot.drive, spot.path) { Ok(f) => f, Err(e) => return Ok(e) };
+    let f = match file::find_itself(s, spot.drive, spot.path) { Ok(f) => f, Err(e) => return Ok(e) };
     let p = s.span(to, 56, WRITE)?;
     let folder = f.stat.kind == FOLDER;
     let all = [f.stat.created, f.stat.accessed, f.stat.written, f.stat.changed, if folder { 0 } else { f.stat.allocated }, if folder { 0 } else { f.stat.size },
@@ -548,26 +589,19 @@ pub fn NtCreateEvent<S: Sys>(s: &S, out: u64, _access: u64, attributes: u64, kin
 }
 pub fn set_event<S: Sys>(s: &S, handle: u64, value: u64, old: u64) -> Answer {
     let o = match object::get(s, handle, EVENT) { Ok(o) => o, Err(e) => return Ok(e) };
-    crate::shared_object::begin(s, o, true);
-    let was = peek(o + object::SIGNAL);
-    poke(o + object::SIGNAL, value);
-    crate::shared_object::end(s, o);
+    if old != 0 { s.span(old, 4, WRITE)?; }
+    let was = if value != 0 { sync::set(s, o) } else { sync::reset(s, o) };
     s.want32(old, was)?;
-    if value != 0 { sync::signal(s, o); }
     Ok(SUCCESS)
 }
 pub fn NtSetEvent<S: Sys>(s: &S, handle: u64, old: u64) -> Answer { set_event(s, handle, 1, old) }
 pub fn NtResetEvent<S: Sys>(s: &S, handle: u64, old: u64) -> Answer { set_event(s, handle, 0, old) }
 pub fn NtClearEvent<S: Sys>(s: &S, handle: u64) -> Answer { set_event(s, handle, 0, 0) }
-/// Sets the event long enough for the threads that wait for it now to see it, then resets it. As Microsoft's page
+/// The threads that wait for the event now go on, one of them if it resets by itself, and it is reset. As Microsoft's page
 /// warns, a thread that is about to wait may miss it.
 pub fn NtPulseEvent<S: Sys>(s: &S, handle: u64, old: u64) -> Answer {
     let r = set_event(s, handle, 1, old)?;
     if r != SUCCESS { return Ok(r); }
-    let o = object::get(s, handle, EVENT).unwrap_or(0);
-    // The waiters run once each before it resets, as they hold the runtime's lock when they look.
-    let mut tries = 0u64;
-    while peek(o + object::WAITERS) != 0 && tries < 64 { s.give_way(); tries += 1; }
     set_event(s, handle, 0, 0)
 }
 pub fn NtCreateMutant<S: Sys>(s: &S, out: u64, _access: u64, attributes: u64, owned: u64) -> Answer {
@@ -606,23 +640,26 @@ pub fn NtReleaseSemaphore<S: Sys>(s: &S, handle: u64, by: u64, old: u64) -> Answ
     sync::signal(s, o);
     Ok(SUCCESS)
 }
-/// Waits for the objects of `count` handles in the guest's memory.
+/// Waits for the objects of `count` handles in the guest's memory. For all of them, none may be there twice, as Microsoft's page on
+/// WaitForMultipleObjects has it.
 pub fn wait_handles<S: Sys>(s: &S, handles: u64, count: u64, all: bool, limit: u64, alertable: bool) -> Answer {
     if count == 0 || count > 64 { return Ok(INVALID_PARAMETER_1); }
     let list = scratch(s, 8 * count);
     let mut i = 0u64;
     while i < count {
-        match object::any(s, s.r64(handles + 8 * i)?) {
+        match object::awaited(s, s.r64(handles + 8 * i)?) {
             Ok(o) => if peek(o + object::TYPE) == KEY { return Ok(OBJECT_TYPE_MISMATCH); } else { poke(list + 8 * i, o) },
             Err(e) => return Ok(e),
         }
+        let mut k = if all { 0 } else { i };
+        while k < i { if peek(list + 8 * k) == peek(list + 8 * i) && (s.r64(handles + 8 * k)? ^ s.r64(handles + 8 * i)?) >> 2 == 0 { return Ok(INVALID_PARAMETER_MIX); } k += 1; }
         i += 1;
     }
     sync::wait(s, list, count, all, limit, alertable)
 }
 pub fn NtWaitForSingleObject<S: Sys>(s: &S, handle: u64, alertable: u64, limit: u64) -> Answer {
     let limit = sync::limit_of(s, limit)?;
-    match object::any(s, handle) {
+    match object::awaited(s, handle) {
         Ok(o) => { let list = scratch(s, 8); poke(list, o); sync::wait(s, list, 1, false, limit, alertable & 0xFF != 0) }
         Err(e) => Ok(e),
     }
@@ -783,6 +820,8 @@ fn whole<S: Sys>(s: &S, b: &Buffer<S>, to: u64, size: u64, got: u64) -> Answer {
     s.want32(got, b.size)?;
     Ok(SUCCESS)
 }
+/// NtPowerInformation: what CallNtPowerInformation tells.
+pub fn NtPowerInformation<S: Sys>(s: &S, level: u64, input: u64, input_size: u64, to: u64, size: u64) -> Answer { crate::powrprof::CallNtPowerInformation(s, level, input, input_size, to, size) }
 /// How the queries look at where their answer goes, before anything else.
 /// A bad place for the answer or its length is found before a byte is written. Whether the answer's isn't aligned.
 pub fn misplaced<S: Sys>(s: &S, to: u64, size: u64, got: u64) -> Result<bool, Fault> {
@@ -796,21 +835,53 @@ pub fn misplaced<S: Sys>(s: &S, to: u64, size: u64, got: u64) -> Result<bool, Fa
 fn command_line<S: Sys>(s: &S, other: u64, to: u64, size: u64, got: u64) -> Answer {
     let small = s.small(to);
     let mut b = Buffer::new(s);
+    let Some(w) = line_of(s, other) else { return Ok(ACCESS_DENIED); };
+    b.u32(2 * w.count | ((2 * w.count + 2) << 16));
+    if small { b.u32(to + 8); } else { b.u32(0); b.u64(to + 16); }
+    b.wide(w);
+    b.unit(0);
+    whole(s, &b, to, size, got)
+}
+/// The command line of another process, or of this one for 0.
+fn line_of<S: Sys>(s: &S, other: u64) -> Option<Wide> {
     let (from, count) = if other == 0 {
         let p = s.p(PARAMETERS);
         (peek(p + 0x78), peek16(p + 0x70))
     } else {
         let u = crate::own::scratch(s, 24);
         let (peb, _) = door::any_peb(s, other);
-        if peb == 0 || door::read(s, other, peb + 0x20, u, 8).1 != SUCCESS { return Ok(ACCESS_DENIED); }
-        if door::read(s, other, peek(u) + 0x70, u + 8, 16).1 != SUCCESS { return Ok(ACCESS_DENIED); }
+        if peb == 0 || door::read(s, other, peb + 0x20, u, 8).1 != SUCCESS { return None; }
+        if door::read(s, other, peek(u) + 0x70, u + 8, 16).1 != SUCCESS { return None; }
         (peek(u + 16), peek16(u + 8))
     };
-    b.u32(count | ((count + 2) << 16));
-    if small { b.u32(to + 8); } else { b.u32(0); b.u64(to + 16); }
     let text = crate::own::scratch(s, count + 2);
-    if other == 0 { copy(text, from, count); } else if count != 0 && door::read(s, other, from, text, count).1 != SUCCESS { return Ok(ACCESS_DENIED); }
-    b.bytes(text, count);
+    if other == 0 { copy(text, from, count); } else if count != 0 && door::read(s, other, from, text, count).1 != SUCCESS { return None; }
+    Some(Wide { at: text, count: count / 2 })
+}
+/// ProcessTelemetryIdInformation: PROCESS_TELEMETRY_ID_INFORMATION, 96 bytes and what its offsets lead to: who runs the program,
+/// its path as the kernel has it, and its command line. It has no package, so those offsets are 0, as are the program's
+/// checksum and time stamp and the session's beginning, which Mast doesn't look up.
+fn telemetry<S: Sys>(s: &S, o: u64, to: u64, size: u64, got: u64) -> Answer {
+    let other = crate::child::other(o);
+    let born = if other { crate::peers::born(o) } else { crate::peers::born_here(s) };
+    let path = if other { crate::peers::path_of(o) } else { crate::peers::path_here(s) };
+    let path = crate::k_volumes::device_path(s, path);
+    let line = line_of(s, if other { o } else { 0 }).unwrap_or(Wide { at: 0, count: 0 });
+    let sid = crate::security::user_sid(s);
+    let who = (crate::security::sid_length(sid) + 7) & !7;
+    // Like a count of all processes there were, the time that it began tells it from any other.
+    let key = born & 0xFFFFFFFFFFFF;
+    let begun = s.ticks() - (s.now() - born);
+    let mut b = Buffer::new(s);
+    b.u32(96);
+    b.u32(if other { peek(o + object::NUMBER) } else { s.id() & !3 });
+    for v in [key, born, begun, begun, key, 0].iter() { b.u64(*v); }
+    for v in [1, 0, 0, 0, 96, 96 + who, 0, 0, 98 + who + 2 * path.count, 0].iter() { b.u32(*v); }
+    b.bytes(sid, crate::security::sid_length(sid));
+    while b.size < 96 + who { b.byte(0); }
+    b.wide(path);
+    b.unit(0);
+    b.wide(line);
     b.unit(0);
     whole(s, &b, to, size, got)
 }
@@ -843,11 +914,22 @@ pub fn NtQueryInformationProcess<S: Sys>(s: &S, handle: u64, class: u64, to: u64
             26 => { let (_, thin) = door::any_peb(s, o); word(&mut b, if crate::child::is_narrow(s, o) { thin } else { 0 }); return whole(s, &b, to, size, got); }
             29 | 75 => { b.u32(0); return whole(s, &b, to, size, got); }
             60 => return command_line(s, o, to, size, got),
+            64 => return telemetry(s, o, to, size, got),
+            // Whether it has a debugger, by its port; and by its flags whether it has none. Its debugger's own object is refused.
+            7 => { word(&mut b, if peek(o + object::SIGNAL) == 0 && door::debugged(s, o) { 0xFFFFFFFFFFFFFFFF } else { 0 }); return whole(s, &b, to, size, got); }
+            31 => { b.u32(if peek(o + object::SIGNAL) == 0 && door::debugged(s, o) { 0 } else { 1 }); return whole(s, &b, to, size, got); }
+            30 => {
+                if size & 0xFFFFFFFF != s.word(to) { return Ok(INFO_LENGTH_MISMATCH); }
+                if peek(o + object::SIGNAL) == 0 && door::debugged(s, o) { return Ok(ACCESS_DENIED); }
+                s.wp(to, 0)?;
+                s.want32(got, s.word(to))?;
+                return Ok(0xC0000353);
+            }
             0 => {}
             _ => return Ok(ACCESS_DENIED),
         }
         let (peb, peb32) = door::any_peb(s, o);
-        for v in [peek(o + object::CODE), if small { peb32 } else { peb }, (1 << s.processors()) - 1, 8, peek(o + object::NUMBER), s.id() & !3].iter() { word(&mut b, *v); }
+        for v in [peek(o + object::CODE), if small { peb32 } else { peb }, (1 << s.processors()) - 1, 8, peek(o + object::NUMBER), crate::peers::parent(o)].iter() { word(&mut b, *v); }
         return whole(s, &b, to, size, got);
     }
     match class {
@@ -874,6 +956,7 @@ pub fn NtQueryInformationProcess<S: Sys>(s: &S, handle: u64, class: u64, to: u64
         29 | 75 => b.u32(0),
         36 => b.u32(crate::rtl::cookie(s)),
         60 => return command_line(s, 0, to, size, got),
+        64 => return telemetry(s, o, to, size, got),
         // ProcessHandleTable: the value of each handle, for a sandbox that closes those it doesn't want. The first two are the
         // process and the thread themselves, which no program was given.
         58 => {
@@ -906,8 +989,10 @@ pub fn NtQueryInformationThread<S: Sys>(s: &S, handle: u64, class: u64, to: u64,
             b.u32(8);
             b.u32(8);
         }
-        9 => word(&mut b, peek(module::nth(s, 0) + module::ENTRY)),
+        9 => word(&mut b, if crate::far::is(o) { crate::far::start(s, o) } else { crate::threads::start_of(s, t) }),
         12 => b.u32(1),
+        // ThreadIsIoPending, as GetThreadIOPendingFlag has it.
+        16 => b.u32(0),
         // ThreadHideFromDebugger, a byte.
         17 => { if size & 0xFFFFFFFF != 1 { return Ok(0xC0000004); } b.byte(peek(o + object::HIDDEN)); }
         _ => return Ok(INVALID_INFO_CLASS),
@@ -939,6 +1024,7 @@ pub fn NtQuerySystemInformation<S: Sys>(s: &S, class: u64, to: u64, size: u64, g
         }
         1 => { b.unit(9); b.unit(6); b.unit(0x3C03); b.unit(s.processors()); b.u32(0); }
         3 => { b.u64(s.now() - s.ticks()); b.u64(s.now()); let (ahead, _) = s.ahead(unix(s.now())); b.u64(minus(ahead).wrapping_mul(10000000)); b.u32(0); b.u32(0); b.u64(0); b.u64(0); }
+        8 => crate::k_power::processor_times(s, s.processors(), &mut b),
         35 => b.unit(0x0100),
         103 => { b.u32(8); b.u32(0); }
         _ => return Ok(INVALID_INFO_CLASS),
@@ -971,7 +1057,7 @@ pub fn NtTerminateProcess<S: Sys>(s: &S, handle: u64, code: u64) -> Answer {
     // No handle means every other thread, of which there is none.
     if handle == 0 { return Ok(SUCCESS); }
     match object::get(s, handle, object::PROCESS_OBJECT) {
-        Ok(o) => if crate::peers::peer(o) { crate::peers::terminate(s, o, code); Ok(SUCCESS) } else if crate::child::other(o) { crate::child::terminate(s, o, code); Ok(SUCCESS) } else { process::leave(s, code) },
+        Ok(o) => if crate::peers::over(s, o) { Ok(PROCESS_IS_TERMINATING) } else if crate::peers::peer(o) { crate::peers::terminate(s, o, code); Ok(SUCCESS) } else if crate::child::other(o) { crate::child::terminate(s, o, code); Ok(SUCCESS) } else { process::leave(s, code) },
         Err(e) => Ok(e),
     }
 }
@@ -1029,7 +1115,11 @@ pub fn NtRaiseException<S: Sys>(s: &S, record: u64, context: u64, _first: u64) -
     exception::restore(s, c);
     exception::dispatch(s, r, c)
 }
-pub fn NtFlushInstructionCache<S: Sys>(_s: &S, _handle: u64, _at: u64, _size: u64) -> Answer { Ok(SUCCESS) }
+/// What FlushInstructionCache does, with a status.
+pub fn NtFlushInstructionCache<S: Sys>(s: &S, h: u64, at: u64, size: u64) -> Answer {
+    match object::get(s, h, object::PROCESS_OBJECT) { Ok(o) => crate::k_base::flush_code(s, o, at, size), Err(e) => return Ok(e) }
+    Ok(SUCCESS)
+}
 
 // Volumes and devices.
 
@@ -1046,7 +1136,7 @@ pub fn NtQueryVolumeInformationFile<S: Sys>(s: &S, handle: u64, io: u64, to: u64
     let fixed;
     match class & 0xFFFFFFFF {
         1 => {
-            let volume = if device == 0 { match s.stat_open(fd) { Ok(st) => st.volume, Err(_) => 0 } } else { 0 };
+            let volume = if device == 0 { crate::disk::serial(s, peek(o + file::DRIVE)) } else { 0 };
             b.u64(0);
             b.u32(volume & 0xFFFFFFFF);
             b.u32(0);
@@ -1073,8 +1163,7 @@ pub fn NtQueryVolumeInformationFile<S: Sys>(s: &S, handle: u64, io: u64, to: u64
         }
         5 => {
             if device != 0 { return Ok(INVALID_DEVICE_REQUEST); }
-            // FILE_CASE_PRESERVED_NAMES and FILE_UNICODE_ON_DISK, as GetVolumeInformation says.
-            b.u32(6);
+            b.u32(crate::disk::VOLUME_FLAGS);
             b.u32(255);
             b.u32(8);
             b.ascii(b"NTFS");
@@ -1099,17 +1188,100 @@ pub fn NtQueryVolumeInformationFile<S: Sys>(s: &S, handle: u64, io: u64, to: u64
     s.give(to, b.at, n)?;
     io_status(s, io, if size < b.size { BUFFER_OVERFLOW } else { SUCCESS }, n)
 }
-/// The control codes of files and devices that Mast answers: FSCTL_GET_REPARSE_POINT finds none, since the
-/// Mac's links aren't reparse points to programs yet; FSCTL_SET_SPARSE is taken, as the Mac's files are sparse
-/// already. Others are refused as a device that doesn't know them refuses them. The status and the bytes given.
+/// A link's Symbolic Link Reparse Data Buffer, see MS-FSCC 2.1.2.4: where it leads by its own folder, or as a path of a drive. One that
+/// leads out of the program's drives is refused: where the person's own files are is nothing that a program is told.
+fn reparse_data<S: Sys>(s: &S, o: u64) -> Result<(u64, u64), u64> {
+    let text = s.link_text(s.path_of(peek(o + file::FD)).map_err(from_host)?).map_err(from_host)?;
+    let mut print = Buffer::new(s);
+    let relative = peek8(text) != 47;
+    let mut from = text;
+    if !relative {
+        // The drive that the link was opened on first: several letters may be of one folder.
+        let mut next = 64u64;
+        while next <= 90 && from == text {
+            let letter = if next == 64 { peek(o + file::DRIVE) } else { next };
+            let root = path::root(s, letter);
+            if root != 0 {
+                if let Ok(top) = s.path_of(root) {
+                    let n = file::size(top);
+                    if file::size(text) >= n && crate::own::same(top, text, n) && (peek8(text + n) == 47 || peek8(text + n) == 0) && n > 1 {
+                        print.unit(letter);
+                        print.unit(58);
+                        let own = crate::grants::folder_of(s, letter);
+                        if own.count != 0 { print.unit(92); print.wide(own); }
+                        if peek8(text + n) == 0 && own.count == 0 { print.unit(92); }
+                        from = text + n;
+                    }
+                }
+            }
+            next += 1;
+        }
+        if from == text { return Err(ACCESS_DENIED); }
+    }
+    let (rest, _) = crate::text::widen(s, crate::text::UTF8, from, file::size(from));
+    for i in 0..rest.count { let c = rest.get(i); print.unit(if c == 47 { 92 } else { c }); }
+    let print = print.done();
+    let mut real = Buffer::new(s);
+    if !relative { real.ascii(b"\\??\\"); }
+    real.wide(print);
+    let real = real.done();
+    let mut b = Buffer::new(s);
+    b.u32(file::LINK_TAG);
+    b.unit(12 + 2 * (real.count + print.count));
+    b.unit(0);
+    b.unit(0);
+    b.unit(2 * real.count);
+    b.unit(2 * real.count);
+    b.unit(2 * print.count);
+    // SYMLINK_FLAG_RELATIVE.
+    b.u32(if relative { 1 } else { 0 });
+    b.wide(real);
+    b.wide(print);
+    Ok((b.at, b.size))
+}
+/// The control codes of files and devices that Mast answers: FSCTL_GET_REPARSE_POINT, for a link that
+/// was opened itself; those of sparse files; and FSCTL_GET_COMPRESSION and _SET_, for a volume
+/// that compresses nothing. Others are refused as a device that doesn't know them refuses them. The status and the bytes given.
 pub fn control<S: Sys>(s: &S, handle: u64, code: u64, input: u64, input_size: u64, output: u64, output_size: u64) -> Result<(u64, u64), Fault> {
     let o = match object::any(s, handle) { Ok(o) => o, Err(e) => return Ok((e, 0)) };
     if peek(o + object::TYPE) != FILE { return Ok((OBJECT_TYPE_MISMATCH, 0)); }
     let device = peek(o + file::DEVICE);
     if device == path::DISK_DEVICE { return crate::disk::control(s, peek(o + file::DRIVE), peek(o + file::ACCESS), code, input, input_size, output, output_size); }
     Ok(match code & 0xFFFFFFFF {
-        0x900A8 => if device == 0 { (NOT_A_REPARSE_POINT, 0) } else { (INVALID_DEVICE_REQUEST, 0) },
-        0x900C4 => if device == 0 { (SUCCESS, 0) } else { (INVALID_DEVICE_REQUEST, 0) },
+        0x900A8 => {
+            if device != 0 { return Ok((INVALID_DEVICE_REQUEST, 0)); }
+            if peek(o + file::STATE) & file::IS_LINK == 0 { return Ok((NOT_A_REPARSE_POINT, 0)); }
+            let (at, size) = match reparse_data(s, o) { Ok(x) => x, Err(e) => return Ok((e, 0)) };
+            // The head of a REPARSE_DATA_BUFFER at least.
+            if output_size < 8 { return Ok((BUFFER_TOO_SMALL, 0)); }
+            let n = least(size, output_size);
+            s.give(output, at, n)?;
+            (if n < size { BUFFER_OVERFLOW } else { SUCCESS }, n)
+        }
+        _ if device != 0 => (INVALID_DEVICE_REQUEST, 0),
+        // FILE_SET_SPARSE_BUFFER has whether it is to be one; without it, it is.
+        0x900C4 => {
+            if peek(o + file::ACCESS) & (file::WRITE_DATA | 0x104) == 0 { return Ok((ACCESS_DENIED, 0)); }
+            let on = input_size == 0 || s.r8(input)? != 0;
+            match file::set_sparse(s, o, on) { Ok(()) => (SUCCESS, 0), Err(e) => (e, 0) }
+        }
+        0x980C8 => {
+            if input_size < 16 { return Ok((INVALID_PARAMETER, 0)); }
+            let (from, beyond) = (s.r64(input)?, s.r64(input + 8)?);
+            match file::set_zero(s, o, from, beyond) { Ok(()) => (SUCCESS, 0), Err(e) => (e, 0) }
+        }
+        0x940CF => {
+            if input_size < 16 { return Ok((INVALID_PARAMETER, 0)); }
+            let (from, length) = (s.r64(input)?, s.r64(input + 8)?);
+            let most = output_size / 16;
+            let to = s.span(output, 16 * most, WRITE)?;
+            match file::allocated(s, o, from, length, to, most) {
+                Ok((n, more)) => (if !more { SUCCESS } else if most == 0 { BUFFER_TOO_SMALL } else { BUFFER_OVERFLOW }, 16 * n),
+                Err(e) => (e, 0),
+            }
+        }
+        0x9003C => { if output_size < 2 { return Ok((BUFFER_TOO_SMALL, 0)); } s.w16(output, 0)?; (SUCCESS, 2) }
+        0x9C040 => if input_size >= 2 && s.r16(input)? == 0 { (SUCCESS, 0) } else { (INVALID_DEVICE_REQUEST, 0) },
         _ => (INVALID_DEVICE_REQUEST, 0),
     })
 }

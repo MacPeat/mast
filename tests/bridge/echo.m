@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <unistd.h>
 #include "../../include/mbi.h"
 
 static const mbi_host *host;
@@ -106,6 +107,17 @@ static int32_t newer_query(Thing *t, const uint8_t *iid, void **out) {
 }
 static const void *const newer_table[] = { newer_query, thing_add, thing_release, thing_set, thing_get, thing_clone, thing_describe, thing_use, thing_newer };
 static int32_t make_newer(int32_t value, Thing **out) { *out = thing_new(value); (*out)->vtable = newer_table; return 0; }
+// Things whose table the bridge writes to once the program knows it, as D3DMetal's does for textures that are shared.
+static const void *patched_table[8];
+static int32_t patched_get(Thing *t) { return -t->value; }
+static int32_t patched_clone(Thing *t, Thing **out) { *out = thing_new(t->value + 1000); return 0; }
+static int32_t make_patched(int32_t value, Thing **out) {
+    if (!patched_table[0]) memcpy(patched_table, thing_table, sizeof thing_table);
+    *out = thing_new(value);
+    (*out)->vtable = patched_table;
+    return 0;
+}
+static void patch(void) { patched_table[4] = patched_get; patched_table[5] = patched_clone; }
 static int32_t make_thing(int32_t value, const uint8_t *iid, void **out) { Thing *t = thing_new(value); int32_t r = thing_query(t, iid, out); thing_release(t); return r; }
 static Thing *give_thing(int32_t value) { return thing_new(value); }
 
@@ -197,6 +209,51 @@ static int32_t facts(char *to, uint32_t room) {
     host->set_last_error(1234);
     return snprintf(to, room, "%s|%d|%zu|%s|%d", name, strstr(cache, "/Bridges/") != NULL, n, setting, m > 8 && !strcmp(path + m - 8, "Windows"));
 }
+// Objects with a table of their own each, as those of a class that the program didn't have yet, and interfaces that another thread adds
+// meanwhile: Mast's table of them grows while it is read.
+static int32_t make_fresh(int32_t value, const uint8_t *iid, void **out) {
+    Thing *t = thing_new(value);
+    const void **tables = malloc(sizeof thing_table + sizeof other_table);
+    memcpy(tables, thing_table, sizeof thing_table);
+    memcpy(tables + 8, other_table, sizeof other_table);
+    t->vtable = tables;
+    t->other = tables + 8;
+    int32_t r = thing_query(t, iid, out);
+    thing_release(t);
+    return r;
+}
+static void add_many(uint32_t from, uint32_t count) {
+    mbi_interface *all = calloc(count, sizeof *all);
+    for (uint32_t i = 0; i < count; i++) {
+        all[i] = other_interface;
+        uint32_t id = from + i;
+        memcpy(all[i].iid + 4, &id, 4);
+        all[i].method_count = 1;
+    }
+    host->add_interfaces(all, count);
+}
+// S_FALSE, and nothing where an object would be.
+static int32_t make_nothing(Thing **out) { (void)out; return 1; }
+// What a window's events find after the bridge has ended them: 1 if one was still on its way.
+typedef struct { int gone, late, came; } Watching;
+static Watching watching;
+static void slowly(void *context, mbi_hwnd window, mbi_window_event event) {
+    (void)window; (void)event;
+    Watching *w = context;
+    __atomic_add_fetch(&w->came, 1, __ATOMIC_SEQ_CST);
+    usleep(50000);
+    if (__atomic_load_n(&w->gone, __ATOMIC_SEQ_CST)) __atomic_store_n(&w->late, 1, __ATOMIC_SEQ_CST);
+}
+static int32_t watch_window(uint64_t window) { watching = (Watching){ 0 }; return host->window_events(window, slowly, &watching); }
+static int32_t unwatch_window(uint64_t window) {
+    host->window_events_end(window, slowly, &watching);
+    __atomic_store_n(&watching.gone, 1, __ATOMIC_SEQ_CST);
+    usleep(200000);
+    return watching.late ? -1 : watching.came;
+}
+static Plain given_back;
+static void keep_function(Plain f) { given_back = f; }
+static Plain kept_function(void) { return given_back; }
 static uint64_t call_back_through(Typed f, uint32_t *error) {
     uint64_t a[6];
     int32_t numbers[4] = { 1, 2, 3, 4 };
@@ -423,6 +480,7 @@ static const mbi_export exports[] = {
     { "Structures", structures, "ls8;s3;s12;s16;s24;s8;s16;", 0, 0 }, { "Reals", reals, "fF4F2fF4", 0, 0 },
     { "Small", small, "bi", 0, 0 }, { "Nothing", nothing, "v", 0, 5 },
     { "MakeThing", make_thing, "iiqQ", 0, 0 }, { "GiveThing", give_thing, "Oi", to_thing, 0 }, { "MakeNewer", make_newer, "iio", to_thing, 0 },
+    { "MakePatched", make_patched, "iio", to_thing, 0 }, { "Patch", patch, "v", 0, 0 },
     { "CallTyped", call_typed, "dci", typed, 0 }, { "CallPlain", call_plain, "lppl", 0, 0 }, { "CallOnThread", call_on_thread, "lpp", 0, 0 },
     { "ExportOnThread", export_on_thread, "Lpp", 0, 0 }, { "CallLater", call_later, "LppL", 0, 0 }, { "MakeEvent", make_event, "L", 0, 0 }, { "WaitFor", wait_for, "iLI", 0, 0 },
     { "SignalAny", signal_any, "iL", 0, 0 },
@@ -440,6 +498,9 @@ static const mbi_export exports[] = {
     { "UseMaker", use_maker, "iOO", to_maker_and_thing, 0 }, { "CallAndLeave", call_and_leave, "IcpI{in:Item}", named, 0 },
     { "SumOnThreads", sum_on_threads, "lcp", summing, 0 }, { "CallNamed", call_named, "LpId", 0, 0 }, { "ByHand", by_hand, "iZZ", 0, 0 },
     { "IsNarrow", is_narrow, "I", 0, 0 }, { "MakeSignal", make_event, "k", 0, 0 }, { "WaitForHandle", wait_for, "ikI", 0, 0 },
+    { "MakeFresh", make_fresh, "iiqQ", 0, 0 }, { "AddMany", add_many, "vII", 0, 0 }, { "MakeNothing", make_nothing, "io", to_thing, 0 },
+    { "WatchWindow", watch_window, "ik", 0, 0 }, { "UnwatchWindow", unwatch_window, "ik", 0, 0 },
+    { "KeepFunction", keep_function, "vc", summing, 0 }, { "KeptFunction", kept_function, "p", 0, 0 },
     { "AsWindows", as_windows, "%dcidfldBf", windowed, 0 },
 };
 static const mbi_export others[] = { { "Added", added, "lll", 0, 0 } };

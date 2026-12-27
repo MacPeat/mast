@@ -169,10 +169,12 @@ impl GuestMem for Fake { fn span(&self, at: u64, _size: u64, need: u64) -> Resul
 impl Vm for Fake {
     fn commit(&self, _at: u64, _size: u64) -> bool { false }
     fn decommit(&self, _at: u64, _size: u64) {}
+    fn touched(&self, _at: u64, size: u64, to: u64) { fill(to, 1, size / 4096); }
     fn renew(&self, _at: u64, _size: u64) {}
-    fn map_file(&self, _at: u64, _size: u64, _file: u64, _offset: u64, _shared: bool) -> bool { false }
+    fn map_file(&self, _at: u64, _size: u64, _file: u64, _offset: u64, _how: u64) -> bool { false }
     fn flush_view(&self, _at: u64, _size: u64) -> bool { false }
     fn forget_code(&self, _at: u64, _size: u64) {}
+    fn rights(&self, _at: u64, _size: u64, _value: u64) -> bool { false }
     fn guard(&self, _at: u64, _size: u64, _value: u64) {}
     fn make_code(&self, _at: u64, _size: u64) -> bool { false }
     fn show_clocks(&self) {}
@@ -183,6 +185,7 @@ impl Vm for Fake {
     fn always_calm(&self) -> bool { false }
     fn collect_code(&self, _waited: u64, _last: u64) {}
     fn loaded_images(&self, _from: u64) {}
+    fn hash_image(&self, _base: u64, _size: u64, _to: u64) -> bool { false }
 }
 
 impl Fs for Fake {
@@ -229,6 +232,8 @@ impl Fs for Fake {
     }
     fn seek(&self, file: u64, offset: u64, whence: u64) -> Done { let f = self.slot(file); if whence == 0 { poke(f + 8, offset); } Ok(peek(f + 8)) }
     fn stat(&self, root: u64, path: u64) -> Result<Stat, u64> { self.turn()?; Ok(self.what(self.at(root, path)?)) }
+    fn stat_itself(&self, root: u64, path: u64) -> Result<Stat, u64> { self.stat(root, path) }
+    fn link_text(&self, _path: u64) -> Done { Err(22) }
     fn stat_open(&self, file: u64) -> Result<Stat, u64> { self.turn()?; Ok(self.what(peek(self.slot(file)))) }
     fn resize(&self, file: u64, size: u64) -> Done { self.turn()?; poke(self.node(peek(self.slot(file))) + 24, size); Ok(0) }
     fn flush(&self, _file: u64) -> Done { self.turn()?; Ok(0) }
@@ -289,6 +294,8 @@ impl Fs for Fake {
         Ok((b.at, b.size))
     }
     fn set_times(&self, file: u64, accessed: u64, written: u64) -> Done { self.turn()?; let n = self.node(peek(self.slot(file))); poke(n + 56, written); poke(n + 64, accessed); Ok(0) }
+    fn punch(&self, _file: u64, _from: u64, _size: u64) -> Done { Err(45) }
+    fn set_born(&self, _file: u64, _created: u64) -> Done { self.turn()?; Ok(0) }
     fn attribute(&self, _file: u64, _name: &[u8], _to: u64, _size: u64) -> Done { Err(93) }
     fn set_attribute(&self, _file: u64, _name: &[u8], _from: u64, _size: u64) -> Done { Err(45) }
     fn terminal(&self, _file: u64) -> bool { false }
@@ -320,6 +327,8 @@ impl Machine for Fake {
     fn tell(&self, _text: u64, _size: u64) {}
     fn id(&self) -> u64 { 42 }
     fn processors(&self) -> u64 { 1 }
+    fn tell_processors(&self, _count: u64) {}
+    fn processor(&self) -> u64 { 0 }
     fn memory(&self) -> u64 { 1 << 30 }
     fn fact(&self, _name: &[u8]) -> u64 { 0 }
     fn screen(&self) -> (u64, u64) { (1440, 900) }
@@ -351,11 +360,14 @@ impl Threads for Fake {
         if size == 4 { if peek32(at) != old & 0xFFFFFFFF { return false; } poke32(at, new); } else { if peek(at) != old { return false; } poke(at, new); }
         true
     }
+    fn brief_lock(&self, _at: u64) -> bool { false }
+    fn brief_unlock(&self, _at: u64) {}
     fn stop_now(&self, _record: u64) {}
     fn give_way(&self) {}
     fn folder_begin(&self, _kind: u64) -> u64 { 0 }
     fn folder_block(&self, _folder: u64, _data: u64, _packed: u64, _plain: u64) -> u64 { 0 }
     fn folder_end(&self, _folder: u64) {}
+    fn pack(&self, _from: u64, _size: u64, _to: u64, _room: u64) -> u64 { 0 }
     fn new_thread(&self) -> u64 { 0 }
     fn start_thread(&self, _record: u64) -> bool { false }
     fn end_thread(&self) -> ! { self.exit(92) }
@@ -367,7 +379,7 @@ impl Threads for Fake {
 impl Children for Fake {
     fn own_path(&self) -> Done { Err(2) }
     fn real_path(&self, _path: u64, _to: u64) -> bool { false }
-    fn wait_for_exit(&self, _id: u64) -> u64 { 0 }
+    fn wait_for_exit(&self, _id: u64, _used: u64) -> u64 { 0 }
     fn spawn(&self, _program: u64, _arguments: u64, _environment: u64, _fds: u64, _count: u64) -> Done { Err(2) }
     fn pipe(&self) -> Result<(u64, u64), u64> { Err(24) }
     fn watch(&self, _record: u64) -> bool { false }
@@ -387,11 +399,13 @@ impl Children for Fake {
     fn reach(&self, _name: u64) -> Result<(u64, bool), u64> { Err(2) }
     fn served(&self, _name: u64) -> bool { false }
     fn take(&self, _socket: u64) -> Done { Err(9) }
+    fn take_waiting(&self, _socket: u64) -> Done { Err(9) }
     fn peer(&self, _file: u64) -> u64 { 0 }
     fn shut(&self, _file: u64) {}
     fn share(&self, _name: u64, _size: u64) -> Result<(u64, bool, u64), u64> { Err(2) }
     fn open_shared(&self, _name: u64) -> Result<(u64, u64), u64> { Err(2) }
     fn shares_images(&self) -> bool { false }
+    fn taped(&self) -> bool { false }
     fn unshare(&self, _name: u64, _file: u64) {}
     fn anonymous(&self, _size: u64) -> Done { Err(2) }
     fn map_shared(&self, _file: u64, _size: u64) -> Done { Err(12) }
