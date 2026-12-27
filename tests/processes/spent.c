@@ -7,6 +7,7 @@
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
 #include <winternl.h>
+#include <tlhelp32.h>
 #include <stdio.h>
 #include <string.h>
 static int checks, failed;
@@ -23,7 +24,8 @@ static void busy(DWORD ms) { DWORD t = GetTickCount(); volatile int n = 0; while
 typedef LONG (NTAPI *ProcessFn)(HANDLE, ULONG, void *, ULONG, ULONG *);
 typedef LONG (NTAPI *SystemFn)(ULONG, void *, ULONG, ULONG *);
 static char room[4 << 20];
-static void names(HANDLE p, DWORD id, const char *path) {
+static DWORD WINAPI wait_for_end(void *end) { return WaitForSingleObject(end, 20000); }
+static void names(HANDLE p, DWORD id, DWORD first, const char *path) {
     ProcessFn ask = (ProcessFn)(void *)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationProcess");
     SystemFn list = (SystemFn)(void *)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQuerySystemInformation");
     union { UNICODE_STRING s; char b[2048]; } u;
@@ -37,6 +39,17 @@ static void names(HANDLE p, DWORD id, const char *path) {
         IS("a small room", ask(of, 43, &u, 20, &got) == (LONG)0xC0000004 && got > 20);
         IS("the device's path", !ask(of, 27, &u, sizeof u, &got) && u.s.Length > 16 && !memcmp(u.s.Buffer, L"\\Device\\", 16));
     }
+    // Both calls put the initial thread first, in this process and in another.
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    THREADENTRY32 e = { sizeof e };
+    DWORD ours = 0, theirs = 0;
+    for (BOOL ok = Thread32First(snap, &e); ok; ok = Thread32Next(snap, &e)) {
+        if (e.th32OwnerProcessID == GetCurrentProcessId() && !ours) ours = e.th32ThreadID;
+        if (e.th32OwnerProcessID == id && !theirs) theirs = e.th32ThreadID;
+    }
+    CloseHandle(snap);
+    IS("our first thread in the snapshot", ours == GetCurrentThreadId());
+    IS("the other's first thread in the snapshot", theirs == first);
     IS("no room", list(5, NULL, 0, &got) == (LONG)0xC0000004 && got > sizeof(SYSTEM_PROCESS_INFORMATION));
     IS("the list", !list(5, room, sizeof room, &got) && got < sizeof room);
     int me = 0, it = 0, idle = 0, threads = 0, all = 0, same = 0;
@@ -49,6 +62,8 @@ static void names(HANDLE p, DWORD id, const char *path) {
         LONGLONG old = ((LONGLONG)now.dwHighDateTime << 32 | now.dwLowDateTime) - made;
         all++; same += named;
         if (number == GetCurrentProcessId() || number == id) {
+            SYSTEM_THREAD_INFORMATION *t = (void *)(i + 1);
+            IS("the first thread in the list", i->NumberOfThreads >= 2 && (DWORD)(ULONG_PTR)t[0].ClientId.UniqueThread == (number == id ? first : GetCurrentThreadId()));
             IS("the time it started", old > 0 && old < 600000000);
             GetProcessTimes(number == id ? p : GetCurrentProcess(), &a, &b, &k, &us);
             LONGLONG apart = ((LONGLONG)a.dwHighDateTime << 32 | a.dwLowDateTime) - made;
@@ -74,7 +89,13 @@ static void names(HANDLE p, DWORD id, const char *path) {
 }
 
 int main(int count, char **given) {
-    if (count > 1 && !strcmp(given[1], "busy")) { HANDLE go = OpenEventA(SYNCHRONIZE, FALSE, "MastSpentEnd"); busy(600); SetEvent(OpenEventA(EVENT_MODIFY_STATE, FALSE, "MastSpentDone")); WaitForSingleObject(go, 20000); return 0; }
+    if (count > 1 && !strcmp(given[1], "busy")) {
+        HANDLE go = OpenEventA(SYNCHRONIZE, FALSE, "MastSpentEnd");
+        busy(600);
+        HANDLE thread = CreateThread(NULL, 0, wait_for_end, go, 0, NULL);
+        SetEvent(OpenEventA(EVENT_MODIFY_STATE, FALSE, "MastSpentDone"));
+        return WaitForSingleObject(thread, 20000);
+    }
     double mine = used(GetCurrentProcess()), own = cycles(GetCurrentProcess());
     busy(500);
     mine = used(GetCurrentProcess()) - mine; own = cycles(GetCurrentProcess()) - own;
@@ -96,8 +117,11 @@ int main(int count, char **given) {
     IS("another's time", its > 300 && its < 3000);
     IS("another's cycles", theirs > 300 && theirs < 10000);
     IS("the same by its number", opened >= theirs);
-    names(p.hProcess, p.dwProcessId, path);
+    HANDLE thread = CreateThread(NULL, 0, wait_for_end, end, 0, NULL);
+    names(p.hProcess, p.dwProcessId, p.dwThreadId, path);
     SetEvent(end);
+    IS("our other thread ended", !WaitForSingleObject(thread, 20000));
+    CloseHandle(thread);
     WaitForSingleObject(p.hProcess, 20000);
     IS("one that ended", used(p.hProcess) >= 0 && cycles(p.hProcess) >= 0);
     printf("spent: %d checks, %d failed\n", checks, failed);
