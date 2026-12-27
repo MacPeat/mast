@@ -238,6 +238,17 @@ static void keys() {
     IS(BCryptImportKeyPair(BCRYPT_RSA_ALG_HANDLE, NULL, BCRYPT_RSAFULLPRIVATE_BLOB, &k2, full.data(), n, 0), 0);
     BCryptDestroyKey(k); BCryptDestroyKey(k2);
 
+    // An ECDSA key that stays in memory. Verify with its public part alone.
+    IS(BCryptOpenAlgorithmProvider(&a, BCRYPT_ECDSA_P256_ALGORITHM, NULL, 0), 0);
+    IS(BCryptGenerateKeyPair(a, &k, 256, 0), 0);
+    IS(BCryptFinalizeKeyPair(k, 0), 0);
+    IS(BCryptSignHash(k, NULL, digest, 32, sign, sizeof sign, &n, 0), 0);
+    IS(n, 64);
+    IS(BCryptExportKey(k, NULL, BCRYPT_ECCPUBLIC_BLOB, blob, sizeof blob, &n, 0), 0);
+    IS(BCryptImportKeyPair(a, NULL, BCRYPT_ECCPUBLIC_BLOB, &k2, blob, n, 0), 0);
+    IS(BCryptVerifySignature(k2, NULL, digest, 32, sign, 64, 0), 0);
+    BCryptDestroyKey(k); BCryptDestroyKey(k2); BCryptCloseAlgorithmProvider(a, 0);
+
     NCRYPT_PROV_HANDLE prov;
     NCRYPT_KEY_HANDLE nk;
     IS(NCryptOpenStorageProvider(&prov, MS_KEY_STORAGE_PROVIDER, 0), 0);

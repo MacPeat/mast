@@ -390,7 +390,7 @@ static uint64_t asked(SecTrustRef trust, uint64_t i) {
 
 // Keys. Their bytes: for RSA the PKCS #1 key, for a curve X9.63's point and, for a private key, its number after it.
 
-static CFDictionaryRef key_facts(uint64_t kind, uint64_t bits) {
+static CFMutableDictionaryRef key_facts(uint64_t kind, uint64_t bits) {
     CFMutableDictionaryRef d = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     int32_t b = (int32_t)bits;
     CFNumberRef n = CFNumberCreate(NULL, kCFNumberSInt32Type, &b);
@@ -607,7 +607,10 @@ uint64_t mast_secure(uint64_t what, uint64_t a, uint64_t b, uint64_t c, uint64_t
         return N(k);
     }
     case 31: {
-        CFDictionaryRef facts = key_facts(a | 1, b);
+        CFMutableDictionaryRef facts = key_facts(a | 1, b);
+        // The older CDSA provider can't make a key in the sandbox. Keep it in memory. ncrypt saves its own named keys.
+        CFDictionarySetValue(facts, kSecAttrIsPermanent, kCFBooleanFalse);
+        CFDictionarySetValue(facts, kSecUseDataProtectionKeychain, kCFBooleanTrue);
         SecKeyRef k = SecKeyCreateRandomKey(facts, NULL);
         CFRelease(facts);
         return N(k);
