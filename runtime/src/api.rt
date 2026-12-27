@@ -424,6 +424,7 @@ pub fn k_base_GetNumaHighestNodeNumber(t: u64, a0: u64) -> u64 { let s = Mac { t
 pub fn k_base_IsWow64Process(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_base::IsWow64Process(&s, a0, a1); finish(&s, m, r) }
 pub fn k_base_Sleep(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_base::Sleep(&s, a0); finish(&s, m, r) }
 pub fn k_base_SleepEx(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_base::SleepEx(&s, a0, a1); finish(&s, m, r) }
+pub fn k_base_BaseGetNamedObjectDirectory(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_base::BaseGetNamedObjectDirectory(&s, a0); finish(&s, m, r) }
 pub fn k_base_CreateEventW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_base::CreateEventW(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn k_base_CreateEventA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_base::CreateEventA(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn k_base_CreateEventExW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::k_base::CreateEventExW(&s, a0, a1, a2, a3); finish(&s, m, r) }
