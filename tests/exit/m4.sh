@@ -11,9 +11,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 downloads=build/downloads
-out=build/tests/exit
+out=build/tests/m4
 rm -rf "$out" && mkdir -p "$out/containers" "$out/apps" "$out/mac" "$out/scripts"
-app=build/Mast.app/Contents/MacOS/Mast
+app=$(dirname "${MAST_FRAMEWORK:-$PWD/build/mast.framework}")/Mast.app/Contents/MacOS/Mast
 failed=0
 fail() { echo "FAIL: $*"; failed=$((failed + 1)); }
 for need in "$downloads/notepadpp/portable/notepad++.exe" "$downloads/putty/putty.exe" "$downloads/7zip/7z-x64.exe"; do

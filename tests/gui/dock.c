@@ -119,6 +119,8 @@ int main(void) {
         ITaskbarList3_Release(t);
     }
 
+    // Before there is a ramp: this window has all of the display too, and would get it, sooner or later than the log's end.
+    maximized();
     WORD ramp[3][256], back[3][256]; HDC dc = GetDC(NULL);
     CHECK(GetDeviceGammaRamp(dc, ramp) && ramp[0][255] >= 0xFF00 && ramp[2][0] == 0, "GetDeviceGammaRamp");
     for (int i = 0; i < 256; i++) ramp[0][i] = ramp[1][i] = ramp[2][i] = (WORD)(i * 200);
@@ -132,7 +134,6 @@ int main(void) {
     SetWindowPos(h, HWND_TOP, 10, 10, 200, 100, 0);
     for (int i = 0; i < 20; i++) { pump(); Sleep(20); }
     DestroyWindow(h);
-    maximized();
     pump();
     Sleep(300);   // the log's last line comes from the main thread
     printf("dock: %d checks, %d failures\n", checks, failures);
