@@ -105,6 +105,12 @@ pub fn start_of<S: Sys>(s: &S, t: u64) -> u64 {
     if t == 0 { 0 } else if peek(t + THREAD_ID) == (s.id() & !3) + 4 { peek(crate::module::nth(s, 0) + crate::module::ENTRY) } else { peek(t + START) }
 }
 
+/// The start address stays with the handle after the thread ends.
+pub fn entry<S: Sys>(s: &S, o: u64) -> u64 {
+    let t = records_of(o);
+    if t == 0 { peek(o + object::THREAD_ENTRY) } else { start_of(s, t) }
+}
+
 fn unlink<S: Sys>(s: &S, t: u64) {
     let mut at = s.t(PROCESS) + THREADS;
     while peek(at) != 0 && peek(at) != t { at = peek(at) + NEXT_THREAD; }
@@ -301,6 +307,7 @@ fn wind_up<S: Sys>(s: &S, code: u64) {
     if s.t(DESCRIPTION) != 0 { give_back(s.t(DESCRIPTION)); s.set_t(DESCRIPTION, 0); }
     poke(o + CODE, code & 0xFFFFFFFF);
     poke(o + SIGNAL, 1);
+    poke(o + object::THREAD_ENTRY, start_of(s, s.thread()));
     poke(o + RECORDS, 0);
     sync::signal(s, o);
 }
