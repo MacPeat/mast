@@ -96,6 +96,34 @@ fn access_of<S: Sys>(s: &S, h: u64, o: u64) -> u64 {
         _ => 0x1F0000,
     }
 }
+/// SystemHandleInformation. Partial: as with GetProcessHandleCount, only the handles of this process.
+/// The object types are Mast's. No address of the host is given out.
+pub fn system_handles<S: Sys>(s: &S, to: u64, room: u64, got: u64) -> Answer {
+    let word = s.word(to);
+    let each = if word == 4 { 16 } else { 24 };
+    // Until one entry fits, only the minimum size is given.
+    let room = room & 0xFFFFFFFF;
+    if room < word + each { s.want32(got, word + each)?; return Ok(INFO_LENGTH_MISMATCH); }
+    let count = crate::k_power::handle_count(s);
+    let need = word + each * count;
+    if room < need { s.want32(got, need)?; return Ok(INFO_LENGTH_MISMATCH); }
+    s.clear(to, need)?;
+    s.w32(to, count)?;
+    let mut at = to + word;
+    for i in 0..s.p(HANDLE_LIMIT) {
+        let (h, o) = object::nth_handle(s, i);
+        if o == 0 { continue; }
+        let flags = object::flags(s, h).unwrap_or(0);
+        s.w16(at, s.id() & !3)?;
+        s.w8(at + 4, peek(o + object::TYPE))?;
+        s.w8(at + 5, (flags & 1) << 1 | (flags & 2) >> 1)?;
+        s.w16(at + 6, h)?;
+        s.w32(at + 8 + word, access_of(s, h, o))?;
+        at += each;
+    }
+    s.want32(got, need)?;
+    Ok(SUCCESS)
+}
 pub fn NtQueryObject<S: Sys>(s: &S, h: u64, class: u64, to: u64, room: u64, got: u64) -> Answer {
     if nt::misplaced(s, to, room, got)? { return Ok(DATATYPE_MISALIGNMENT); }
     let o = match object::any(s, h) { Ok(o) => o, Err(e) => return Ok(e) };
