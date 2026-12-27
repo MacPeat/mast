@@ -36,6 +36,16 @@ grep -q "^absent      user32.dll UserHandleGrantAccess  in blocked.exe$" "$out/c
 grep -q "kernel32.dll GetTickCount64  in helper.dll$" "$out/check/report.txt"
 grep -q "^implemented helper.dll helper  in blocked.exe$" "$out/check/report.txt"
 [ "$code" = 2 ] || { echo "mast check: exit $code, not 2"; exit 1; }
+# Both names of a service without a signature resolve, but the service isn't implemented.
+for kind in x86_64 i686; do
+  "$kind-w64-mingw32-gcc" "$here/check/stubs.c" -lntdll -o "$out/check/stubs.exe"
+  code=0; "$mast" check "$out/check/stubs.exe" > "$out/check/stubs.txt" || code=$?
+  grep -q "^stub        ntdll.dll NtResetWriteWatch  in stubs.exe$" "$out/check/stubs.txt"
+  grep -q "^stub        ntdll.dll ZwResetWriteWatch  in stubs.exe$" "$out/check/stubs.txt"
+  if [ "$kind" = i686 ]; then status=stub; else status=partial; fi
+  grep -q "^$status  *ntdll.dll NtCreateUserProcess  in stubs.exe$" "$out/check/stubs.txt"
+  [ "$code" = 1 ] || { echo "mast check: $kind stubs.exe: exit $code, not 1"; exit 1; }
+done
 code=0; "$mast" check "$out/programs/exits.exe" > /dev/null || code=$?
 [ "$code" -le 1 ] || { echo "mast check: exits.exe is blocked"; exit 1; }
 # A 32-bit one: what only 32-bit programs have counts, and a Visual C++ runtime that isn't there is named for what it is.
