@@ -739,15 +739,17 @@ fn deliver<S: Sys>(s: &S, b: &Buffer<S>, fixed: u64, to: u64, size: u64, got: u6
     Ok(if size < b.size { BUFFER_OVERFLOW } else { SUCCESS })
 }
 fn value_information<S: Sys>(s: &S, v: u64, class: u64, to: u64, size: u64, got: u64) -> Answer {
+    let class = class & 0xFFFFFFFF;
     let name = registry::name_of(v);
     let (kind, data, length) = (peek(v + registry::KIND), peek(v + registry::DATA), peek(v + registry::SIZE));
     let mut b = Buffer::new(s);
-    b.u32(0);
+    // KeyValuePartialInformationAlign64 has no TitleIndex. Its data starts at byte 8.
+    if class != 4 { b.u32(0); }
     b.u32(kind);
     let fixed;
     match class {
         0 => { b.u32(2 * name.count); fixed = 12; b.wide(name); }
-        1 => {
+        1 | 3 => {
             let start = round_up(20 + 2 * name.count, 8);
             b.u32(start);
             b.u32(length);
@@ -757,7 +759,7 @@ fn value_information<S: Sys>(s: &S, v: u64, class: u64, to: u64, size: u64, got:
             while b.size < start { b.byte(0); }
             b.bytes(data, length);
         }
-        2 => { b.u32(length); fixed = 12; b.bytes(data, length); }
+        2 | 4 => { b.u32(length); fixed = b.size; b.bytes(data, length); }
         _ => return Ok(INVALID_PARAMETER),
     }
     deliver(s, &b, fixed, to, size, got)
@@ -767,6 +769,8 @@ pub fn NtQueryValueKey<S: Sys>(s: &S, handle: u64, name: u64, class: u64, to: u6
     match registry::get(k, s.unicode(name)?) { Ok(v) => value_information(s, v, class, to, size, got), Err(e) => Ok(e) }
 }
 pub fn NtEnumerateValueKey<S: Sys>(s: &S, handle: u64, index: u64, class: u64, to: u64, size: u64, got: u64) -> Answer {
+    // Only NtQueryValueKey takes the two Align64 forms.
+    if class & 0xFFFFFFFF > 2 { return Ok(INVALID_PARAMETER); }
     let k = match registry::behind(s, handle, registry::MAY_QUERY) { Ok(k) => k, Err(e) => return Ok(e) };
     match registry::nth_value(k, index) { Ok(v) => value_information(s, v, class, to, size, got), Err(e) => Ok(e) }
 }
