@@ -197,6 +197,9 @@ pub const KEYED_LAST: u64 = 0x1F48;
 pub const KEYED_ALONE: u64 = 0x1F50;
 /// Its shelf of free blocks, or 0, see heap.rt.
 pub const SHELF: u64 = 0x1F58;
+/// The thread's text services manager and input profiles, while someone holds them.
+pub const TEXT_MANAGER: u64 = 0x1F60;
+pub const TEXT_PROFILES: u64 = 0x1F68;
 pub const THREAD_SIZE: u64 = 0x2000;
 
 // The process's.
