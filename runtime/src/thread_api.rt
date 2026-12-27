@@ -303,11 +303,40 @@ pub fn RtlCreateUserThread<S: Sys>(s: &S, process: u64, _security: u64, suspende
         Err(e) => Ok(e),
     }
 }
-/// NtCreateThreadEx: THREAD_CREATE_FLAGS_CREATE_SUSPENDED is 1. Partial: the attribute list is taken and not read.
-pub fn NtCreateThreadEx<S: Sys>(s: &S, out: u64, _access: u64, _attributes: u64, process: u64, start: u64, argument: u64, flags: u64, _zero: u64, size: u64, _reserve: u64, _list: u64) -> Answer {
+/// NtCreateThreadEx: THREAD_CREATE_FLAGS_CREATE_SUSPENDED is 1. Of the attributes, only the CLIENT_ID.
+/// On Windows 11 the 32-bit call gives both numbers whatever the size says. The 64-bit one checks it.
+pub fn NtCreateThreadEx<S: Sys>(s: &S, out: u64, _access: u64, _attributes: u64, process: u64, start: u64, argument: u64, flags: u64, _zero: u64, size: u64, _reserve: u64, list: u64) -> Answer {
     s.span(out, s.word(out), WRITE)?;
+    let w = s.word(list);
+    let (mut client, mut got) = (0u64, 0u64);
+    if list != 0 {
+        // The size in bytes includes itself. Each attribute has a number, a size, a value and a place for the length.
+        let bytes = s.rp(list)?;
+        if bytes < 5 * w || (bytes - w) % (4 * w) != 0 { return Ok(INVALID_PARAMETER); }
+        s.span(list, bytes, READ)?;
+        let mut off = w;
+        while off < bytes {
+            let at = list + off;
+            if s.rp(at)? == 0x10003 {
+                if w == 8 && s.rp(at + w)? != 2 * w { return Ok(INVALID_PARAMETER); }
+                client = s.rp(at + 2 * w)?;
+                got = s.rp(at + 3 * w)?;
+                s.span(client, 2 * w, WRITE)?;
+                if got != 0 { s.span(got, w, WRITE)?; }
+            }
+            off += 4 * w;
+        }
+    }
     match create_in(s, process, size, if flags & 1 != 0 { threads::CREATE_SUSPENDED } else { 0 }, start, argument) {
-        Ok((h, _)) => { crate::layout::set_handle(s, out, h)?; Ok(SUCCESS) }
+        Ok((h, number)) => {
+            crate::layout::set_handle(s, out, h)?;
+            if client != 0 {
+                s.wp(client, number & 0xFFFFF000)?;
+                s.wp(client + w, number)?;
+                s.wantp(got, 2 * w)?;
+            }
+            Ok(SUCCESS)
+        }
         Err(e) => Ok(e),
     }
 }
