@@ -17,6 +17,8 @@ root=$PWD number=${1:?which version, 0.2.0 for example}; shift
 export MAST_VERSION=$number
 [ $# -gt 0 ] || set -- arm64 x86_64
 : "${MAST_IDENTITY:?the signing certificate}"
+# Each build has libraries of its own: a folder that the shell names would be put into both, and is left out of the one it isn't for.
+unset MAST_THIRD_PARTY
 fail() { echo "release-pack.sh: $*" >&2; exit 1; }
 [[ $number =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || fail "a version is like 0.2.0 or 0.2.0-alpha.1"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || fail "there are changes that aren't committed: a release is of a commit"
@@ -92,6 +94,12 @@ for arch in "$@"; do
     ;;
   *) fail "arm64 or x86_64, not $arch" ;;
   esac
+  # What a package without its libraries still does: start, without video, sound of games' videos and controllers.
+  case $arch in arm64) made=build/mast.framework ;; *) made=$root/build/release/x86_64/mast.framework ;; esac
+  for library in libavcodec libgstreamer-1.0 libSDL2 libSDL3 libgnutls libusb; do
+    file=$(find "$made/Versions/A/Libraries/Bundled" -maxdepth 1 -name "$library*.dylib" 2> /dev/null | head -1)
+    [ -n "$file" ] && lipo "$file" -verify_arch "$arch" || fail "$library for $arch isn't in the package"
+  done
   [ ! -e "$to/mast.framework/Versions/A/Bridges/D3DMetal/D3DMetal.framework" ] || fail "Apple's D3DMetal is in the package, which only a person may put there"
   case $arch in arm64) archive arm64 build/mast.framework ;; *) archive x86_64 build/intel/mast.framework ;; esac
 done
