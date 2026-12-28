@@ -5,12 +5,12 @@
 Mast's core has no code that derives from Wine, ReactOS, Microsoft or any other implementation of Windows. These
 rules make that statement one that can be defended. They bind everyone who writes core code, and every tool.
 
-**Work on Wine, Proton or ReactOS doesn't shut anyone out.** It decides which parts of Windows you don't write here.
+**What counts is where the code comes from, not who writes it.** People who work on Wine, Proton or ReactOS are welcome in all of Mast.
 
 | At a glance | |
 | --- | --- |
 | **Who** | Everyone who writes core code, people and language models alike |
-| **If you worked on Wine** | You say on what, and write no Windows functions of the same part. The rest is open to you |
+| **If you work on Wine** | You can write any part of Mast. None of the code may come from Wine |
 | **May use** | Microsoft's public documentation, public standards, and what programs do when they run |
 | **May not use** | Wine, ReactOS, Microsoft's source or its disassembled programs, or anything made from them |
 | **What is kept** | A row in [PROVENANCE.md](PROVENANCE.md) for every function, attestations, and scans |
@@ -18,39 +18,22 @@ rules make that statement one that can be defended. They bind everyone who write
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/docs/cleanroom-fence-dark.svg">
-  <img src="assets/docs/cleanroom-fence-light.svg" width="100%" alt="Two kinds of work with a fence between them. Windows' functions, in runtime, signatures and bridges: whoever writes them signs, and names the parts of Wine or ReactOS that they worked on, which others write here. Everything else, which is open to everyone: the translator, the Mac's side, the app, tests, docs, tools and the graphics engines. The same sources are permitted on both sides. Below: what may be used, such as Microsoft's public pages and standards, and what may not, such as Wine, ReactOS, Microsoft's source and the text of the SDK's headers.">
+  <img src="assets/docs/cleanroom-fence-light.svg" width="100%" alt="What Mast's code may come from, and what not. Everyone may write every part, also people who work on Wine or ReactOS. What may be used, such as Microsoft's public pages and standards, and what may not, such as Wine, ReactOS, Microsoft's source and the text of the SDK's headers.">
 </picture>
 
-**On this page:** [Who may write what](#who-may-write-what) · [Sources](#sources) · [How the work is done](#how-the-work-is-done) · [The attestation](#the-attestation)
+**On this page:** [Who may write code](#who-may-write-code) · [Sources](#sources) · [How the work is done](#how-the-work-is-done) · [The attestation](#the-attestation)
 
-## Who may write what
+## Who may write code
 
-| Part | Open to | To sign |
-| --- | --- | --- |
-| **Windows' functions**: `runtime/`, `signatures/`, `bridges/` | Everyone, but for the parts that they worked on in Wine, Proton, CrossOver, ReactOS or a project based on them | [The attestation](#the-attestation), once, and kept up to date |
-| **The translator and the Mac's side**: `cpu/`, `host/` | Everyone | Nothing |
-| **All else**: the app, tests, docs, tools, the graphics engines | Everyone | Nothing |
+**Everyone, in every part of Mast.** Also if you work on Wine, Proton, CrossOver or ReactOS, and also on the same part that you know from there.
+The rule is about the code, not about you:
 
-- **The sources below are the same for everyone**, in `cpu/` and `host/` too. Nothing is copied or rewritten from Wine, its Mac driver included.
-- **What a change does counts, not its folder.** If a change in `cpu/` or `host/` has to do what Windows does, such as fill one of its
-  structures, that piece follows the first row.
-- **"Worked on"** means that you wrote or reviewed code of that part, or read its source.
-- **A part** is a DLL or a subject, whichever is larger: sockets, the registry, the loader, DirectInput. If you aren't sure, ask in the issue
-  before you write.
-- **Later work on Wine** doesn't take back what you wrote here. Add it to your attestation before your next change. From then on others write
-  that part here, also where the code was yours.
-- **Whoever has read Microsoft's unpublished source** writes nothing of the first row.
+- **No code comes from them.** Nothing is copied, translated, reworded or rebuilt from their source, in any part of the core.
+- **Write from the [permitted sources](#sources)**, and name the page in the function's row. If all you have for something is how Wine does it, find
+  out what Windows does, from its pages or from a program that shows it, and start there.
+- **Work here doesn't bind you elsewhere.** You can go on with Wine or Proton, before, after and at the same time.
 
-### Helping with a part that you know from Wine
-
-You can still move it forward, and someone else writes the code:
-
-- A test program that shows what goes wrong, and what the same program does on Windows.
-- A description of what Windows does, from Microsoft's public pages, which you name, or from running programs on Windows.
-- Reports, logs, and trying the change when it is there.
-
-Leave out what you know only from the source: how Wine does it, its names, its structure and its comments. Whoever writes the code
-asks about what Windows does, never about how Wine does it.
+The same goes for Microsoft's source, leaked or licensed. Whoever has read that leaves Windows' functions to others.
 
 ## Sources
 
@@ -88,17 +71,15 @@ asks about what Windows does, never about how Wine does it.
 
 ## How the work is done
 
-1. **A fence for each part.** Nobody writes a Windows function here in a part that they worked on in Wine, ReactOS or a project
-   based on them. Its authors attest that, and name such work, with the text below. The graphics engines' code faces Wine: whoever
-   works on that and wants to write Windows' functions too names it as well. Each pull request says again that it comes from
-   the permitted sources.
+1. **The code counts.** Everyone may write every part. Whoever sends a change says that none of it comes from Wine, ReactOS or
+   Microsoft's source, once for Windows' functions with the text below, and with each pull request.
 2. **Provenance.** Every exported function has a row in [PROVENANCE.md](PROVENANCE.md): the pages it was written
    from, and the tests that check it. A change without its row is not merged.
 3. **Facts, not expression.** Numbers of system services, layouts, error codes and behaviour are facts, and may
    be recorded. The code is always Mast's own.
 4. **Machines.** A language model may have learned from what is forbidden here. What it writes is not trusted: a
    person reviews it against the documentation, and it is scanned like the rest.
-5. **Scans.** Someone who writes none of Windows' functions compares each change with Wine and ReactOS by a tool, and reports
+5. **Scans.** Someone other than its author compares each change with Wine and ReactOS by a tool, and reports
    that there is a match, never the source. What matches is written anew from the documentation.
 6. **Bridges are apart.** They are in repositories and libraries of their own, with their own licences. Core code
    includes no header of a bridge but `mbi.h`, which is Mast's.
@@ -113,18 +94,13 @@ taken from elsewhere keeps its licence and its notices.
 
 ## The attestation
 
-Whoever writes Windows' functions adds a signed file to `attestations/`, once, with this text:
+Whoever writes Windows' functions (`runtime/`, `signatures/`, `bridges/`) adds a signed file to `attestations/`, once, with this text:
 
-> I have read CLEANROOM.md. I have not read the source of Wine, Proton, CrossOver, ReactOS or a project based on them, or
-> Microsoft's unpublished source, for what I write here. Everything I submit comes from the permitted sources, and I name
-> them in PROVENANCE.md.
->
-> I have worked on these parts of such projects, and write no Windows functions of the same parts here: *none, or a list with
-> the project, the part and the year*.
->
-> I add to this list before I send a change that comes after such work.
+> I have read CLEANROOM.md. Nothing that I submit is copied or derived from the source of Wine, Proton, CrossOver, ReactOS or a
+> project based on them, or from Microsoft's unpublished source. Everything comes from the permitted sources, and I name them in
+> PROVENANCE.md.
 
-Files that were signed with the text before 28 December 2026 stay good: they say that there was no such work. If that changes, sign this one.
+Files that were signed with an earlier text stay good.
 
 ---
 

@@ -14,9 +14,8 @@
 ## Three rules
 
 1. **Clean room.** Read [CLEANROOM.md](CLEANROOM.md) before you write code of the core (`runtime/`, `cpu/`, `signatures/`, `host/`, `bridges/`). It comes from
-   Microsoft's public documentation, public standards, and what programs do when they run, never from Wine or ReactOS. **If you have worked on
-   Wine, Proton or ReactOS, you are welcome:** say on what, and leave Windows' functions of the same part to others.
-   [Who may write what](CLEANROOM.md#who-may-write-what) has it in a table.
+   Microsoft's public documentation, public standards, and what programs do when they run, never from the source of Wine or ReactOS. **If you
+   work on Wine, Proton or ReactOS, you are welcome in all of Mast,** also in the part that you know from there. Only the code can't come from it.
 2. **Programs stay whole.** Mast runs them as they are. A change that patches a program or gets around a protection can't be taken.
 3. **Your work, under Mast's licence.** What you send is yours to give, and comes under [AGPL-3.0 only](LICENSE), as the rest is. Code by others keeps
    its licence and gets a row in [Third-party licensing](third_party_licensing.md).
