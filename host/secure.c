@@ -14,6 +14,7 @@
 #include <netdb.h>
 #include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,11 +52,65 @@ static int setting(SecCertificateRef c, SecTrustSettingsDomain of) {
     if (all) CFRelease(all);
     return r;
 }
+// The Mac's own roots. SecTrustCopyAnchorCertificates asks a service of macOS, and a program with a TLS of its own that gets no root
+// trusts no server at all. So if it has none twice, they come from the file that macOS keeps them in, which has the same: of the
+// certificates in there, those that name themselves as issuer. MAST_ROOTS is for tests: with "file" the service has none, with "late"
+// there are none at all the first time. What went wrong is said, for a report.
+static CFArrayRef roots_of_file(void) {
+    int fd = open("/System/Library/Keychains/SystemRootCertificates.keychain", O_RDONLY | O_CLOEXEC);
+    struct stat s;
+    if (fd < 0) return NULL;
+    size_t size = fstat(fd, &s) || s.st_size <= 0 || s.st_size > 64 << 20 ? 0 : (size_t)s.st_size;
+    uint8_t *all = size ? malloc(size) : NULL;
+    ssize_t got = all ? pread(fd, all, size, 0) : 0;
+    close(fd);
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    // Each is there as it is: a sequence with a size of two bytes that starts with a sequence.
+    for (size_t i = 0, n = got > 0 ? (size_t)got : 0; i + 5 < n; i++) {
+        if (all[i] != 0x30 || all[i + 1] != 0x82 || all[i + 4] != 0x30) continue;
+        size_t whole = 4 + ((size_t)all[i + 2] << 8 | all[i + 3]);
+        if (whole > n - i) continue;
+        CFDataRef d = CFDataCreate(NULL, all + i, (CFIndex)whole);
+        SecCertificateRef c = SecCertificateCreateWithData(NULL, d);
+        CFRelease(d);
+        if (!c) continue;
+        CFDataRef subject = SecCertificateCopyNormalizedSubjectSequence(c), issuer = SecCertificateCopyNormalizedIssuerSequence(c);
+        if (subject && issuer && CFEqual(subject, issuer)) CFArrayAppendValue(list, c);
+        if (subject) CFRelease(subject);
+        if (issuer) CFRelease(issuer);
+        CFRelease(c);
+        i += whole - 1;
+    }
+    free(all);
+    return list;
+}
+static OSStatus own_roots(CFArrayRef *out) {
+    static atomic_int asked;
+    const char *test = getenv("MAST_ROOTS");
+    if (test && !strcmp(test, "late") && !atomic_fetch_add(&asked, 1)) { *out = NULL; return errSecNotAvailable; }
+    OSStatus e = errSecNotAvailable;
+    for (int i = 0; i < 2 && !(test && !strcmp(test, "file")); i++) {
+        *out = NULL;
+        e = SecTrustCopyAnchorCertificates(out);
+        if (!e && *out && CFArrayGetCount(*out)) {
+            if (getenv("MAST_WATCH")) fprintf(stderr, "mast: %ld root certificates of this Mac\n", (long)CFArrayGetCount(*out));
+            return 0;
+        }
+        if (*out) CFRelease(*out);
+    }
+    *out = roots_of_file();
+    long n = *out ? (long)CFArrayGetCount(*out) : 0;
+    fprintf(stderr, "mast: macOS gave no root certificates (error %d), its file has %ld\n", (int)e, n);
+    if (n) return 0;
+    if (*out) CFRelease(*out);
+    *out = NULL;
+    return e ? e : errSecNotAvailable;
+}
 // The certificates that the Mac trusts as roots: its own 0, and those of the settings of the user 1 and the administrator 2. Those that
 // somebody set to "Never Trust" are in none, though the Mac's functions list them: a program with a TLS of its own trusts what it gets.
 OSStatus mast_trusted(uint64_t from, CFArrayRef *out) {
     CFArrayRef all = NULL;
-    OSStatus e = from == 0 ? SecTrustCopyAnchorCertificates(&all) : SecTrustSettingsCopyCertificates((SecTrustSettingsDomain)(from - 1), &all);
+    OSStatus e = from == 0 ? own_roots(&all) : SecTrustSettingsCopyCertificates((SecTrustSettingsDomain)(from - 1), &all);
     *out = NULL;
     if (e || !all) return e;
     // Most people have set nothing, and asking for each certificate takes long.
@@ -184,9 +239,6 @@ static uint64_t untrusted(SecTrustRef trust) {
     return r;
 }
 
-// Revocation. The Mac asks with OCSP and has a list of its own, but many authorities have only the lists of RFC 5280
-// now, whose places the certificates name. Those are fetched here by plain HTTP, as they are signed themselves.
-
 // Microsoft Root Authority of 1997 has no basic constraints, and no identifier of its key, so that the Mac makes no chain with it.
 // Whether a certificate is signed by it, sha1WithRSAEncryption or by its older number 1.3.14.3.2.29, is looked at here. If it is the one to trust, what it signed stands
 // for it with the Mac, which judges all below.
@@ -260,134 +312,6 @@ static void join(verdict *v, int trusted) {
     if (root) CFRelease(root);
     if (chain) CFRelease(chain);
 }
-// The first http address of the list's places: DistributionPoint, its name, fullName, a URI.
-static int place(der points, char *to, size_t room) {
-    der point, name, full, uri;
-    for (const uint8_t *p = points.at; next(p, points.end, &point); p = point.end) {
-        if (!next(point.at, point.end, &name) || name.tag != 0xA0 || !next(name.at, name.end, &full) || full.tag != 0xA0) continue;
-        for (const uint8_t *q = full.at; next(q, full.end, &uri); q = uri.end) {
-            size_t n = (size_t)(uri.end - uri.at);
-            if (uri.tag == 0x86 && n > 7 && n < room && !memcmp(uri.at, "http://", 7)) { memcpy(to, uri.at, n); to[n] = 0; return 1; }
-        }
-    }
-    return 0;
-}
-static SecKeyAlgorithm message(der oid) {
-    static const struct { const char *oid; size_t n; const SecKeyAlgorithm *how; } known[] = {
-        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x05", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA1 },
-        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x0B", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256 },
-        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x0C", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA384 },
-        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x0D", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA512 },
-        { "\x2A\x86\x48\xCE\x3D\x04\x03\x02", 8, &kSecKeyAlgorithmECDSASignatureMessageX962SHA256 },
-        { "\x2A\x86\x48\xCE\x3D\x04\x03\x03", 8, &kSecKeyAlgorithmECDSASignatureMessageX962SHA384 },
-        { "\x2A\x86\x48\xCE\x3D\x04\x03\x04", 8, &kSecKeyAlgorithmECDSASignatureMessageX962SHA512 },
-    };
-    for (size_t i = 0; i < sizeof known / sizeof *known; i++) if (is(oid, known[i].oid, known[i].n)) return *known[i].how;
-    return NULL;
-}
-static time_t when(der d) {
-    struct tm t = { 0 };
-    char s[20] = { 0 };
-    size_t n = (size_t)(d.end - d.at);
-    if (n < 13 || n > 15) return 0;
-    memcpy(s, d.at, n);
-    return strptime(s, d.tag == 0x18 ? "%Y%m%d%H%M%SZ" : "%y%m%d%H%M%SZ", &t) ? timegm(&t) : 0;
-}
-// What a list says of a certificate's number: 0 good, 1 revoked, 2 if the list doesn't count: another's, too old, not
-// signed by `issuer`, or with a critical extension that this doesn't know.
-static uint64_t listed(const uint8_t *p, size_t size, const char *address, SecKeyRef issuer, der number, int authority) {
-    der whole, list, how, signature, d, revoked = { 0 }, oid, e;
-    if (!next(p, p + size, &whole) || !next(whole.at, whole.end, &list) || !next(list.end, whole.end, &how) || !next(how.at, how.end, &oid)
-        || !next(how.end, whole.end, &signature) || signature.tag != 3 || signature.end - signature.at < 2) return 2;
-    SecKeyAlgorithm algorithm = message(oid);
-    if (!algorithm) return 2;
-    CFDataRef text = CFDataCreateWithBytesNoCopy(NULL, list.start, list.end - list.start, kCFAllocatorNull);
-    CFDataRef sign = CFDataCreateWithBytesNoCopy(NULL, signature.at + 1, signature.end - signature.at - 1, kCFAllocatorNull);
-    int good = SecKeyVerifySignature(issuer, algorithm, text, sign, NULL);
-    CFRelease(text);
-    CFRelease(sign);
-    if (!good || !next(list.at, list.end, &d)) return 2;
-    if (d.tag == 2 && !next(d.end, list.end, &d)) return 2;                                   // the version, then the algorithm
-    if (!next(d.end, list.end, &d) || !next(d.end, list.end, &d)) return 2;                   // the issuer, and when it was made
-    if (!next(d.end, list.end, &d) || (d.tag != 0x17 && d.tag != 0x18) || when(d) < time(NULL)) return 2;
-    const uint8_t *at = d.end;
-    if (next(at, list.end, &d) && d.tag == 0x30) { revoked = d; at = d.end; }
-    if (next(at, list.end, &d) && d.tag == 0xA0) {
-        if (!next(d.at, d.end, &d)) return 2;
-        for (at = d.at; next(at, d.end, &e); at = e.end) {
-            der critical;
-            if (!next(e.at, e.end, &oid) || !next(oid.end, e.end, &critical) || critical.tag != 1 || !*critical.at) continue;
-            // issuingDistributionPoint: the list is a part: of one place, or only for authorities or for the others.
-            der whom, f;
-            if (!is(oid, "\x55\x1D\x1C", 3) || !next(critical.end, e.end, &whom) || !next(whom.at, whom.end, &whom)) return 2;
-            for (const uint8_t *q = whom.at; next(q, whom.end, &f); q = f.end) {
-                int yes = f.at < f.end && *f.at;
-                if (f.tag == 0xA0 ? !memmem(f.at, (size_t)(f.end - f.at), address, strlen(address)) : f.tag == 0x81 ? yes && authority
-                    : f.tag == 0x82 ? yes && !authority : f.tag != 0x84 || yes) return 2;
-            }
-        }
-    }
-    size_t n = (size_t)(number.end - number.at);
-    if (revoked.tag) for (at = revoked.at; next(at, revoked.end, &e); at = e.end)
-        if (next(e.at, e.end, &d) && (size_t)(d.end - d.at) == n && !memcmp(d.at, number.at, n)) return 1;
-    return 0;
-}
-// Whether a certificate was revoked by its issuer: 0 no, 1 yes, 2 that can't be found out.
-static uint64_t revoked(SecCertificateRef c, SecCertificateRef by) {
-    char address[1024];
-    der number, extensions, points;
-    CFDataRef d = SecCertificateCopyData(c);
-    const uint8_t *p = CFDataGetBytePtr(d);
-    uint64_t r = 2;
-    SecKeyRef issuer = SecCertificateCopyKey(by);
-    if (issuer && parts(p, p + CFDataGetLength(d), &number, &extensions) && extension(extensions, "\x55\x1D\x1F", 3, &points) && place(points, address, sizeof address)) {
-        // basicConstraints says whether the certificate is an authority's.
-        der basic, flag;
-        int authority = extension(extensions, "\x55\x1D\x13", 3, &basic) && next(basic.at, basic.end, &flag) && flag.tag == 1 && *flag.at;
-        pthread_mutex_lock(&lists);
-        for (int i = 0; i < 16 && r == 2; i++) if (kept[i].address && !strcmp(kept[i].address, address)) r = listed(kept[i].body, kept[i].size, address, issuer, number, authority);
-        pthread_mutex_unlock(&lists);
-        size_t size;
-        uint8_t *body = r == 2 ? fetch(address, &size) : NULL;
-        if (body) {
-            r = listed(body, size, address, issuer, number, authority);
-            keep(address, body, size);
-        }
-    }
-    if (issuer) CFRelease(issuer);
-    CFRelease(d);
-    return r;
-}
-// Asks for the certificate `i` of a chain: the authority's list first, then the Mac. 3 if no one is above it.
-static uint64_t asked(SecTrustRef trust, uint64_t i) {
-    CFArrayRef chain = trust ? SecTrustCopyCertificateChain(trust) : NULL;
-    if (!chain) return 2;
-    uint64_t r = 3;
-    if ((CFIndex)i + 1 < CFArrayGetCount(chain)) {
-        SecCertificateRef c = (SecCertificateRef)CFArrayGetValueAtIndex(chain, (CFIndex)i), by = (SecCertificateRef)CFArrayGetValueAtIndex(chain, (CFIndex)i + 1);
-        r = revoked(c, by);
-        if (r == 2) {
-            const void *two[2] = { c, by };
-            CFArrayRef pair = CFArrayCreate(NULL, two, 2, &kCFTypeArrayCallBacks), top = CFArrayCreate(NULL, two + 1, 1, &kCFTypeArrayCallBacks);
-            SecPolicyRef policy = SecPolicyCreateRevocation(kSecRevocationUseAnyAvailableMethod | kSecRevocationRequirePositiveResponse);
-            SecTrustRef t = NULL;
-            CFErrorRef why = NULL;
-            if (!SecTrustCreateWithCertificates(pair, policy, &t)) {
-                SecTrustSetAnchorCertificates(t, top);
-                if (SecTrustEvaluateWithError(t, &why)) r = 0;
-                else if (why && CFErrorGetCode(why) == errSecCertificateRevoked) r = 1;
-            }
-            if (why) CFRelease(why);
-            if (t) CFRelease(t);
-            CFRelease(policy);
-            CFRelease(pair);
-            CFRelease(top);
-        }
-    }
-    CFRelease(chain);
-    return r;
-}
-
 // Keys. Their bytes: for RSA the PKCS #1 key, for a curve X9.63's point and, for a private key, its number after it.
 
 static CFDictionaryRef key_facts(uint64_t kind, uint64_t bits) {

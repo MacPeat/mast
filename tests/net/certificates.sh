@@ -4,7 +4,8 @@
 #
 # tests/net/certificates.sh FOLDER PORT: an authority that nobody trusts and the certificates of tests/net/server.py: "good"
 # for 127.0.0.1, "other" for another name, "expired" for 127.0.0.1 in the past, and "lone", which says that who issued it
-# is at PORT. For clients, as .pfx files with the password "test": "client", "curve" of a second authority below the first, whose
+# is at PORT. "listed", "revoked" and "unlisted" say that their authority's list of revoked ones is there, which has "revoked" and which for
+# "unlisted" isn't there; each comes with the authority. For clients, as .pfx files with the password "test": "client", "curve" of a second authority below the first, whose
 # certificate is with it, and "stranger".
 set -euo pipefail
 cd "$1"
@@ -20,6 +21,7 @@ serial = serial
 certificate = ca.pem
 private_key = ca.key
 default_md = sha256
+default_crl_days = 30
 policy = any
 [any]
 commonName = supplied
@@ -55,3 +57,14 @@ $openssl req -x509 -newkey rsa:2048 -nodes -keyout stranger.key -out stranger.pe
 $openssl pkcs12 -export -inkey client.key -in client.pem -passout pass:test -out client.pfx
 $openssl pkcs12 -export -inkey curve.key -in curve.pem -certfile middle.pem -passout pass:test -out curve.pfx
 $openssl pkcs12 -export -inkey stranger.key -in stranger.pem -passout pass:test -out stranger.pfx
+
+for name in listed revoked unlisted; do
+  $openssl req -new -newkey rsa:2048 -nodes -keyout $name.key -out $name.csr -subj "/CN=$name" 2>/dev/null
+  [ $name = unlisted ] && place=none.crl || place=list.crl
+  printf "subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\ncrlDistributionPoints=URI:http://127.0.0.1:$2/$place\n" > $name.ext
+  sign $name
+done
+$openssl ca -config ca.conf -revoke revoked.pem 2>/dev/null
+$openssl ca -config ca.conf -gencrl -out list.pem 2>/dev/null
+$openssl crl -in list.pem -outform der -out list.crl
+for name in listed revoked unlisted; do cat ca.pem >> $name.pem; done

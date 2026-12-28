@@ -410,12 +410,13 @@ pub fn store_of<S: Sys>(s: &S, h: u64) -> Option<u64> {
     while st != 0 { if st == h && peek(st + S_MAGIC) == STORE_MAGIC { return Some(st); } st = peek(st + S_NEXT); }
     None
 }
-/// The first certificate of a store: the Mac's roots for ROOT, read once.
+/// The first certificate of a store: the Mac's roots for ROOT, read once. If the Mac had none, the next that asks looks again, or the
+/// program would trust no server until it ends.
 pub fn first_of<S: Sys>(s: &S, st: u64) -> u64 {
     if peek(st + S_ROOTS) == 0 { return peek(st + S_FIRST); }
     if s.p(ROOTS_READ) == 0 {
-        s.set_p(ROOTS_READ, 1);
         let (all, size) = s.root_certificates();
+        if size != 0 { s.set_p(ROOTS_READ, 1); }
         let mut at = 0u64;
         let mut last = 0u64;
         while at + 4 <= size {

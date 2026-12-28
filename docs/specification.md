@@ -963,6 +963,9 @@ Schannel (`sspi.rt`, `host/tls.c`) is on GnuTLS, which the framework brings, as 
 trust. Certificates of the program's own, with their keys, come from its stores, for a client and for a server
 (`AcceptSecurityContext`). `tests/system/security.sh` has both versions against OpenSSL's server and client, in both widths.
 
+Programs with a TLS of their own take the roots from the store `ROOT`, which has the Mac's. If macOS gives none, they come from
+`/System/Library/Keychains/SystemRootCertificates.keychain`, a line in the log says so, and an empty list is never kept.
+
 > [!NOTE]
 > **Not there**: DTLS,
 > renegotiation and resumed sessions.
@@ -976,6 +979,9 @@ and has its place on the connection from the moment that it is chosen. WebSocket
 gives; Negotiate is NTLM, as there is no Kerberos. FTP is WinINet's (`ftp.cpp`); its data connections are always opened from this
 side. `tests/net/run.sh` has all of it against servers that it starts on localhost, in both widths, and the specifications' own
 examples of NTLMv2 and HPACK.
+
+If a program asks WinHTTP whether a server's certificate was revoked, Mast asks as it does for crypt32's chains (`host/issuers.h`): the
+authority's list first, then the Mac. The Mac alone knows no such lists, and many authorities have nothing else now.
 
 > [!NOTE]
 > **Not there**: HTTP/3, FTPS, automatic chunking, WinINet's WebSocket functions, which have no public

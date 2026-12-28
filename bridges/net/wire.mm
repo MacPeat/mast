@@ -77,7 +77,6 @@ DWORD check_trust(void *given, const std::string &host, bool revocation, bool fe
     auto trust = static_cast<SecTrustRef>(const_cast<void *>(CFRetain(given)));
     NSMutableArray *policies = [NSMutableArray array];
     [policies addObject:CFBridgingRelease(SecPolicyCreateSSL(true, (__bridge CFStringRef) @(host.c_str())))];
-    if (revocation) [policies addObject:CFBridgingRelease(SecPolicyCreateRevocation(kSecRevocationUseAnyAvailableMethod | kSecRevocationRequirePositiveResponse))];
     SecTrustSetPolicies(trust, (__bridge CFArrayRef)policies);
     CFErrorRef error = nullptr;
     auto judged = [&] { if (error) { CFRelease(error); error = nullptr; } return SecTrustEvaluateWithError(trust, &error); };
@@ -112,13 +111,24 @@ DWORD check_trust(void *given, const std::string &host, bool revocation, bool fe
         NSData *der = CFBridgingRelease(SecCertificateCopyData((__bridge SecCertificateRef)chain[i]));
         above.emplace_back(static_cast<const char *>(der.bytes), der.length);
     }
+    // What was revoked, of all but the root. The Mac alone finds that out only for authorities that answer OCSP, which many don't any more,
+    // so their lists are looked at too. A chain that ends too early has a last certificate that nobody can be asked about.
+    DWORD wrong = 0;
+    if (revocation) {
+        for (NSUInteger i = 0; i + 1 < chain.count; i++) {
+            auto r = issuers::asked(trust, i);
+            if (r == 1) wrong |= WRONG_REVOKED;
+            else if (r == 2) wrong |= WRONG_REVOCATION;
+        }
+        auto last = (__bridge SecCertificateRef)chain.lastObject;
+        if (!last || (!good && !issuers::is_issuer(last, last))) wrong |= WRONG_REVOCATION;
+    }
     // All that is wrong, not only the worst of it, as a program may ignore one thing and not another. So whatever isn't known here
     // counts as an authority that isn't known, also beside a wrong name or date: AnchorTrusted, MissingIntermediate for a chain
     // that ends too early, a weak key, and what only Apple asks of a certificate, such as how long it may last.
-    DWORD wrong = 0;
     NSDictionary *result = good ? nil : CFBridgingRelease(SecTrustCopyResult(trust));
     CFRelease(trust);
-    if (good) return 0;
+    if (good) return wrong;
     NSArray *details = result[@"TrustResultDetails"];
     if ([details isKindOfClass:NSArray.class]) for (NSDictionary *d in details) for (NSString *k in d) {
         if ([k isEqual:@"StatusCodes"]) continue;               // the same as numbers
