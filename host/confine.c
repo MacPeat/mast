@@ -13,6 +13,7 @@
 
 #include <Security/Security.h>
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -100,8 +101,8 @@ static void granted(Text *t, const char *container) {
 char mast_own_container[PATH_MAX];
 
 // How much of a program's path is the folder that it sees as D:, with the slash. That is its own folder, but for one that only holds
-// programs, as Binaries/Win64: what the game reads lies beside that, and it asks for it as `..`. It is never the user's home, one of the
-// folders there, or a whole disk.
+// programs, as Binaries/Win64: what the game reads lies beside that, and it asks for it as `..`. For a game that a store installed it is the
+// folder that the store made. It is never the user's home, one of the folders there, or a whole disk.
 static int is_code(const char *name, size_t size) {
     static const char *const names[] = { "binaries", "bin", "bin32", "bin64", "win32", "win64", "win_x86", "win_x64", "x86", "x64", "wingdk", "system" };
     for (size_t i = 0; i < sizeof names / sizeof *names; i++) if (strlen(names[i]) == size && !strncasecmp(names[i], name, size)) return 1;
@@ -126,6 +127,24 @@ static size_t above(const char *path, size_t size) { // the folder over the one 
     while (size && path[size - 1] != '/') size--;
     return of_one(path, size);
 }
+// Whether a store installed a game into this folder: GOG leaves goggame-NUMBER.info there, and Epic a folder .egstore.
+static int installed_here(const char *path, size_t size) {
+    char at[PATH_MAX];
+    struct stat st;
+    if (size + 9 > sizeof at) return 0;
+    snprintf(at, sizeof at, "%.*s.egstore", (int)size, path);
+    if (!stat(at, &st) && S_ISDIR(st.st_mode)) return 1;
+    at[size] = 0;
+    DIR *d = opendir(at);
+    if (!d) return 0;
+    int is = 0;
+    for (struct dirent *e; !is && (e = readdir(d));) {
+        size_t n = strlen(e->d_name);
+        is = n > 13 && !strncasecmp(e->d_name, "goggame-", 8) && !strcasecmp(e->d_name + n - 5, ".info");
+    }
+    closedir(d);
+    return is;
+}
 static size_t root_of(const char *program) {
     const char *slash = strrchr(program, '/');
     if (!slash) return 0;
@@ -149,7 +168,11 @@ static size_t root_of(const char *program) {
         snprintf(engine, sizeof engine, "%.*sEngine", (int)up, program);
         if (!stat(engine, &st) && S_ISDIR(st.st_mode)) size = up;
     }
-    return size;
+    // Mafia II has its program in `pc` and what it reads in `EDIT` beside that, metalsharp/mast#14: a name says little, but the store knows
+    // which folder is the game's.
+    size_t at = (size_t)(slash - program) + 1;
+    for (int i = 0; i < 5 && at && !installed_here(program, at); i++) at = above(program, at);
+    return at && at < size && installed_here(program, at) ? at : size;
 }
 
 // For host/addons.m and runtime/src/launch.rt, in the process that starts a program.

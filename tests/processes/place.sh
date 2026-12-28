@@ -22,6 +22,12 @@ try three/Game/Binaries three/Game/TransGame/data 'D:\Binaries\place.exe D:\Bina
 try three2/Game/Binaries/Win32 three2/Game/UTGame/data 'D:\Binaries\Win32\place.exe D:\Binaries\Win32 there' '..\..\UTGame\data'
 try four/Shooter/Binaries/Win64 four/Engine/data 'D:\Shooter\Binaries\Win64\place.exe D:\Shooter\Binaries\Win64 there' '..\..\..\Engine\data'
 try alone/Shooter/Binaries/Win64 alone/Shooter/Content/data 'D:\Binaries\Win64\place.exe D:\Binaries\Win64 there' '..\..\Content\data'
+# A game of a store's, whose program is in a folder with a name of its own: by GOG's file, by Epic's folder, and without either.
+mkdir -p "$out"/{gog,boxedgog}/Game "$out/epic/Game/.egstore"; touch "$out"/{gog,boxedgog}/Game/goggame-1234567890.info
+try gog/Game/pc gog/Game/EDIT/tables/data 'D:\pc\place.exe D:\pc there | D:\pc\place.exe D:\pc there' '..\EDIT\tables\data' child
+try epic/Game/Shipping/One epic/Game/Data/data 'D:\Shipping\One\place.exe D:\Shipping\One there' '..\..\Data\data'
+try none/Game/pc none/Game/pc/data 'D:\place.exe D:\ there' data
+MAST_SANDBOX=on try boxedgog/Game/pc boxedgog/Game/EDIT/data 'D:\pc\place.exe D:\pc there | D:\pc\place.exe D:\pc there' '..\EDIT\data' child
 MAST_SANDBOX=on try boxed/Game/bin boxed/Game/share/data 'D:\bin\place.exe D:\bin there' '..\share\data'
 # The home folder's rule by the function itself: no program runs with another HOME, as macOS asks about its Keychain then.
 cat > "$out/root.c" <<'C'
