@@ -154,3 +154,15 @@ pub fn MastRt_41<S: Sys>(s: &S, at: u64) -> Answer { crate::winthin::call(s, 41,
 pub fn MastRt_42<S: Sys>(s: &S, at: u64) -> Answer { crate::winthin::call(s, 42, at) }
 pub fn MastRt_43<S: Sys>(s: &S, at: u64) -> Answer { crate::winthin::call(s, 43, at) }
 pub fn MastRt_44<S: Sys>(s: &S, at: u64) -> Answer { crate::winthin::call(s, 44, at) }
+/// A method of a proxy's interface: its number is in ecx, see `proxy`. It takes its arguments off the stack, however many they are, of
+/// which the stub takes one: the address to return to goes before the last of them.
+pub fn MastProxy_Call<S: Sys>(s: &S, at: u64) -> Answer {
+    let number = s.t(RCX) & 0xFFFFFFFF;
+    let info = crate::proxy::method_info(s, slot(s, at, 0)?)?;
+    let (value, size) = crate::ndr::called(s, info, number, at)?;
+    let top = s.t(RSP);
+    let back = s.r32(top)?;
+    s.w32(top + size - 4, back)?;
+    s.set_t(RSP, top + size - 4);
+    Ok(value)
+}

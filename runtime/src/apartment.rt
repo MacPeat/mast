@@ -5,8 +5,8 @@
 //!
 //! A thread that CoInitializeEx puts in a single-threaded apartment is that apartment; the others that called it
 //! share the multithreaded one, and a thread that didn't call it is in that one too while it exists, as Microsoft's
-//! pages say. Objects are called straight, whichever apartment they are from: see `marshal`. What a program does
-//! ask to run in an apartment, IContextCallback's ContextCallback, goes there: to a window of the thread's that
+//! pages say. A process's own objects are called straight, whichever apartment they are from: see `marshal`. A call from another
+//! process runs in the object's, see `remote`. What a program does ask to run in an apartment, IContextCallback's ContextCallback, goes there: to a window of the thread's that
 //! Mast makes, as a message. The multithreaded apartment has no threads of its own here, so a call into it runs on
 //! the thread that asks.
 
@@ -73,6 +73,17 @@ pub const C_VAR_LOCALE: u64 = 0xE8;
 pub const C_CONTEXTS: u64 = 0xF0;
 /// Whether type libraries are registered for the user alone.
 pub const C_PER_USER: u64 = 0x100;
+/// What other processes have of this one's objects and it of theirs, see `remote`; the vtables of proxies, see `proxy`; the context
+/// of calls that are served, and the text for CoQueryClientBlanket.
+pub const C_REMOTE: u64 = 0x108;
+pub const C_VTABLES: u64 = 0x110;
+pub const C_SERVED: u64 = 0x118;
+pub const C_CLIENT: u64 = 0x120;
+/// What was remembered of manifests, see `k_actctx`.
+pub const C_MANIFESTS: u64 = 0x128;
+/// The file of `running` and one more, and the number that it has.
+pub const C_SHARED: u64 = 0x130;
+pub const C_SHARED_NUMBER: u64 = 0x138;
 pub const C_SIZE: u64 = 0x200;
 
 // The thread's.
@@ -98,6 +109,11 @@ pub const A_RPC_CALL: u64 = 0x60;
 pub const A_RPC_MEMORY: u64 = 0x68;
 pub const A_RPC_ALLOCATE: u64 = 0x70;
 pub const A_RPC_FREE: u64 = 0x78;
+/// What kept a stub's call from being made, see `proxy`; how many calls of other processes the thread serves, and whether it is their
+/// client meanwhile, see `remote`.
+pub const A_FAULT: u64 = 0x80;
+pub const A_SERVED: u64 = 0x88;
+pub const A_IMPERSONATES: u64 = 0x90;
 pub const A_SIZE: u64 = 0x100;
 
 pub const SINGLE: u64 = 1;
@@ -169,6 +185,8 @@ fn leave<S: Sys>(s: &S) -> Result<(), Fault> {
 fn end<S: Sys>(s: &S, a: u64) -> Result<(), Fault> {
     // What it has in the running object table goes, unless the multithreaded apartment goes on without it.
     if peek(a + A_KIND) != MANY || peek(record(s) + C_MANY) < 2 { crate::moniker::forget_thread(s, s.thread())?; }
+    if peek(a + A_KIND) == SINGLE { crate::remote::forget_apartment(s, s.thread(), true)?; }
+    else if peek(record(s) + C_MANY) < 2 { crate::remote::forget_apartment(s, 0, true)?; }
     for field in [A_ERROR, A_RESTRICTED, A_FILTER].iter() {
         let o = peek(a + *field);
         poke(a + *field, 0);
@@ -197,6 +215,8 @@ pub fn thread_ended<S: Sys>(s: &S) {
     if s.p(OLE_RECORD) != 0 && peek(a + A_COUNT) != 0 {
         let (c, context) = (record(s), peek(a + A_CONTEXT));
         if context != 0 { poke(context + X_THREAD, ENDED); }
+        if peek(a + A_KIND) == SINGLE { let _ = crate::remote::forget_apartment(s, s.thread(), false); }
+        else if peek(c + C_MANY) < 2 { let _ = crate::remote::forget_apartment(s, 0, false); }
         if peek(a + A_KIND) == MANY { poke(c + C_MANY, peek(c + C_MANY) - 1); }
         if peek(c + C_MAIN) == s.thread() { poke(c + C_MAIN, 0); }
     }
@@ -485,7 +505,7 @@ fn wait<S: Sys>(s: &S, all: bool, alertable: bool, everything: bool, time: u64, 
     s.w32(index, answer)?;
     Ok(S_OK)
 }
-fn wait_pumping<S: Sys>(s: &S, all: bool, alertable: bool, everything: bool, time: u64, count: u64, handles: u64) -> Answer {
+pub fn wait_pumping<S: Sys>(s: &S, all: bool, alertable: bool, everything: bool, time: u64, count: u64, handles: u64) -> Answer {
     let start = s.ticks();
     let msg = room(s, 48);
     if msg == 0 { return Ok(0xFFFFFFFF); }
@@ -530,7 +550,7 @@ pub fn CoWaitForMultipleObjects<S: Sys>(s: &S, flags: u64, time: u64, count: u64
     if flags & 0xFFFFFFFF & !3 != 0 { return Ok(E_INVALIDARG); }
     wait(s, false, false, flags & 2 != 0, time, count, handles, index)
 }
-/// The filter is kept and given back; no call goes between processes here for it to decide on.
+/// Partial: the filter is kept and given back, but not asked about calls.
 pub fn CoRegisterMessageFilter<S: Sys>(s: &S, new_filter: u64, old: u64) -> Answer {
     if peek(thread_record(s) + A_KIND) != SINGLE { s.want64(old, 0)?; return Ok(NOT_SUPPORTED); }
     let a = thread_record(s);
@@ -541,7 +561,7 @@ pub fn CoRegisterMessageFilter<S: Sys>(s: &S, new_filter: u64, old: u64) -> Answ
     Ok(S_OK)
 }
 
-// Security. Nothing leaves the process, so nothing checks what these set; they keep the rules on when to call them.
+// Security. Calls go between processes of one user of the Mac, so nothing checks what these set; they keep the rules on when to call them.
 
 pub fn CoInitializeSecurity<S: Sys>(s: &S, _descriptor: u64, count: u64, services: u64, _reserved: u64, level: u64, impersonation: u64, _list: u64, _capabilities: u64, reserved: u64) -> Answer {
     if reserved != 0 || level & 0xFFFFFFFF > 6 || impersonation & 0xFFFFFFFF > 4 || (services == 0 && count & 0xFFFFFFFF != 0 && count & 0xFFFFFFFF != 0xFFFFFFFF) { return Ok(E_INVALIDARG); }
@@ -552,8 +572,8 @@ pub fn CoInitializeSecurity<S: Sys>(s: &S, _descriptor: u64, count: u64, service
     Ok(S_OK)
 }
 const ICLIENTSECURITY: (u64, u64) = (0x13D, C0);
-/// An object with an IClientSecurity of its own is asked. What would be a proxy on Windows is the object itself
-/// here, and has no blanket to set: that succeeds, since the call that follows needs none.
+/// An object with an IClientSecurity is asked, which another process's has. For an object of this process, that may be a proxy on
+/// Windows, there is no blanket to set: that succeeds, since the call that follows needs none.
 pub fn CoSetProxyBlanket<S: Sys>(s: &S, proxy: u64, service: u64, authorization: u64, name: u64, level: u64, impersonation: u64, identity: u64, capabilities: u64) -> Answer {
     if proxy == 0 { return Ok(E_INVALIDARG); }
     let o = query(s, proxy, ICLIENTSECURITY)?;
@@ -587,10 +607,10 @@ pub fn CoCopyProxy<S: Sys>(s: &S, proxy: u64, to: u64) -> Answer {
     add_ref(s, proxy)?;
     Ok(S_OK)
 }
-/// No call from another process is being served.
-pub fn CoQueryClientBlanket<S: Sys>(_s: &S, _service: u64, _authorization: u64, _name: u64, _level: u64, _impersonation: u64, _privileges: u64, _capabilities: u64) -> Answer { Ok(CALL_COMPLETE) }
-pub fn CoImpersonateClient<S: Sys>(_s: &S) -> Answer { Ok(CALL_COMPLETE) }
-pub fn CoRevertToSelf<S: Sys>(_s: &S) -> Answer { Ok(CALL_COMPLETE) }
+/// These fail if no call from another process is being served.
+pub fn CoQueryClientBlanket<S: Sys>(s: &S, service: u64, authorization: u64, name: u64, level: u64, impersonation: u64, privileges: u64, capabilities: u64) -> Answer { crate::remote::client_blanket(s, service, authorization, name, level, impersonation, privileges, capabilities) }
+pub fn CoImpersonateClient<S: Sys>(s: &S) -> Answer { crate::remote::impersonate(s, 1) }
+pub fn CoRevertToSelf<S: Sys>(s: &S) -> Answer { crate::remote::impersonate(s, 0) }
 pub fn CoQueryAuthenticationServices<S: Sys>(s: &S, count: u64, to: u64) -> Answer {
     if count == 0 || to == 0 { return Ok(E_INVALIDARG); }
     s.w32(count, 0)?;
@@ -598,7 +618,7 @@ pub fn CoQueryAuthenticationServices<S: Sys>(s: &S, count: u64, to: u64) -> Answ
     Ok(S_OK)
 }
 pub fn CoGetSystemSecurityPermissions<S: Sys>(s: &S, _kind: u64, to: u64) -> Answer { s.want64(to, 0)?; Ok(E_ACCESSDENIED) }
-/// What CoSwitchCallContext put, or that there is no call.
+/// The context of the call that is served or what CoSwitchCallContext put, or that there is no call.
 pub fn CoGetCallContext<S: Sys>(s: &S, iid: u64, to: u64) -> Answer {
     if to == 0 { return Ok(E_INVALIDARG); }
     s.w64(to, 0)?;

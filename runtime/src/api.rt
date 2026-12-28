@@ -3099,6 +3099,21 @@ pub fn propset_MastSet_Enum(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thr
 pub fn propset_MastSet_SetTimes(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::propset::MastSet_SetTimes(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn propset_MastSet_SetClass(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::propset::MastSet_SetClass(&s, a0, a1); finish(&s, m, r) }
 pub fn propset_MastSet_Stat(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::propset::MastSet_Stat(&s, a0, a1); finish(&s, m, r) }
+pub fn remote_MastRemote_Listen(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastRemote_Listen(&s, a0); finish(&s, m, r) }
+pub fn remote_MastRemote_Serve(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastRemote_Serve(&s, a0); finish(&s, m, r) }
+pub fn remote_MastRemote_Enter(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastRemote_Enter(&s, a0); finish(&s, m, r) }
+pub fn remote_MastBlanket_QueryBlanket(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastBlanket_QueryBlanket(&s, a0, a1, a2, a3, a4, a5, a6, a7, a8); finish(&s, m, r) }
+pub fn remote_MastBlanket_SetBlanket(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastBlanket_SetBlanket(&s, a0, a1, a2, a3, a4, a5, a6, a7, a8); finish(&s, m, r) }
+pub fn remote_MastBlanket_CopyProxy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastBlanket_CopyProxy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn remote_MastChannel_GetBuffer(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastChannel_GetBuffer(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn remote_MastChannel_SendReceive(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastChannel_SendReceive(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn remote_MastChannel_FreeBuffer(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastChannel_FreeBuffer(&s, a0, a1); finish(&s, m, r) }
+pub fn remote_MastChannel_GetDestCtx(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastChannel_GetDestCtx(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn remote_MastChannel_IsConnected(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastChannel_IsConnected(&s, a0); finish(&s, m, r) }
+pub fn remote_MastServed_QueryBlanket(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastServed_QueryBlanket(&s, a0, a1, a2, a3, a4, a5, a6, a7); finish(&s, m, r) }
+pub fn remote_MastServed_ImpersonateClient(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastServed_ImpersonateClient(&s, a0); finish(&s, m, r) }
+pub fn remote_MastServed_RevertToSelf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastServed_RevertToSelf(&s, a0); finish(&s, m, r) }
+pub fn remote_MastServed_IsImpersonating(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::remote::MastServed_IsImpersonating(&s, a0); finish(&s, m, r) }
 pub fn dbghelp_SymInitialize(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::dbghelp::SymInitialize(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn dbghelp_SymInitializeW(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::dbghelp::SymInitializeW(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn dbghelp_SymCleanup(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::dbghelp::SymCleanup(&s, a0); finish(&s, m, r) }
@@ -6838,10 +6853,27 @@ pub fn proxy_NdrDllUnregisterProxy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { l
 pub fn proxy_IUnknown_QueryInterface_Proxy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::IUnknown_QueryInterface_Proxy(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn proxy_IUnknown_AddRef_Proxy(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::IUnknown_AddRef_Proxy(&s, a0); finish(&s, m, r) }
 pub fn proxy_IUnknown_Release_Proxy(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::IUnknown_Release_Proxy(&s, a0); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_QueryInterface(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_QueryInterface(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_AddRef(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_AddRef(&s, a0); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_Connect(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_Connect(&s, a0, a1); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_Disconnect(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_Disconnect(&s, a0); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_Invoke(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_Invoke(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_IsIIDSupported(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_IsIIDSupported(&s, a0, a1); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_CountRefs(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_CountRefs(&s, a0); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_DebugServerQueryInterface(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_DebugServerQueryInterface(&s, a0, a1); finish(&s, m, r) }
+pub fn proxy_CStdStubBuffer_DebugServerRelease(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::CStdStubBuffer_DebugServerRelease(&s, a0, a1); finish(&s, m, r) }
+pub fn proxy_NdrCStdStubBuffer_Release(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::NdrCStdStubBuffer_Release(&s, a0, a1); finish(&s, m, r) }
+pub fn proxy_NdrCStdStubBuffer2_Release(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::NdrCStdStubBuffer2_Release(&s, a0, a1); finish(&s, m, r) }
+pub fn proxy_NdrStubCall2(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::NdrStubCall2(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn proxy_NdrStubCall3(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::NdrStubCall3(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn proxy_NdrStubForwardingFunction(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::NdrStubForwardingFunction(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn rpc_MastRpc_Listen(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rpc::MastRpc_Listen(&s, a0); finish(&s, m, r) }
 pub fn rpc_MastRpc_Serve(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::rpc::MastRpc_Serve(&s, a0); finish(&s, m, r) }
 pub fn proxy_MastPsFactory_CreateProxy(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::MastPsFactory_CreateProxy(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn proxy_MastPsFactory_CreateStub(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::MastPsFactory_CreateStub(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn proxy_MastProxy_Connect(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::MastProxy_Connect(&s, a0, a1); finish(&s, m, r) }
+pub fn proxy_MastProxy_Disconnect(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::MastProxy_Disconnect(&s, a0); finish(&s, m, r) }
+pub fn proxy_MastProxy_Call(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::proxy::MastProxy_Call(&s, a0); finish(&s, m, r) }
 pub fn restart_RmStartSession(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::restart::RmStartSession(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn restart_RmJoinSession(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::restart::RmJoinSession(&s, a0, a1); finish(&s, m, r) }
 pub fn restart_RmRegisterResources(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::restart::RmRegisterResources(&s, a0, a1, a2, a3, a4, a5, a6); finish(&s, m, r) }
@@ -9023,6 +9055,7 @@ pub fn own_FormatMessageA(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; l
 pub fn own_FormatMessageW(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::FormatMessageW(&s, at); finish(&s, m, r) }
 pub fn own_MastCatchGuard(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::MastCatchGuard(&s, at); finish(&s, m, r) }
 pub fn own_MastCxxDropThrown(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::MastCxxDropThrown(&s, at); finish(&s, m, r) }
+pub fn own_MastProxy_Call(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastProxy_Call(&s, at); finish(&s, m, r) }
 pub fn own_MastRt_10(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_10(&s, at); finish(&s, m, r) }
 pub fn own_MastRt_11(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_11(&s, at); finish(&s, m, r) }
 pub fn own_MastRt_12(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_own::MastRt_12(&s, at); finish(&s, m, r) }

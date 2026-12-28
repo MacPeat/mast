@@ -192,7 +192,7 @@ pub fn OleDoAutoConvert<S: Sys>(s: &S, storage: u64, to: u64) -> Answer {
     free(s, r);
     Ok(done)
 }
-/// Interfaces' proxies: what the program registered in this process, and then the registry's ProxyStubClsid32.
+/// Interfaces' proxies: what the program registered in this process, what a manifest says, and then the registry's ProxyStubClsid32.
 pub fn CoRegisterPSClsid<S: Sys>(s: &S, iid: u64, class: u64) -> Answer {
     if iid == 0 || class == 0 { return Ok(E_INVALIDARG); }
     let c = record(s) + crate::apartment::C_PROXIES;
@@ -214,6 +214,7 @@ pub fn CoGetPSClsid<S: Sys>(s: &S, iid: u64, to: u64) -> Answer {
         if peek(r + 8) == i.0 && peek(r + 16) == i.1 { put_guid(s, to, (peek(r + 24), peek(r + 32)))?; return Ok(S_OK); }
         r = peek(r);
     }
+    if let Some(c) = crate::k_actctx::proxies(s, i) { put_guid(s, to, c)?; return Ok(S_OK); }
     let mut b = Buffer::new(s);
     b.ascii(b"Interface\\");
     guid_text(&mut b, i);

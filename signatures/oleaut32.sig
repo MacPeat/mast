@@ -368,9 +368,9 @@ DispInvoke i32(ptr,ptr,i32,u16,ptr,ptr,ptr,ptr) @30 implemented
 DispCallFunc i32(ptr,u64,u32,u16,u32,ptr,ptr,ptr) @146 partial
 CreateDispTypeInfo i32(ptr,u32,ptr) @31 partial
 CreateStdDispatch i32(ptr,ptr,ptr,ptr) @32 implemented
-RegisterActiveObject i32(ptr,ptr,u32,ptr) @33 partial
+RegisterActiveObject i32(ptr,ptr,u32,ptr) @33 implemented
 RevokeActiveObject i32(u32,ptr) @34 implemented
-GetActiveObject i32(ptr,ptr,ptr) @35 partial
+GetActiveObject i32(ptr,ptr,ptr) @35 implemented
 LHashValOfNameSys u32(u32,u32,wstr) @165 implemented
 LHashValOfNameSysA u32(u32,u32,str) @166 implemented
 OaBuildVersion u32() @170 implemented

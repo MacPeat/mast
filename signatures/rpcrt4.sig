@@ -147,87 +147,88 @@ NdrOleAllocate ptr(u64) implemented
 NdrOleFree void(ptr) implemented
 
 module proxy rpcndr
-NdrDllGetClassObject i32(ptr,ptr,ptr,ptr,ptr,ptr) partial
-NdrDllCanUnloadNow i32(ptr) partial
-NdrDllRegisterProxy i32(handle,ptr,ptr) partial
-NdrDllUnregisterProxy i32(handle,ptr,ptr) partial
+NdrDllGetClassObject i32(ptr,ptr,ptr,ptr,ptr,ptr) implemented
+NdrDllCanUnloadNow i32(ptr) implemented
+NdrDllRegisterProxy i32(handle,ptr,ptr) implemented
+NdrDllUnregisterProxy i32(handle,ptr,ptr) implemented
 IUnknown_QueryInterface_Proxy i32(ptr,ptr,ptr) implemented
 IUnknown_AddRef_Proxy u32(ptr) implemented
 IUnknown_Release_Proxy u32(ptr) implemented
-# No proxy or stub is made, so nothing calls these: a DLL of proxies has them in its tables.
-CStdStubBuffer_QueryInterface i32(ptr,ptr,ptr) stub 0x800706E4 - -
-CStdStubBuffer_AddRef i32(ptr) stub 0 - -
-CStdStubBuffer_Connect i32(ptr,ptr) stub 0x800706E4 - -
-CStdStubBuffer_Disconnect void(ptr) stub 0 - -
-CStdStubBuffer_Invoke i32(ptr,ptr,ptr) stub 0x800706E4 - -
-CStdStubBuffer_IsIIDSupported i32(ptr,ptr) stub 0x800706E4 - -
-CStdStubBuffer_CountRefs i32(ptr) stub 0 - -
-CStdStubBuffer_DebugServerQueryInterface i32(ptr,ptr) stub 0x800706E4 - -
-CStdStubBuffer_DebugServerRelease void(ptr,ptr) stub 0 - -
-NdrCStdStubBuffer_Release i32(ptr,ptr) stub 0 - -
-NdrCStdStubBuffer2_Release i32(ptr,ptr) stub 0 - -
-NdrStubCall2 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrStubForwardingFunction void(ptr,ptr,ptr,ptr) stub 0 - -
-ObjectStublessClient3 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient4 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient5 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient6 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient7 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient8 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient9 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient10 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient11 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient12 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient13 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient14 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient15 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient16 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient17 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient18 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient19 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient20 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient21 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient22 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient23 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient24 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient25 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient26 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient27 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient28 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient29 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient30 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient31 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-ObjectStublessClient32 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction3 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction4 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction5 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction6 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction7 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction8 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction9 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction10 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction11 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction12 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction13 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction14 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction15 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction16 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction17 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction18 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction19 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction20 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction21 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction22 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction23 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction24 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction25 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction26 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction27 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction28 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction29 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction30 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction31 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
-NdrProxyForwardingFunction32 i32(ptr,ptr,ptr,ptr) stub 0x800706E4 - -
+# What a DLL of proxies has in its tables: the methods of its stubs, and those of its proxies that the interpreter calls or that are a base's.
+CStdStubBuffer_QueryInterface i32(ptr,ptr,ptr) implemented -
+CStdStubBuffer_AddRef i32(ptr) implemented -
+CStdStubBuffer_Connect i32(ptr,ptr) implemented -
+CStdStubBuffer_Disconnect void(ptr) implemented -
+CStdStubBuffer_Invoke i32(ptr,ptr,ptr) implemented -
+CStdStubBuffer_IsIIDSupported i32(ptr,ptr) implemented -
+CStdStubBuffer_CountRefs i32(ptr) implemented -
+CStdStubBuffer_DebugServerQueryInterface i32(ptr,ptr) implemented -
+CStdStubBuffer_DebugServerRelease void(ptr,ptr) implemented -
+NdrCStdStubBuffer_Release i32(ptr,ptr) implemented -
+NdrCStdStubBuffer2_Release i32(ptr,ptr) implemented -
+NdrStubCall2 i32(ptr,ptr,ptr,ptr) implemented -
+NdrStubCall3 i32(ptr,ptr,ptr,ptr) implemented -
+NdrStubForwardingFunction void(ptr,ptr,ptr,ptr) implemented -
+ObjectStublessClient3 guest implemented -
+ObjectStublessClient4 guest implemented -
+ObjectStublessClient5 guest implemented -
+ObjectStublessClient6 guest implemented -
+ObjectStublessClient7 guest implemented -
+ObjectStublessClient8 guest implemented -
+ObjectStublessClient9 guest implemented -
+ObjectStublessClient10 guest implemented -
+ObjectStublessClient11 guest implemented -
+ObjectStublessClient12 guest implemented -
+ObjectStublessClient13 guest implemented -
+ObjectStublessClient14 guest implemented -
+ObjectStublessClient15 guest implemented -
+ObjectStublessClient16 guest implemented -
+ObjectStublessClient17 guest implemented -
+ObjectStublessClient18 guest implemented -
+ObjectStublessClient19 guest implemented -
+ObjectStublessClient20 guest implemented -
+ObjectStublessClient21 guest implemented -
+ObjectStublessClient22 guest implemented -
+ObjectStublessClient23 guest implemented -
+ObjectStublessClient24 guest implemented -
+ObjectStublessClient25 guest implemented -
+ObjectStublessClient26 guest implemented -
+ObjectStublessClient27 guest implemented -
+ObjectStublessClient28 guest implemented -
+ObjectStublessClient29 guest implemented -
+ObjectStublessClient30 guest implemented -
+ObjectStublessClient31 guest implemented -
+ObjectStublessClient32 guest implemented -
+NdrProxyForwardingFunction3 guest implemented -
+NdrProxyForwardingFunction4 guest implemented -
+NdrProxyForwardingFunction5 guest implemented -
+NdrProxyForwardingFunction6 guest implemented -
+NdrProxyForwardingFunction7 guest implemented -
+NdrProxyForwardingFunction8 guest implemented -
+NdrProxyForwardingFunction9 guest implemented -
+NdrProxyForwardingFunction10 guest implemented -
+NdrProxyForwardingFunction11 guest implemented -
+NdrProxyForwardingFunction12 guest implemented -
+NdrProxyForwardingFunction13 guest implemented -
+NdrProxyForwardingFunction14 guest implemented -
+NdrProxyForwardingFunction15 guest implemented -
+NdrProxyForwardingFunction16 guest implemented -
+NdrProxyForwardingFunction17 guest implemented -
+NdrProxyForwardingFunction18 guest implemented -
+NdrProxyForwardingFunction19 guest implemented -
+NdrProxyForwardingFunction20 guest implemented -
+NdrProxyForwardingFunction21 guest implemented -
+NdrProxyForwardingFunction22 guest implemented -
+NdrProxyForwardingFunction23 guest implemented -
+NdrProxyForwardingFunction24 guest implemented -
+NdrProxyForwardingFunction25 guest implemented -
+NdrProxyForwardingFunction26 guest implemented -
+NdrProxyForwardingFunction27 guest implemented -
+NdrProxyForwardingFunction28 guest implemented -
+NdrProxyForwardingFunction29 guest implemented -
+NdrProxyForwardingFunction30 guest implemented -
+NdrProxyForwardingFunction31 guest implemented -
+NdrProxyForwardingFunction32 guest implemented -
 
 # The objects' methods.
 same ole32.dll MastObject_QueryInterface MastObject_AddRef MastObject_Release
@@ -239,4 +240,9 @@ MastRpc_Serve i32(handle) implemented -
 module proxy
 MastPsFactory_CreateProxy i32(ptr,ptr,ptr,ptr,ptr) implemented -
 MastPsFactory_CreateStub i32(ptr,ptr,ptr,ptr) implemented -
+MastProxy_Connect i32(ptr,ptr) implemented -
+MastProxy_Disconnect void(ptr) implemented -
+MastProxy_Call i64(ptr) implemented -
+MastProxy_Methods guest implemented -
+MastProxy_Bases guest implemented -
 data MastRpcTables 1536

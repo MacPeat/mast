@@ -1,0 +1,201 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! What the processes of a container share of their running object tables: each has a file in the session folder with
+//! the entries that it registered, which others read. An entry has the bytes that monikers are compared by, those that make the moniker
+//! again, and the OBJREF of its object, see `marshal` and `remote`. A process that ended holds its file no more, so its entries are gone.
+
+use crate::comobj::*;
+use crate::effects::*;
+use crate::own::{Buffer, copy, fill, give_back, keep, scratch};
+use crate::state::*;
+
+/// A file: a number that is odd while the rest is written, and how many bytes of entries there are. An entry: how large it is, its time, and
+/// the sizes of its three parts, which follow.
+const HEAD: u64 = 16;
+const E_SIZE: u64 = 0;
+const E_TIME: u64 = 8;
+const E_DATA: u64 = 16;
+const E_NAME: u64 = 24;
+const E_OBJECT: u64 = 32;
+const E_HEAD: u64 = 40;
+
+fn file_name<S: Sys>(s: &S) -> u64 {
+    let mut b = Buffer::new(s);
+    b.byte(111);
+    b.hex(crate::remote::own_number(s), 16, false);
+    b.byte(0);
+    b.at
+}
+/// What others need of an entry, in the runtime's memory, or 0 for one that they can't use: a moniker that has no bytes to compare
+/// by, as a pointer's, or an object that can't be marshalled.
+pub fn describe<S: Sys>(s: &S, moniker: u64, object: u64) -> Answer {
+    if crate::apartment::kind_of(s) == 0 { return Ok(0); }
+    let mut data = Buffer::new(s);
+    if failed(crate::moniker::comparison_of(s, moniker, &mut data)?) { return Ok(0); }
+    let name = crate::stream::with_bytes(s, 0, 0)?;
+    let o = crate::stream::with_bytes(s, 0, 0)?;
+    let r = room(s, 16);
+    let mut e = 0u64;
+    if name != 0 && o != 0 && r != 0 {
+        put_guid(s, r, IUNKNOWN)?;
+        // MSHLFLAGS_TABLEWEAK for the context MSHCTX_LOCAL: what holds the object is the table's own entry.
+        if !failed(crate::marshal::CoMarshalInterface(s, o, r, object, 0, 0, 2)?) {
+            let named = !failed(crate::oleapi::OleSaveToStream(s, moniker, name)?);
+            let (reference, size) = crate::stream::bytes_of(s, o)?;
+            let (text, n) = if named { crate::stream::bytes_of(s, name)? } else { (0, 0) };
+            let whole = round_up(E_HEAD + data.size + n + size, 8);
+            e = keep(whole);
+            poke(e + E_SIZE, whole);
+            poke(e + E_DATA, data.size);
+            poke(e + E_NAME, n);
+            poke(e + E_OBJECT, size);
+            copy(e + E_HEAD, data.at, data.size);
+            if n != 0 { copy(e + E_HEAD + data.size, text, n); }
+            copy(e + E_HEAD + data.size + n, reference, size);
+        }
+    }
+    free(s, r);
+    release(s, o)?;
+    release(s, name)?;
+    Ok(e)
+}
+/// An entry is gone: what was marshalled for it goes too.
+pub fn forget<S: Sys>(s: &S, e: u64) -> Result<(), Fault> {
+    if e == 0 { return Ok(()); }
+    let o = reference(s, e)?;
+    give_back(e);
+    if o != 0 { crate::marshal::CoReleaseMarshalData(s, o)?; release(s, o)?; }
+    Ok(())
+}
+fn reference<S: Sys>(s: &S, e: u64) -> Answer { crate::stream::with_bytes(s, e + E_HEAD + peek(e + E_DATA) + peek(e + E_NAME), peek(e + E_OBJECT)) }
+
+/// Writes the process's file anew: `list` has the entries, each its description and its time.
+pub fn publish<S: Sys>(s: &S, list: u64, count: u64) {
+    let at = record(s) + crate::apartment::C_SHARED;
+    if peek(at) == 0 {
+        if count == 0 { return; }
+        let Ok((fd, _, _)) = s.share(file_name(s), HEAD) else { return; };
+        poke(at, fd + 1);
+    }
+    let fd = peek(at) - 1;
+    let h = scratch(s, HEAD);
+    let number = record(s) + crate::apartment::C_SHARED_NUMBER;
+    let mut b = Buffer::new(s);
+    for i in 0..count {
+        let (e, time) = (peek(list + 16 * i), peek(list + 16 * i + 8));
+        let from = b.size;
+        b.bytes(e, peek(e + E_SIZE));
+        poke(b.at + from + E_TIME, time);
+    }
+    poke(number, peek(number) + 1);
+    poke(h, peek(number));
+    poke(h + 8, 0);
+    let _ = s.write(fd, h, HEAD, Some(0));
+    if b.size != 0 { let _ = s.write(fd, b.at, b.size, Some(HEAD)); }
+    let _ = s.resize(fd, HEAD + b.size);
+    poke(number, peek(number) + 1);
+    poke(h, peek(number));
+    poke(h + 8, b.size);
+    let _ = s.write(fd, h, HEAD, Some(0));
+}
+/// The entries of all the other processes, one after another.
+pub fn others<S: Sys>(s: &S) -> (u64, u64) {
+    let mut all = Buffer::new(s);
+    let (names, size) = match s.session() { Ok(folder) => s.list(folder).unwrap_or((0, 0)), Err(_) => (0, 0) };
+    let own = file_name(s);
+    let mut i = 0u64;
+    while i < size {
+        let name = names + i + 1;
+        let mut n = 0u64;
+        while i + 1 + n < size && peek8(name + n) != 0 { n += 1; }
+        i += n + 2;
+        if n != 17 || peek8(name) != 111 || crate::own::same(name, own, 17) { continue; }
+        // Copied, as the list is in memory that the calls below use too.
+        let k = scratch(s, 24);
+        fill(k, 0, 24);
+        copy(k, name, 17);
+        let Ok((fd, _)) = s.open_shared(k) else { continue; };
+        read_one(s, fd, &mut all);
+        s.unshare(k, fd);
+    }
+    (all.at, all.size)
+}
+fn read_one<S: Sys>(s: &S, fd: u64, all: &mut Buffer<S>) {
+    let h = scratch(s, 2 * HEAD);
+    for _ in 0..100u64 {
+        if s.read(fd, h, HEAD, Some(0)) != Ok(HEAD) { return; }
+        let size = peek(h + 8);
+        if peek(h) & 1 != 0 { s.readable(fd, 0); continue; }
+        if size == 0 || size > 0x1000000 { return; }
+        let b = keep(size);
+        let got = s.read(fd, b, size, Some(HEAD));
+        let after = s.read(fd, h + HEAD, HEAD, Some(0));
+        let good = got == Ok(size) && after == Ok(HEAD) && peek(h) == peek(h + HEAD);
+        if good { all.bytes(b, size); }
+        give_back(b);
+        if good { return; }
+    }
+}
+/// The entry after `e`, or the first, whose moniker is equal to one with these bytes; 0 if there is none.
+fn found(all: (u64, u64), from: u64, data: (u64, u64)) -> u64 {
+    let mut at = if from == 0 { all.0 } else { from + peek(from + E_SIZE) };
+    while at < all.0 + all.1 {
+        if peek(at + E_DATA) == data.1 && crate::own::same(at + E_HEAD, data.0, data.1) { return at; }
+        at += peek(at + E_SIZE);
+    }
+    0
+}
+/// The time of another process's entry for a moniker, None if there is none.
+pub fn time_of<S: Sys>(s: &S, moniker: u64) -> Result<Option<u64>, Fault> {
+    let all = others(s);
+    if all.1 == 0 { return Ok(None); }
+    let mut data = Buffer::new(s);
+    if failed(crate::moniker::comparison_of(s, moniker, &mut data)?) { return Ok(None); }
+    let e = found(all, 0, (data.at, data.size));
+    Ok(if e == 0 { None } else { Some(peek(e + E_TIME)) })
+}
+/// The object of another process's entry for a moniker, with a reference; None if there is none, or none that can be reached.
+pub fn object_of<S: Sys>(s: &S, moniker: u64) -> Result<Option<u64>, Fault> {
+    let all = others(s);
+    if all.1 == 0 { return Ok(None); }
+    let mut data = Buffer::new(s);
+    if failed(crate::moniker::comparison_of(s, moniker, &mut data)?) { return Ok(None); }
+    let mut e = found(all, 0, (data.at, data.size));
+    while e != 0 {
+        let o = reference(s, e)?;
+        let r = room(s, 24);
+        if o != 0 && r != 0 {
+            put_guid(s, r + 8, IUNKNOWN)?;
+            s.w64(r, 0)?;
+            let done = crate::marshal::CoUnmarshalInterface(s, o, r + 8, r)?;
+            let p = word(s, r)?;
+            if !failed(done) && p != 0 { free(s, r); release(s, o)?; return Ok(Some(p)); }
+        }
+        free(s, r);
+        release(s, o)?;
+        e = found(all, e, (data.at, data.size));
+    }
+    Ok(None)
+}
+/// The monikers of all the other processes' entries, made anew, each with a reference.
+pub fn monikers<S: Sys>(s: &S, to: &mut Buffer<S>) -> Result<(), Fault> {
+    let all = others(s);
+    let mut at = all.0;
+    while at < all.0 + all.1 {
+        if peek(at + E_NAME) != 0 {
+            let o = crate::stream::with_bytes(s, at + E_HEAD + peek(at + E_DATA), peek(at + E_NAME))?;
+            let r = room(s, 24);
+            if o != 0 && r != 0 {
+                put_guid(s, r + 8, crate::moniker::IMONIKER)?;
+                let done = crate::oleapi::OleLoadFromStream(s, o, r + 8, r)?;
+                let p = word(s, r)?;
+                if !failed(done) && p != 0 { to.u64(p); }
+            }
+            free(s, r);
+            release(s, o)?;
+        }
+        at += peek(at + E_SIZE);
+    }
+    Ok(())
+}

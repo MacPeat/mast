@@ -667,6 +667,7 @@ NdrServerCallAll = shared
 NdrAsyncServerCall = shared
 IUnknown_QueryInterface_Proxy = shared
 NdrStubCall2 = shared
+NdrStubCall3 = shared
 
 dll oleacc.dll
 LresultFromObject i32(ptr,size,ptr)

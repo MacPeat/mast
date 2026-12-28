@@ -5,11 +5,12 @@
 //! references and the free-threaded marshaler.
 //!
 //! The stream has an OBJREF as [MS-DCOM] 2.2.18 describes it: a standard one, whose IPID names a record of this
-//! process that holds the object, or a custom one of an object with an IMarshal of its own. Partial: what an
-//! apartment gets is a pointer to the object itself and not a proxy, so a call runs on the thread that makes it,
-//! also for an object that expects its own apartment's thread. An object's code runs where the caller is, as that
-//! of an object with the free-threaded marshaler does on Windows. Another process can't use what this one
-//! marshals: it gets CO_E_OBJNOTCONNECTED.
+//! process that holds the object, or a custom one of an object with an IMarshal of its own. Another process gets
+//! an object of `remote` for it, whose calls run in the object's apartment.
+//!
+//! Partial: what an apartment of the same process gets is a pointer to the object itself and not a proxy, so a call runs on the
+//! thread that makes it, also for an object that expects its own apartment's thread, as that of an object with the free-threaded
+//! marshaler does on Windows.
 
 use crate::apartment::*;
 use crate::comobj::*;
@@ -26,6 +27,8 @@ pub const CLSID_FREE: (u64, u64) = (0x33A, C0);
 
 const NOT_CONNECTED: u64 = 0x800401FD;
 const NOT_MARSHALLED: u64 = 0x80004021;
+/// The thread of an apartment that is gone.
+const ENDED: u64 = 0xFFFFFFFFFFFFFFFF;
 const INVALID_OBJREF: u64 = 0x8001011D;
 const STREAM_SHORT: u64 = 0x8003001E;
 
@@ -86,7 +89,9 @@ const R_IID: u64 = 32;
 /// How many calls into the object go on, and whether the record was let go meanwhile: the last of them then gives both back.
 const R_USERS: u64 = 48;
 const R_GONE: u64 = 56;
-const R_SIZE: u64 = 64;
+/// The thread of the single-threaded apartment that it was marshalled in, 0 for the multithreaded one.
+const R_THREAD: u64 = 64;
+const R_SIZE: u64 = 72;
 
 const STANDARD_SIZE: u64 = 68;
 
@@ -100,12 +105,58 @@ fn unlink<S: Sys>(s: &S, r: u64) {
     while peek(at) != 0 && peek(at) != r { at = peek(at) + R_NEXT; }
     if peek(at) == r { poke(at, peek(r + R_NEXT)); }
 }
-/// A standard OBJREF of an interface into the stream.
-fn marshal_standard<S: Sys>(s: &S, stream: u64, iid: u64, object: u64, flags: u64) -> Answer {
+/// Makes a record of an interface, whose reference is the record's from now on: its number.
+pub fn note<S: Sys>(s: &S, p: u64, iid: (u64, u64), flags: u64) -> Answer {
+    let number = next_number(s);
+    let r = keep(R_SIZE);
+    poke(r + R_NUMBER, number);
+    poke(r + R_OBJECT, p);
+    poke(r + R_FLAGS, flags & 0xFFFFFFFF);
+    poke(r + R_IID, iid.0);
+    poke(r + R_IID + 8, iid.1);
+    poke(r + R_THREAD, if peek(thread_record(s) + A_KIND) == SINGLE { s.thread() } else { 0 });
+    poke(r + R_NEXT, peek(record(s) + C_MARSHALS));
+    poke(record(s) + C_MARSHALS, r);
+    // A weak table entry has no reference.
+    if table(flags) == 2 { release(s, p)?; }
+    Ok(number)
+}
+/// The apartment of a record: its thread, 0 for the multithreaded one.
+pub fn apartment_of<S: Sys>(s: &S, number: u64) -> Option<u64> { let r = find(s, number); if r == 0 { None } else { Some(peek(r + R_THREAD)) } }
+/// The thread of an apartment ended.
+pub fn forget_apartment<S: Sys>(s: &S, thread: u64) {
+    let mut r = peek(record(s) + C_MARSHALS);
+    while r != 0 { if peek(r + R_THREAD) == thread { poke(r + R_THREAD, ENDED); } r = peek(r + R_NEXT); }
+}
+/// What a record has for another process, with a reference, and its IID. One that isn't of a table goes with that.
+pub fn taken<S: Sys>(s: &S, number: u64) -> Result<Option<(u64, (u64, u64))>, Fault> {
+    let r = find(s, number);
+    if r == 0 { return Ok(None); }
+    let (p, iid) = (peek(r + R_OBJECT), (peek(r + R_IID), peek(r + R_IID + 8)));
+    if table(peek(r + R_FLAGS)) != 0 { poke(r + R_USERS, peek(r + R_USERS) + 1); let done = add_ref(s, p); used(s, r, done)?; } else { unlink(s, r); give_back(r); }
+    Ok(Some((p, iid)))
+}
+/// The end of a call into the object of a table's record, which may have been let go meanwhile.
+fn used<S: Sys>(s: &S, r: u64, done: Answer) -> Answer {
+    let (p, kind) = (peek(r + R_OBJECT), table(peek(r + R_FLAGS)));
+    poke(r + R_USERS, peek(r + R_USERS) - 1);
+    if peek(r + R_USERS) == 0 && peek(r + R_GONE) != 0 { give_back(r); if kind != 2 { release(s, p)?; } }
+    done
+}
+/// A standard OBJREF of an interface into the stream. Before one goes to another process, this one begins to serve them.
+fn marshal_standard<S: Sys>(s: &S, stream: u64, iid: u64, object: u64, flags: u64, context: u64) -> Answer {
     let wanted = guid(s, iid)?;
     let p = query(s, object, wanted)?;
     if p == 0 { return Ok(E_NOINTERFACE); }
-    let number = next_number(s);
+    // An object of another process stays that one's.
+    let (mut from, mut itself, mut number) = (crate::remote::own_number(s), object, 0u64);
+    match crate::remote::again(s, p, wanted, flags)? {
+        Some(Err(e)) => { release(s, p)?; return Ok(e); }
+        Some(Ok(x)) => { release(s, p)?; from = x.0; itself = x.1; number = x.2; }
+        None => { if !inside(context) && !crate::remote::start(s)? { release(s, p)?; return Ok(E_UNEXPECTED); } }
+    }
+    let own = number == 0;
+    if own { if !inside(context) { crate::k_actctx::remember_proxies(s, wanted); } number = note(s, p, wanted, flags)?; }
     let b = scratch(s, STANDARD_SIZE);
     fill(b, 0, STANDARD_SIZE);
     // OBJREF: "MEOW", OBJREF_STANDARD and the IID; STDOBJREF: flags, references, OXID, OID and IPID.
@@ -114,26 +165,16 @@ fn marshal_standard<S: Sys>(s: &S, stream: u64, iid: u64, object: u64, flags: u6
     poke(b + 8, wanted.0);
     poke(b + 16, wanted.1);
     poke32(b + 28, if table(flags) == 0 { 1 } else { 0 });
-    poke(b + 32, s.id());
-    poke(b + 40, object);
+    poke(b + 32, from);
+    poke(b + 40, itself);
     poke(b + 48, number);
-    poke(b + 56, s.id());
+    poke(b + 56, from);
     let done = write_stream(s, stream, b, STANDARD_SIZE)?;
-    if failed(done) { release(s, p)?; return Ok(done); }
-    let r = keep(R_SIZE);
-    poke(r + R_NUMBER, number);
-    poke(r + R_OBJECT, p);
-    poke(r + R_FLAGS, flags & 0xFFFFFFFF);
-    poke(r + R_IID, wanted.0);
-    poke(r + R_IID + 8, wanted.1);
-    poke(r + R_NEXT, peek(record(s) + C_MARSHALS));
-    poke(record(s) + C_MARSHALS, r);
-    // A weak table entry has no reference.
-    if table(flags) == 2 { release(s, p)?; }
+    if failed(done) { if own { release_standard(s, number)?; } else { crate::remote::forget(s, from, number)?; } return Ok(done); }
     Ok(S_OK)
 }
-/// What an OBJREF in the stream is: its kind and IID, and for a standard one its number, for a custom one the CLSID.
-struct Reference { kind: u64, iid: (u64, u64), number: u64, class: (u64, u64) }
+/// What an OBJREF in the stream is: its kind and IID, and for a standard one its process and number, for a custom one the CLSID.
+struct Reference { kind: u64, iid: (u64, u64), from: u64, number: u64, class: (u64, u64) }
 fn read_reference<S: Sys>(s: &S, stream: u64) -> Result<Result<Reference, u64>, Fault> {
     let b = match read_stream(s, stream, 24)? { Ok(b) => b, Err(e) => return Ok(Err(e)) };
     if peek32(b) != 0x574F454D { return Ok(Err(INVALID_OBJREF)); }
@@ -143,12 +184,11 @@ fn read_reference<S: Sys>(s: &S, stream: u64) -> Result<Result<Reference, u64>, 
         let b = match read_stream(s, stream, 44)? { Ok(b) => b, Err(e) => return Ok(Err(e)) };
         let extra = 2 * peek16(b + 40);
         if extra != 0 { if let Err(e) = read_stream(s, stream, extra)? { return Ok(Err(e)); } }
-        let number = if peek(b + 8) == s.id() { peek(b + 24) } else { 0 };
-        return Ok(Ok(Reference { kind, iid, number, class: (0, 0) }));
+        return Ok(Ok(Reference { kind, iid, from: peek(b + 8), number: peek(b + 24), class: (0, 0) }));
     }
     if kind == 4 {
         let b = match read_stream(s, stream, 24)? { Ok(b) => b, Err(e) => return Ok(Err(e)) };
-        return Ok(Ok(Reference { kind, iid, number: 0, class: (peek(b), peek(b + 8)) }));
+        return Ok(Ok(Reference { kind, iid, from: 0, number: 0, class: (peek(b), peek(b + 8)) }));
     }
     Ok(Err(INVALID_OBJREF))
 }
@@ -156,14 +196,7 @@ fn unmarshal_standard<S: Sys>(s: &S, number: u64, iid: u64, to: u64) -> Answer {
     let r = if number == 0 { 0 } else { find(s, number) };
     if r == 0 { return Ok(NOT_CONNECTED); }
     let p = peek(r + R_OBJECT);
-    let kind = table(peek(r + R_FLAGS));
-    if kind != 0 {
-        poke(r + R_USERS, peek(r + R_USERS) + 1);
-        let done = query_at(s, p, iid, to);
-        poke(r + R_USERS, peek(r + R_USERS) - 1);
-        if peek(r + R_USERS) == 0 && peek(r + R_GONE) != 0 { give_back(r); if kind != 2 { release(s, p)?; } }
-        return done;
-    }
+    if table(peek(r + R_FLAGS)) != 0 { poke(r + R_USERS, peek(r + R_USERS) + 1); let done = query_at(s, p, iid, to); return used(s, r, done); }
     unlink(s, r);
     give_back(r);
     let done = query_at(s, p, iid, to)?;
@@ -171,7 +204,7 @@ fn unmarshal_standard<S: Sys>(s: &S, number: u64, iid: u64, to: u64) -> Answer {
     Ok(done)
 }
 /// Lets go of what a reference in a stream holds.
-fn release_standard<S: Sys>(s: &S, number: u64) -> Answer {
+pub fn release_standard<S: Sys>(s: &S, number: u64) -> Answer {
     let r = if number == 0 { 0 } else { find(s, number) };
     if r == 0 { return Ok(S_OK); }
     unlink(s, r);
@@ -197,7 +230,7 @@ pub fn CoMarshalInterface<S: Sys>(s: &S, stream: u64, iid: u64, object: u64, con
     if stream == 0 || iid == 0 || object == 0 { return Ok(E_INVALIDARG); }
     if kind_of(s) == 0 { return Ok(NOT_STARTED); }
     let (m, class) = own_marshal(s, object, iid, context, data, flags)?;
-    if m == 0 { return marshal_standard(s, stream, iid, object, flags); }
+    if m == 0 { return marshal_standard(s, stream, iid, object, flags, context); }
     let b = scratch(s, 48);
     fill(b, 0, 48);
     poke32(b, 0x574F454D);
@@ -229,6 +262,7 @@ pub fn CoUnmarshalInterface<S: Sys>(s: &S, stream: u64, iid: u64, to: u64) -> An
     if kind_of(s) == 0 { return Ok(NOT_STARTED); }
     let found = match read_reference(s, stream)? { Ok(f) => f, Err(e) => return Ok(e) };
     let wanted = guid(s, iid)?;
+    if found.kind == 1 && found.from != crate::remote::own_number(s) { return crate::remote::unmarshal(s, found.from, found.number, if wanted == (0, 0) { found.iid } else { wanted }, to); }
     // GUID_NULL asks for the interface that was marshalled.
     let r = room(s, 16);
     if r == 0 { return Ok(E_OUTOFMEMORY); }
@@ -243,7 +277,7 @@ pub fn CoUnmarshalInterface<S: Sys>(s: &S, stream: u64, iid: u64, to: u64) -> An
 pub fn CoReleaseMarshalData<S: Sys>(s: &S, stream: u64) -> Answer {
     if stream == 0 { return Ok(E_INVALIDARG); }
     let found = match read_reference(s, stream)? { Ok(f) => f, Err(e) => return Ok(e) };
-    if found.kind == 1 { return release_standard(s, found.number); }
+    if found.kind == 1 { return if found.from == crate::remote::own_number(s) { release_standard(s, found.number) } else { crate::remote::forget(s, found.from, found.number) }; }
     let m = unmarshaler(s, found.class)?;
     if m == 0 { return Ok(0x80040154); }
     let done = invoke(s, m, 7, &[stream])?;
@@ -310,9 +344,9 @@ pub fn MastMarshal_GetMarshalSizeMax<S: Sys>(s: &S, _o: u64, _iid: u64, _object:
     s.w32(to, STANDARD_SIZE)?;
     Ok(S_OK)
 }
-pub fn MastMarshal_MarshalInterface<S: Sys>(s: &S, _o: u64, stream: u64, iid: u64, object: u64, _context: u64, _data: u64, flags: u64) -> Answer {
+pub fn MastMarshal_MarshalInterface<S: Sys>(s: &S, _o: u64, stream: u64, iid: u64, object: u64, context: u64, _data: u64, flags: u64) -> Answer {
     if stream == 0 || iid == 0 || object == 0 { return Ok(E_INVALIDARG); }
-    marshal_standard(s, stream, iid, object, flags)
+    marshal_standard(s, stream, iid, object, flags, context)
 }
 pub fn MastMarshal_UnmarshalInterface<S: Sys>(s: &S, _o: u64, stream: u64, iid: u64, to: u64) -> Answer { CoUnmarshalInterface(s, stream, iid, to) }
 pub fn MastMarshal_ReleaseMarshalData<S: Sys>(s: &S, _o: u64, stream: u64) -> Answer { CoReleaseMarshalData(s, stream) }
@@ -342,7 +376,7 @@ pub fn MastFree_GetMarshalSizeMax<S: Sys>(s: &S, _o: u64, _iid: u64, _object: u6
 /// In the process the stream has the pointer itself: the flags, 4 bytes that are zero, the pointer and the process.
 pub fn MastFree_MarshalInterface<S: Sys>(s: &S, _o: u64, stream: u64, iid: u64, object: u64, context: u64, _data: u64, flags: u64) -> Answer {
     if stream == 0 || iid == 0 || object == 0 { return Ok(E_INVALIDARG); }
-    if !inside(context) { return marshal_standard(s, stream, iid, object, flags); }
+    if !inside(context) { return marshal_standard(s, stream, iid, object, flags, context); }
     let wanted = guid(s, iid)?;
     let p = query(s, object, wanted)?;
     if p == 0 { return Ok(E_NOINTERFACE); }
@@ -489,9 +523,10 @@ pub fn CoDisconnectObject<S: Sys>(s: &S, object: u64, reserved: u64) -> Answer {
         } else { at = r + R_NEXT; }
     }
     for i in 0..dropped { release(s, peek(list + 8 * i))?; }
+    crate::remote::disconnect(s, itself)?;
     release(s, itself)?;
     Ok(S_OK)
 }
 pub fn CoDisconnectContext<S: Sys>(_s: &S, _time: u64) -> Answer { Ok(S_OK) }
-/// Every object of the process is there as long as it is.
-pub fn CoIsHandlerConnected<S: Sys>(_s: &S, unknown: u64) -> Answer { Ok(if unknown == 0 { 0 } else { 1 }) }
+/// Every object of the process is there as long as it is, and one of another's as long as that one.
+pub fn CoIsHandlerConnected<S: Sys>(s: &S, unknown: u64) -> Answer { Ok(if unknown == 0 || crate::remote::connected(s, unknown)? == Some(false) { 0 } else { 1 }) }

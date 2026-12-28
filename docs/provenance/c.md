@@ -944,15 +944,15 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `cs_try_lock` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxrt.rt` | no page of its own | – | Waits | Waits |
 | `cs_try_lock_for` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxrt.rt` | no page of its own | – | Waits | Waits |
 | `cs_unlock` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxrt.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_AddRef` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_Connect` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_CountRefs` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_DebugServerQueryInterface` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_DebugServerRelease` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_Disconnect` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_Invoke` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_IsIIDSupported` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `CStdStubBuffer_QueryInterface` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_AddRef` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_Connect` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_CountRefs` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_DebugServerQueryInterface` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_DebugServerRelease` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_Disconnect` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_Invoke` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_IsIIDSupported` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `CStdStubBuffer_QueryInterface` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
 | `CtrlRoutine` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/system.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/consoleapi/nf-consoleapi-ctrlroutine) | – | Waits | Waits |
 | `cv_end` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxrt.rt` | no page of its own | – | Waits | Waits |
 | `cv_new` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxrt.rt` | no page of its own | – | Waits | Waits |

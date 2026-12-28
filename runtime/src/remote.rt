@@ -1,0 +1,858 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! COM's objects between processes: what [MS-DCOM] calls the object exporter, its references and its calls, over the pipes and
+//! messages of `rpc`.
+//!
+//! A process that marshals an object for others gets a number, the OXID of its OBJREFs, and serves a pipe by that number, each
+//! connection with a thread. An object that another process has has an entry with its references by client, and one face for each
+//! interface asked for, whose number is the IPID's first half. A call names the face, has ORPCTHIS before its data and ORPCTHAT
+//! before the answer's, and runs in the object's apartment: on the connection's thread for the multithreaded one, and in a
+//! single-threaded one on its own thread, by a message to the window that `apartment` makes. A face is made by a stub of the
+//! interface's DLL, and called by its proxy, see `proxy`.
+//!
+//! In the client an object is one of `REMOTE_OBJECT`, whose QueryInterface asks the server and makes a proxy. A thread of a single-threaded
+//! apartment goes on serving calls while it waits for an answer. When the last connection of a client ends, as it does with its
+//! process, the server drops the references that the client had.
+//!
+//! Partial: both ends are Mast's, in one container; IRemUnknown's operations are this file's own messages, not an interface; message filters
+//! aren't asked; an IErrorInfo stays where it was set; and an exception of a method isn't sent, but ends its thread as one that nothing handles.
+
+use crate::apartment::{A_CALL, A_KIND, A_LOGICAL, A_SERVED, A_WINDOW, C_CLIENT, C_REMOTE, C_SERVED, SINGLE};
+use crate::comobj::*;
+use crate::effects::*;
+use crate::own::{Buffer, Wide, copy, give_back, keep};
+use crate::state::*;
+
+const CALL_FAILED: u64 = 0x800706BE;
+const UNAVAILABLE: u64 = 0x800706BA;
+const DISCONNECTED: u64 = 0x80010108;
+const NOT_CONNECTED: u64 = 0x800401FD;
+const CALL_COMPLETE: u64 = 0x80010117;
+
+pub const CHANNEL_METHODS: [&[u8]; 5] = [b"MastChannel_GetBuffer", b"MastChannel_SendReceive", b"MastChannel_FreeBuffer", b"MastChannel_GetDestCtx", b"MastChannel_IsConnected"];
+pub const BLANKET_METHODS: [&[u8]; 3] = [b"MastBlanket_QueryBlanket", b"MastBlanket_SetBlanket", b"MastBlanket_CopyProxy"];
+pub const SERVED_METHODS: [&[u8]; 4] = [b"MastServed_QueryBlanket", b"MastServed_ImpersonateClient", b"MastServed_RevertToSelf", b"MastServed_IsImpersonating"];
+
+/// What the process keeps: its number, its pipe, the objects that others have, the servers that it knows, the last number of a face or an
+/// object, the clients that are connected, and the objects of others that it has.
+const W_OWN: u64 = 0;
+const W_PIPE: u64 = 8;
+const W_EXPORTS: u64 = 16;
+const W_SERVERS: u64 = 24;
+const W_NUMBER: u64 = 32;
+const W_CLIENTS: u64 = 40;
+const W_OBJECTS: u64 = 48;
+const W_SIZE: u64 = 56;
+fn world<S: Sys>(s: &S) -> u64 {
+    let at = record(s) + C_REMOTE;
+    if peek(at) == 0 {
+        let w = keep(W_SIZE);
+        while peek(w) == 0 { s.random(w, 8); }
+        poke(at, w);
+    }
+    peek(at)
+}
+/// This process's OXID.
+pub fn own_number<S: Sys>(s: &S) -> u64 { peek(world(s) + W_OWN) }
+fn next<S: Sys>(s: &S) -> u64 { let at = world(s) + W_NUMBER; poke(at, peek(at) + 1); peek(at) }
+/// Where the vtables' block of ole32 has the functions of the threads and of the apartments' windows.
+pub const STARTS: u64 = ROOM * OLE_CLASSES;
+fn start_of<S: Sys>(s: &S, i: u64) -> u64 { peek(s.p(OLE_TABLES) + STARTS + 8 * i) }
+pub fn prepare<S: Sys>(s: &S, m: u64, b: u64) {
+    poke(b + STARTS, crate::module::own(s, m, b"MastRemote_Listen"));
+    poke(b + STARTS + 8, crate::module::own(s, m, b"MastRemote_Serve"));
+    poke(b + STARTS + 16, crate::module::own(s, m, b"MastRemote_Enter"));
+}
+
+// What goes between processes.
+
+const HELLO: u64 = 0;
+/// Takes what an OBJREF's IPID names, as the client's reference to its object and one of its interfaces.
+const ATTACH: u64 = 1;
+// The numbers that IRemUnknown has for the two.
+const QUERY: u64 = 3;
+const RELEASE: u64 = 5;
+/// Marshals an object once more, for a client that hands it on; and lets go of what an OBJREF holds.
+const MARSHAL: u64 = 6;
+const FORGET: u64 = 7;
+const CALL: u64 = 8;
+/// ORPCTHIS: COM's version 5.7, flags, a number for the chain of calls, and no extensions; and ORPCTHAT, flags and none.
+const THIS: u64 = 32;
+const THAT: u64 = 8;
+
+fn door<S: Sys>(s: &S, number: u64) -> Wide {
+    let mut b = Buffer::new(s);
+    b.ascii(b"\\\\.\\pipe\\MastLrpc\\OLE");
+    b.hex(number, 16, true);
+    b.done()
+}
+/// The start of an array of words for a message, which is the caller's to give back.
+fn words(list: &[u64]) -> u64 { let b = keep(8 * list.len() as u64); for i in 0..list.len() { poke(b + 8 * i as u64, list[i]); } b }
+
+// The server.
+
+// An object that others have: the next, its number, its IUnknown, the thread of its apartment, how much goes on with it, its faces, and who
+// has it.
+const X_NEXT: u64 = 0;
+const X_NUMBER: u64 = 8;
+const X_SELF: u64 = 16;
+const X_THREAD: u64 = 24;
+const X_BUSY: u64 = 32;
+const X_FACES: u64 = 40;
+const X_USERS: u64 = 48;
+const X_SIZE: u64 = 56;
+/// The thread of an apartment that ended.
+const ENDED: u64 = 0xFFFFFFFFFFFFFFFF;
+// One of its interfaces: the next, its number, the IID, the interface, and the stub, made for the first call.
+const F_NUMBER: u64 = 8;
+const F_IID: u64 = 16;
+const F_POINTER: u64 = 32;
+const F_STUB: u64 = 40;
+const F_SIZE: u64 = 48;
+// Who has it: the next, the client's number, and how many references. A client that is connected: the same with its connections.
+const U_CLIENT: u64 = 8;
+const U_COUNT: u64 = 16;
+const U_SIZE: u64 = 24;
+
+/// What is to be done in an object's apartment: which operation, its arguments, whether it was done, and what came of it.
+const K_DO: u64 = 0;
+const K_CLIENT: u64 = 8;
+const K_A: u64 = 16;
+const K_B: u64 = 24;
+const K_C: u64 = 32;
+const K_D: u64 = 40;
+const K_E: u64 = 48;
+const K_DONE: u64 = 56;
+const K_RESULT: u64 = 64;
+const K_OUT: u64 = 72;
+const K_MORE: u64 = 80;
+const K_SIZE: u64 = 88;
+
+/// Begins to serve this process's pipe, before its number goes to others. A single-threaded apartment gets its window.
+pub fn start<S: Sys>(s: &S) -> Result<bool, Fault> {
+    if peek(thread_record(s) + A_KIND) == SINGLE { crate::apartment::window(s)?; }
+    let w = world(s);
+    if peek(w + W_PIPE) != 0 { return Ok(true); }
+    let Ok(h) = crate::named_pipe::create(s, door(s, peek(w + W_OWN)), 3, 0, 255, 0x4000, 0x4000) else { return Ok(false); };
+    poke(w + W_PIPE, h);
+    let t = crate::k_base::CreateThread(s, 0, 0, start_of(s, 0), 0, 0, 0)?;
+    if t != 0 { crate::object::close(s, t); }
+    Ok(t != 0)
+}
+/// The thread that waits for clients. Each that comes gets one of its own.
+pub fn MastRemote_Listen<S: Sys>(s: &S, _none: u64) -> Answer {
+    let mark = s.t(crate::own::SCRATCH);
+    let w = world(s);
+    loop {
+        let h = peek(w + W_PIPE);
+        let done = crate::named_pipe::ConnectNamedPipe(s, h, 0)?;
+        // ERROR_PIPE_CONNECTED: a client was there before.
+        if done == 0 && crate::rtl::last_error(s) != 535 { return Ok(0); }
+        let next = crate::named_pipe::create(s, door(s, peek(w + W_OWN)), 3, 0, 255, 0x4000, 0x4000);
+        let t = crate::k_base::CreateThread(s, 0, 0, start_of(s, 1), h, 0, 0)?;
+        crate::object::close(s, if t == 0 { h } else { t });
+        s.set_t(crate::own::SCRATCH, mark);
+        let Ok(next) = next else { return Ok(0); };
+        poke(w + W_PIPE, next);
+    }
+}
+/// The thread of a connection.
+pub fn MastRemote_Serve<S: Sys>(s: &S, h: u64) -> Answer {
+    let mark = s.t(crate::own::SCRATCH);
+    let m = keep(crate::rpc::LARGEST);
+    let mut client = 0u64;
+    loop {
+        let size = crate::rpc::message(s, h, m, 0);
+        if size < 40 || peek8(m + 2) != crate::rpc::REQUEST || peek8(m + 3) & 0x80 == 0 { break; }
+        let (call, operation, number, server) = (peek32(m + 12), peek16(m + 22), peek(m + 24), peek(m + 32));
+        let Some((data, n)) = crate::rpc::gather(s, h, m) else { break; };
+        let r = if server != own_number(s) { Err(DISCONNECTED) }
+            else if number != 0 { serve_call(s, number, operation, data, n)? }
+            else if operation == HELLO && n >= 8 && client == 0 {
+                client = peek(data);
+                count(world(s) + W_CLIENTS, client, 1);
+                Ok((keep(8), 0))
+            }
+            else { manage(s, client, operation, data, n)? };
+        give_back(data);
+        let good = match r {
+            Ok((at, size)) => { let sent = crate::rpc::send_data(s, h, crate::rpc::RESPONSE, call, 0, (0, 0), at, size); give_back(at); sent }
+            Err(e) => crate::rpc::send_fault(s, h, call, e),
+        };
+        s.set_t(crate::own::SCRATCH, mark);
+        if !good { break; }
+    }
+    give_back(m);
+    crate::object::close(s, h);
+    if client != 0 && count(world(s) + W_CLIENTS, client, ENDED) == 0 { parted(s, client)?; }
+    Ok(0)
+}
+/// Adds to a client's number in a list of them, and gives the sum. One that comes to 0 goes.
+fn count(list: u64, client: u64, more: u64) -> u64 {
+    let mut at = list;
+    while peek(at) != 0 && peek(peek(at) + U_CLIENT) != client { at = peek(at); }
+    if peek(at) == 0 {
+        if more >> 63 != 0 { return 0; }
+        let u = keep(U_SIZE);
+        poke(u + U_CLIENT, client);
+        poke(at, u);
+    }
+    let u = peek(at);
+    let have = peek(u + U_COUNT);
+    let n = if more >> 63 != 0 && have < more.wrapping_neg() { 0 } else { have.wrapping_add(more) };
+    poke(u + U_COUNT, n);
+    if n == 0 { poke(at, peek(u)); give_back(u); }
+    n
+}
+fn object_numbered<S: Sys>(s: &S, number: u64) -> u64 { let mut x = peek(world(s) + W_EXPORTS); while x != 0 && peek(x + X_NUMBER) != number { x = peek(x); } x }
+fn face_numbered<S: Sys>(s: &S, number: u64) -> (u64, u64) {
+    let mut x = peek(world(s) + W_EXPORTS);
+    while x != 0 {
+        let mut f = peek(x + X_FACES);
+        while f != 0 { if peek(f + F_NUMBER) == number { return (x, f); } f = peek(f); }
+        x = peek(x);
+    }
+    (0, 0)
+}
+/// Does something in the apartment of a thread, 0 for the multithreaded one, in which a connection's thread is itself. The result.
+fn inside<S: Sys>(s: &S, thread: u64, k: u64) -> Answer {
+    if thread == 0 || thread == s.thread() { work(s, k)?; }
+    else {
+        let a = if thread == ENDED { 0 } else { peek(thread + OLE_THREAD) };
+        let window = if a == 0 { 0 } else { peek(a + A_WINDOW) };
+        let cell = if window == 0 { 0 } else { room(s, 8) };
+        if cell == 0 { return Ok(DISCONNECTED); }
+        s.w64(cell, k)?;
+        // The apartment may end while the message waits, which then isn't done.
+        crate::window::SendMessageW(s, window, 0x400, start_of(s, 2), cell)?;
+        free(s, cell);
+    }
+    Ok(if peek(k + K_DONE) == 0 { DISCONNECTED } else { peek(k + K_RESULT) })
+}
+/// What the window of an apartment calls.
+pub fn MastRemote_Enter<S: Sys>(s: &S, cell: u64) -> Answer { work(s, s.r64(cell)?)?; Ok(0) }
+fn work<S: Sys>(s: &S, k: u64) -> Result<(), Fault> {
+    let e = match peek(k + K_DO) {
+        ATTACH => attach(s, k)?,
+        QUERY | MARSHAL | RELEASE => {
+            let x = object_numbered(s, peek(k + K_A));
+            if x == 0 { DISCONNECTED } else {
+                poke(x + X_BUSY, peek(x + X_BUSY) + 1);
+                let iid = (peek(k + K_B), peek(k + K_C));
+                let e = match peek(k + K_DO) {
+                    QUERY => { let f = face(s, x, iid)?; poke(k + K_OUT, f); if f == 0 { E_NOINTERFACE } else { S_OK } }
+                    MARSHAL => {
+                        let p = query(s, peek(x + X_SELF), iid)?;
+                        if p == 0 { E_NOINTERFACE } else { poke(k + K_OUT, crate::marshal::note(s, p, iid, peek(k + K_D))?); S_OK }
+                    }
+                    _ => { count(x + X_USERS, peek(k + K_CLIENT), peek(k + K_B).wrapping_neg()); S_OK }
+                };
+                unused(s, x)?;
+                e
+            }
+        }
+        FORGET => crate::marshal::release_standard(s, peek(k + K_A))?,
+        _ => { let e = call_stub(s, k)?; unused(s, peek(k + K_A))?; e }
+    };
+    poke(k + K_RESULT, e);
+    poke(k + K_DONE, 1);
+    Ok(())
+}
+fn new_work(what: u64, client: u64) -> u64 { let k = keep(K_SIZE); poke(k + K_DO, what); poke(k + K_CLIENT, client); k }
+/// An operation of the exporter's own: the answer's data, or an HRESULT.
+fn manage<S: Sys>(s: &S, client: u64, operation: u64, data: u64, n: u64) -> Result<Result<(u64, u64), u64>, Fault> {
+    let least_size = match operation { ATTACH | QUERY => 24, RELEASE => 16, MARSHAL => 32, FORGET => 8, _ => 0 };
+    if least_size == 0 || n < least_size || client == 0 { return Ok(Err(E_UNEXPECTED)); }
+    let k = new_work(operation, client);
+    copy(k + K_A, data, least_size);
+    let thread = if operation == ATTACH || operation == FORGET { crate::marshal::apartment_of(s, peek(data)) } else { let x = object_numbered(s, peek(data)); if x == 0 { None } else { Some(peek(x + X_THREAD)) } };
+    let e = match thread { Some(t) => inside(s, t, k)?, None => if operation == RELEASE || operation == FORGET { S_OK } else if operation == ATTACH { NOT_CONNECTED } else { DISCONNECTED } };
+    let r = if failed(e) { Err(e) } else { Ok((words(&[peek(k + K_OUT), peek(k + K_MORE)]), 16)) };
+    give_back(k);
+    Ok(r)
+}
+/// Takes what was marshalled for a client: the object's number and the face's, 0 for IUnknown.
+fn attach<S: Sys>(s: &S, k: u64) -> Answer {
+    let Some((object, own)) = crate::marshal::taken(s, peek(k + K_A))? else { return Ok(NOT_CONNECTED); };
+    let itself = query(s, object, IUNKNOWN)?;
+    release(s, object)?;
+    if itself == 0 { return Ok(E_NOINTERFACE); }
+    let list = world(s) + W_EXPORTS;
+    let mut x = peek(list);
+    while x != 0 && peek(x + X_SELF) != itself { x = peek(x); }
+    if x == 0 {
+        x = keep(X_SIZE);
+        let number = next(s);
+        poke(x + X_NUMBER, number);
+        poke(x + X_SELF, itself);
+        poke(x + X_THREAD, if peek(thread_record(s) + A_KIND) == SINGLE { s.thread() } else { 0 });
+        poke(x, peek(list));
+        poke(list, x);
+        poke(x + X_BUSY, 1);
+    } else { poke(x + X_BUSY, peek(x + X_BUSY) + 1); release(s, itself)?; }
+    let wanted = (peek(k + K_B), peek(k + K_C));
+    let wanted = if wanted == (0, 0) { own } else { wanted };
+    let f = if wanted == IUNKNOWN { 0 } else { face(s, x, wanted)? };
+    let e = if wanted != IUNKNOWN && f == 0 { E_NOINTERFACE } else { S_OK };
+    // The client may have gone meanwhile.
+    if e == S_OK { count(x + X_USERS, peek(k + K_CLIENT), 1); }
+    poke(k + K_OUT, peek(x + X_NUMBER));
+    poke(k + K_MORE, f);
+    unused(s, x)?;
+    Ok(e)
+}
+/// The number of an object's face for an interface, 0 if it doesn't have it.
+fn face<S: Sys>(s: &S, x: u64, iid: (u64, u64)) -> Answer {
+    let known = |x: u64| { let mut f = peek(x + X_FACES); while f != 0 && (peek(f + F_IID), peek(f + F_IID + 8)) != iid { f = peek(f); } f };
+    if known(x) != 0 { return Ok(peek(known(x) + F_NUMBER)); }
+    let p = query(s, peek(x + X_SELF), iid)?;
+    if p == 0 { return Ok(0); }
+    // Another connection may have asked the same while the object's code ran.
+    if known(x) != 0 { release(s, p)?; return Ok(peek(known(x) + F_NUMBER)); }
+    let f = keep(F_SIZE);
+    let number = next(s);
+    poke(f + F_NUMBER, number);
+    poke(f + F_IID, iid.0);
+    poke(f + F_IID + 8, iid.1);
+    poke(f + F_POINTER, p);
+    poke(f, peek(x + X_FACES));
+    poke(x + X_FACES, f);
+    Ok(number)
+}
+/// Something that went on with an object is over. Without that and without clients it is let go of.
+fn unused<S: Sys>(s: &S, x: u64) -> Result<(), Fault> {
+    poke(x + X_BUSY, peek(x + X_BUSY) - 1);
+    if peek(x + X_BUSY) != 0 || peek(x + X_USERS) != 0 { return Ok(()); }
+    take_out(s, x);
+    let mut f = peek(x + X_FACES);
+    while f != 0 {
+        let (after, stub, p) = (peek(f), peek(f + F_STUB), peek(f + F_POINTER));
+        give_back(f);
+        if stub != 0 { invoke(s, stub, 4, &[])?; release(s, stub)?; }
+        release(s, p)?;
+        f = after;
+    }
+    let p = peek(x + X_SELF);
+    give_back(x);
+    release(s, p)?;
+    Ok(())
+}
+fn take_out<S: Sys>(s: &S, x: u64) {
+    let mut at = world(s) + W_EXPORTS;
+    while peek(at) != 0 && peek(at) != x { at = peek(at); }
+    if peek(at) == x { poke(at, peek(x)); }
+}
+fn no_users(x: u64) { while peek(x + X_USERS) != 0 { let u = peek(x + X_USERS); poke(x + X_USERS, peek(u)); give_back(u); } }
+/// A client's last connection ended: what it had goes.
+fn parted<S: Sys>(s: &S, client: u64) -> Result<(), Fault> {
+    loop {
+        let mut x = peek(world(s) + W_EXPORTS);
+        let mut u = 0u64;
+        while x != 0 {
+            u = peek(x + X_USERS);
+            while u != 0 && peek(u + U_CLIENT) != client { u = peek(u); }
+            if u != 0 { break; }
+            x = peek(x);
+        }
+        if x == 0 { return Ok(()); }
+        let k = new_work(RELEASE, client);
+        let number = peek(x + X_NUMBER);
+        poke(k + K_A, number);
+        poke(k + K_B, peek(u + U_COUNT));
+        let e = inside(s, peek(x + X_THREAD), k)?;
+        give_back(k);
+        // Its apartment ended without a word: the object's code can't run any more.
+        if e != S_OK { let x = object_numbered(s, number); if x != 0 { count(x + X_USERS, client, 1 << 63); } }
+    }
+}
+/// An apartment ends, that of a thread or 0 for the multithreaded one: what others have of it is disconnected. `runs` if the program's code
+/// still runs in it.
+pub fn forget_apartment<S: Sys>(s: &S, thread: u64, runs: bool) -> Result<(), Fault> {
+    if s.p(OLE_RECORD) != 0 { crate::marshal::forget_apartment(s, thread); }
+    if s.p(OLE_RECORD) == 0 || peek(record(s) + C_REMOTE) == 0 { return Ok(()); }
+    loop {
+        let mut x = peek(world(s) + W_EXPORTS);
+        while x != 0 && peek(x + X_THREAD) != thread { x = peek(x); }
+        if x == 0 { return Ok(()); }
+        part_with(s, x, runs)?;
+    }
+}
+fn part_with<S: Sys>(s: &S, x: u64, runs: bool) -> Result<(), Fault> {
+    take_out(s, x);
+    no_users(x);
+    if !runs { return Ok(()); }
+    poke(x + X_BUSY, peek(x + X_BUSY) + 1);
+    unused(s, x)
+}
+/// CoDisconnectObject: other processes' calls fail from now on.
+pub fn disconnect<S: Sys>(s: &S, itself: u64) -> Result<(), Fault> {
+    if peek(record(s) + C_REMOTE) == 0 { return Ok(()); }
+    let mut x = peek(world(s) + W_EXPORTS);
+    while x != 0 && peek(x + X_SELF) != itself { x = peek(x); }
+    if x == 0 { Ok(()) } else { part_with(s, x, true) }
+}
+/// A call of a method: the answer's data with ORPCTHAT before them, or an HRESULT.
+fn serve_call<S: Sys>(s: &S, number: u64, operation: u64, data: u64, n: u64) -> Result<Result<(u64, u64), u64>, Fault> {
+    let (x, f) = face_numbered(s, number);
+    // RPC_E_INVALID_HEADER.
+    if x == 0 { return Ok(Err(DISCONNECTED)); }
+    if n < THIS || peek16(data) != 5 { return Ok(Err(0x80010111)); }
+    poke(x + X_BUSY, peek(x + X_BUSY) + 1);
+    let k = new_work(CALL, 0);
+    poke(k + K_A, x);
+    poke(k + K_B, f);
+    poke(k + K_C, operation);
+    poke(k + K_D, data);
+    poke(k + K_E, n);
+    let e = inside(s, peek(x + X_THREAD), k)?;
+    if peek(k + K_DONE) == 0 { poke(x + X_BUSY, peek(x + X_BUSY) - 1); }
+    let r = if e == S_OK { Ok((peek(k + K_OUT), peek(k + K_MORE))) } else { Err(e) };
+    give_back(k);
+    Ok(r)
+}
+fn call_stub<S: Sys>(s: &S, k: u64) -> Answer {
+    let (f, data, size) = (peek(k + K_B), peek(k + K_D), peek(k + K_E) - THIS);
+    if peek(f + F_STUB) == 0 {
+        let (e, b) = crate::proxy::made_stub(s, (peek(f + F_IID), peek(f + F_IID + 8)), peek(f + F_POINTER))?;
+        if failed(e) { return Ok(e); }
+        if peek(f + F_STUB) == 0 { poke(f + F_STUB, b); } else { release(s, b)?; }
+    }
+    let m = room(s, crate::rpc::MESSAGE);
+    let buffer = room(s, size + 16);
+    let c = new(s, CHANNEL, H_SIZE);
+    if m == 0 || buffer == 0 || c == 0 { free(s, m); free(s, buffer); release(s, c)?; return Ok(E_OUTOFMEMORY); }
+    s.clear(m, crate::rpc::MESSAGE)?;
+    s.give(buffer, data + THIS, size)?;
+    s.w32(crate::rpc::m_form(s, m), 0x10)?;
+    put_word(s, crate::rpc::m_buffer(s, m), buffer)?;
+    s.w32(crate::rpc::m_length(s, m), size)?;
+    s.w32(crate::rpc::m_operation(s, m), peek(k + K_C))?;
+    // What the thread knows of the call while it serves it: that there is one, its context, and the chain that it is of.
+    let t = thread_record(s);
+    let before = [peek(t + A_SERVED), peek(t + A_CALL), peek(t + A_LOGICAL), peek(t + A_LOGICAL + 8)];
+    let context = single(s, CALL_CONTEXT, C_SERVED, 16);
+    poke(t + A_SERVED, before[0] + 1);
+    poke(t + A_CALL, context);
+    poke(t + A_LOGICAL, peek(data + 12));
+    poke(t + A_LOGICAL + 8, peek(data + 20));
+    let e = invoke(s, peek(f + F_STUB), 5, &[m, c])?;
+    let t = thread_record(s);
+    poke(t + A_SERVED, before[0]);
+    poke(t + A_CALL, before[1]);
+    poke(t + A_LOGICAL, before[2]);
+    poke(t + A_LOGICAL + 8, before[3]);
+    if context != 0 { MastObject_Release(s, context)?; }
+    let at = word(s, crate::rpc::m_buffer(s, m))?;
+    if e == S_OK {
+        // A method that gives nothing leaves the buffer as it was.
+        let n = if at == buffer || at == 0 { 0 } else { s.r32(crate::rpc::m_length(s, m))? };
+        let out = keep(THAT + n);
+        if n != 0 { copy(out + THAT, s.span(at, n, READ)?, n); }
+        poke(k + K_OUT, out);
+        poke(k + K_MORE, THAT + n);
+    }
+    if at != buffer { free(s, at); }
+    free(s, buffer);
+    free(s, m);
+    release(s, c)?;
+    Ok(e)
+}
+
+// The client.
+
+// A server: the next, its number, its connections that nothing uses now, each the next and a handle, and how many of its objects there are.
+const P_NUMBER: u64 = 8;
+const P_IDLE: u64 = 16;
+const P_USERS: u64 = 24;
+const P_SIZE: u64 = 32;
+fn server<S: Sys>(s: &S, number: u64) -> u64 {
+    let list = world(s) + W_SERVERS;
+    let mut p = peek(list);
+    while p != 0 && peek(p + P_NUMBER) != number { p = peek(p); }
+    if p == 0 {
+        p = keep(P_SIZE);
+        poke(p + P_NUMBER, number);
+        poke(p, peek(list));
+        poke(list, p);
+    }
+    p
+}
+/// One object less of a server's. Without any the connections end.
+fn let_go<S: Sys>(s: &S, p: u64) {
+    poke(p + P_USERS, peek(p + P_USERS) - 1);
+    while peek(p + P_USERS) == 0 && peek(p + P_IDLE) != 0 {
+        let c = peek(p + P_IDLE);
+        poke(p + P_IDLE, peek(c));
+        crate::object::close(s, peek(c + 8));
+        give_back(c);
+    }
+}
+fn connect<S: Sys>(s: &S, p: u64) -> Result<Result<u64, u64>, Fault> {
+    let Some(rest) = crate::named_pipe::pipe_name(door(s, peek(p + P_NUMBER))) else { return Ok(Err(UNAVAILABLE)); };
+    // FILE_FLAG_OVERLAPPED, for the waits of a single-threaded apartment.
+    let Ok(h) = crate::named_pipe::open(s, rest, 0xC0000000, 0x40000000) else { return Ok(Err(UNAVAILABLE)); };
+    let b = words(&[own_number(s)]);
+    let r = exchange(s, p, h, 0, HELLO, b, 8)?;
+    give_back(b);
+    match r { (Ok((at, _)), _) => { give_back(at); Ok(Ok(h)) } (Err(_), _) => { crate::object::close(s, h); Ok(Err(UNAVAILABLE)) } }
+}
+/// Sends a request on a connection and gives the answer's data or an HRESULT, and whether the connection is still good.
+fn exchange<S: Sys>(s: &S, p: u64, h: u64, face: u64, operation: u64, data: u64, size: u64) -> Result<(Result<(u64, u64), u64>, bool), Fault> {
+    let call = next(s) & 0xFFFFFFFF;
+    if !crate::rpc::send_data(s, h, crate::rpc::REQUEST, call, operation, (face, peek(p + P_NUMBER)), data, size) { return Ok((Err(UNAVAILABLE), false)); }
+    let m = keep(crate::rpc::LARGEST);
+    let have = first_byte(s, h, m)?;
+    let n = crate::rpc::message(s, h, m, have);
+    let r = if n < 24 || peek32(m + 12) != call { (Err(CALL_FAILED), false) }
+        else if peek8(m + 2) == crate::rpc::FAULT && n >= 28 { (Err(if peek32(m + 24) == 0 { CALL_FAILED } else { peek32(m + 24) }), true) }
+        else if peek8(m + 2) != crate::rpc::RESPONSE { (Err(CALL_FAILED), false) }
+        else { match crate::rpc::gather(s, h, m) { Some(x) => (Ok(x), true), None => (Err(CALL_FAILED), false) } };
+    give_back(m);
+    Ok(r)
+}
+/// Waits for an answer in a single-threaded apartment, which goes on with calls into it meanwhile: how many bytes of the answer were read to
+/// `to`. In the multithreaded one the read that follows waits.
+fn first_byte<S: Sys>(s: &S, h: u64, to: u64) -> Answer {
+    if peek(thread_record(s) + A_KIND) != SINGLE { return Ok(0); }
+    let Ok(o) = crate::k_files::file_of(s, h) else { return Ok(0); };
+    // Most answers come at once: a tenth of a millisecond.
+    let start = s.ticks();
+    loop {
+        if s.readable(peek(o + crate::file::FD), 0) { return Ok(0); }
+        if s.ticks() - start > 1000 { break; }
+    }
+    let event = crate::k_base::CreateEventW(s, 0, 1, 0, 0)?;
+    if event == 0 { return Ok(0); }
+    // The OVERLAPPED, the array of one handle, and the byte.
+    let b = room(s, 56);
+    if b == 0 { crate::object::close(s, event); return Ok(0); }
+    s.clear(b, 56)?;
+    crate::layout::set_event(s, b, event)?;
+    crate::layout::set_handle(s, b + 40, event)?;
+    let done = crate::named_pipe::read_file(s, o, b + 48, 1, 0, b)?;
+    let mut n = 0u64;
+    // ERROR_IO_PENDING.
+    if done != 0 || crate::rtl::last_error(s) == 997 {
+        crate::apartment::wait_pumping(s, false, false, false, 0xFFFFFFFF, 1, b + 40)?;
+        n = crate::layout::count(s, b)?;
+    }
+    if n != 0 { poke8(to, s.r8(b + 48)?); }
+    crate::object::close(s, event);
+    free(s, b);
+    Ok(least(n, 1))
+}
+/// The same on a connection that is idle, or a new one.
+fn request<S: Sys>(s: &S, p: u64, face: u64, operation: u64, data: u64, size: u64) -> Result<Result<(u64, u64), u64>, Fault> {
+    let mut c = peek(p + P_IDLE);
+    if c != 0 { poke(p + P_IDLE, peek(c)); } else {
+        let h = match connect(s, p)? { Ok(h) => h, Err(e) => return Ok(Err(e)) };
+        c = keep(16);
+        poke(c + 8, h);
+    }
+    let error = crate::rtl::last_error(s);
+    let (r, good) = exchange(s, p, peek(c + 8), face, operation, data, size)?;
+    crate::rtl::set_last_error(s, error);
+    // One that others opened too is closed when it isn't needed for the next call.
+    if good && (peek(p + P_IDLE) == 0 || peek(p + P_USERS) != 0 && idle(p) < 4) { poke(c, peek(p + P_IDLE)); poke(p + P_IDLE, c); }
+    else { crate::object::close(s, peek(c + 8)); give_back(c); }
+    Ok(r)
+}
+fn idle(p: u64) -> u64 { let (mut c, mut n) = (peek(p + P_IDLE), 0u64); while c != 0 { n += 1; c = peek(c); } n }
+/// The two numbers that an operation of the exporter's own gives.
+fn ask<S: Sys>(s: &S, p: u64, operation: u64, list: &[u64]) -> Result<Result<(u64, u64), u64>, Fault> {
+    let b = words(list);
+    let r = request(s, p, 0, operation, b, 8 * list.len() as u64)?;
+    give_back(b);
+    Ok(match r { Ok((at, n)) => { let two = if n >= 16 { (peek(at), peek(at + 8)) } else { (0, 0) }; give_back(at); Ok(two) } Err(e) => Err(e) })
+}
+
+// An object of another process: its server, its number there, the proxies, the next one, how many references the server has counted for it,
+// its IClientSecurity, a part, and what that has set: the service, the authorization, the level, the impersonation and the capabilities.
+const O_SERVER: u64 = 16;
+const O_NUMBER: u64 = 24;
+const O_FACETS: u64 = 32;
+const O_NEXT: u64 = 40;
+const O_HELD: u64 = 48;
+pub const BLANKET_PART: u64 = 56;
+const O_BLANKET: u64 = 64;
+const O_SIZE: u64 = 104;
+// A proxy of it: the next, the IID, its IRpcProxyBuffer, with a reference, and the interface, whose references are the object's.
+const I_IID: u64 = 8;
+const I_BUFFER: u64 = 24;
+const I_FACE: u64 = 32;
+const I_SIZE: u64 = 40;
+
+/// An interface from another process's OBJREF. IID_NULL is the one that was marshalled, which `iid` then has to be.
+pub fn unmarshal<S: Sys>(s: &S, from: u64, number: u64, iid: (u64, u64), to: u64) -> Answer {
+    let p = server(s, from);
+    // It counts before the object is there, so that no other thread ends the connections.
+    poke(p + P_USERS, peek(p + P_USERS) + 1);
+    let (object, face) = match ask(s, p, ATTACH, &[number, iid.0, iid.1])? { Ok(x) => x, Err(e) => { let_go(s, p); return Ok(e); } };
+    let list = world(s) + W_OBJECTS;
+    let mut o = peek(list);
+    while o != 0 && (peek(o + O_SERVER) != p || peek(o + O_NUMBER) != object) { o = peek(o + O_NEXT); }
+    if o != 0 { poke(o + 8, peek(o + 8) + 1); let_go(s, p); } else {
+        o = new(s, REMOTE_OBJECT, O_SIZE);
+        if o == 0 { let _ = ask(s, p, RELEASE, &[object, 1])?; let_go(s, p); return Ok(E_OUTOFMEMORY); }
+        give_part(s, o, REMOTE_BLANKET);
+        poke(o + O_SERVER, p);
+        poke(o + O_NUMBER, object);
+        // RPC_C_AUTHN_WINNT, RPC_C_AUTHN_LEVEL_CONNECT and RPC_C_IMP_LEVEL_IDENTIFY, COM's defaults.
+        poke(o + O_BLANKET, 10);
+        poke(o + O_BLANKET + 16, 2);
+        poke(o + O_BLANKET + 24, 2);
+        poke(o + O_NEXT, peek(list));
+        poke(list, o);
+    }
+    poke(o + O_HELD, peek(o + O_HELD) + 1);
+    let e = give(s, o, iid, face, to)?;
+    MastObject_Release(s, o)?;
+    Ok(e)
+}
+/// Gives an interface of a remote object. `face` is its number if the server said it already.
+fn give<S: Sys>(s: &S, o: u64, iid: (u64, u64), face: u64, to: u64) -> Answer {
+    s.w64(to, 0)?;
+    if iid == IUNKNOWN { poke(o + 8, peek(o + 8) + 1); s.w64(to, o)?; return Ok(S_OK); }
+    // IClientSecurity.
+    if iid == (0x13D, C0) { poke(o + 8, peek(o + 8) + 1); s.w64(to, o + BLANKET_PART)?; return Ok(S_OK); }
+    let known = |o: u64| { let mut i = peek(o + O_FACETS); while i != 0 && (peek(i + I_IID), peek(i + I_IID + 8)) != iid { i = peek(i); } i };
+    let i = known(o);
+    if i != 0 { poke(o + 8, peek(o + 8) + 1); s.w64(to, peek(i + I_FACE))?; return Ok(S_OK); }
+    // An interface that nothing here has a proxy for isn't one that the client can have, whatever the server says.
+    let f = crate::proxy::factory(s, iid)?;
+    if f == 0 { return Ok(E_NOINTERFACE); }
+    release(s, f)?;
+    let p = peek(o + O_SERVER);
+    let mut face = face;
+    if face == 0 { face = match ask(s, p, QUERY, &[peek(o + O_NUMBER), iid.0, iid.1])? { Ok((f, _)) => f, Err(e) => return Ok(e) }; }
+    let (e, buffer, pointer) = crate::proxy::made_proxy(s, o, iid)?;
+    if failed(e) { return Ok(e); }
+    let c = new(s, CHANNEL, H_SIZE);
+    if c == 0 { release(s, pointer)?; release(s, buffer)?; return Ok(E_OUTOFMEMORY); }
+    poke(c + H_SERVER, p);
+    poke(c + H_FACE, face);
+    let e = invoke(s, buffer, 3, &[c])?;
+    release(s, c)?;
+    if failed(e) { release(s, pointer)?; release(s, buffer)?; return Ok(e); }
+    let i = known(o);
+    if i != 0 {
+        // Another thread was faster.
+        poke(o + 8, peek(o + 8) + 1);
+        s.w64(to, peek(i + I_FACE))?;
+        release(s, pointer)?;
+        invoke(s, buffer, 4, &[])?;
+        release(s, buffer)?;
+        return Ok(S_OK);
+    }
+    let i = keep(I_SIZE);
+    poke(i + I_IID, iid.0);
+    poke(i + I_IID + 8, iid.1);
+    poke(i + I_BUFFER, buffer);
+    poke(i + I_FACE, pointer);
+    poke(i, peek(o + O_FACETS));
+    poke(o + O_FACETS, i);
+    s.w64(to, pointer)?;
+    Ok(S_OK)
+}
+pub fn query_interface<S: Sys>(s: &S, o: u64, iid: (u64, u64), to: u64) -> Answer { give(s, o, iid, 0, to) }
+/// A remote object's last reference went: the server hears of it.
+pub fn gone<S: Sys>(s: &S, o: u64) -> Result<(), Fault> {
+    let mut at = world(s) + W_OBJECTS;
+    while peek(at) != 0 && peek(at) != o { at = peek(at) + O_NEXT; }
+    if peek(at) == o { poke(at, peek(o + O_NEXT)); }
+    while peek(o + O_FACETS) != 0 {
+        let i = peek(o + O_FACETS);
+        poke(o + O_FACETS, peek(i));
+        invoke(s, peek(i + I_BUFFER), 4, &[])?;
+        release(s, peek(i + I_BUFFER))?;
+        give_back(i);
+    }
+    let p = peek(o + O_SERVER);
+    let _ = ask(s, p, RELEASE, &[peek(o + O_NUMBER), peek(o + O_HELD)])?;
+    let_go(s, p);
+    Ok(())
+}
+/// The remote object that an interface is of, with a reference, or 0. Costs nothing in a process that has none.
+fn remote_of<S: Sys>(s: &S, object: u64) -> Answer {
+    if peek(record(s) + C_REMOTE) == 0 || peek(world(s) + W_OBJECTS) == 0 { return Ok(0); }
+    let o = query(s, object, IUNKNOWN)?;
+    if o == 0 || class_of(s, o)? == REMOTE_OBJECT { return Ok(o); }
+    release(s, o)?;
+    Ok(0)
+}
+/// What an OBJREF of a remote object says when it is handed on: its own server's number, the object's, and what the server noted for it.
+pub fn again<S: Sys>(s: &S, object: u64, iid: (u64, u64), flags: u64) -> Result<Option<Result<(u64, u64, u64), u64>>, Fault> {
+    let o = remote_of(s, object)?;
+    if o == 0 { return Ok(None); }
+    let p = peek(o + O_SERVER);
+    let number = peek(o + O_NUMBER);
+    let r = ask(s, p, MARSHAL, &[number, iid.0, iid.1, flags])?;
+    MastObject_Release(s, o)?;
+    Ok(Some(match r { Ok((noted, _)) => Ok((peek(p + P_NUMBER), number, noted)), Err(e) => Err(e) }))
+}
+/// CoReleaseMarshalData of another process's OBJREF.
+pub fn forget<S: Sys>(s: &S, from: u64, number: u64) -> Answer {
+    let p = server(s, from);
+    poke(p + P_USERS, peek(p + P_USERS) + 1);
+    let r = ask(s, p, FORGET, &[number])?;
+    let_go(s, p);
+    Ok(match r { Ok(_) => S_OK, Err(e) => e })
+}
+/// Whether an object's server is there: S_OK, or None if it isn't a remote object.
+pub fn connected<S: Sys>(s: &S, object: u64) -> Result<Option<bool>, Fault> {
+    let o = remote_of(s, object)?;
+    if o == 0 { return Ok(None); }
+    let there = served(s, peek(peek(o + O_SERVER) + P_NUMBER));
+    MastObject_Release(s, o)?;
+    Ok(Some(there))
+}
+fn served<S: Sys>(s: &S, number: u64) -> bool {
+    let Some(rest) = crate::named_pipe::pipe_name(door(s, number)) else { return false; };
+    crate::named_pipe::there(s, rest)
+}
+
+// The channel of a proxy, with the server and the face, or of a stub, with neither.
+
+const H_SERVER: u64 = 16;
+const H_FACE: u64 = 24;
+const H_SIZE: u64 = 32;
+
+/// Calls a method: the answer's data without ORPCTHAT, in the runtime's memory, or an HRESULT.
+pub fn call<S: Sys>(s: &S, c: u64, number: u64, data: u64, size: u64) -> Result<Result<(u64, u64), u64>, Fault> {
+    let p = peek(c + H_SERVER);
+    if p == 0 { return Ok(Err(NOT_CONNECTED)); }
+    let b = keep(THIS + size);
+    poke32(b, 5 | 7 << 16);
+    let t = thread_record(s);
+    if peek(t + A_LOGICAL) == 0 { s.random(t + A_LOGICAL, 16); }
+    copy(b + 12, t + A_LOGICAL, 16);
+    copy(b + THIS, data, size);
+    let r = request(s, p, peek(c + H_FACE), number, b, THIS + size)?;
+    give_back(b);
+    Ok(match r {
+        Ok((at, n)) => if n < THAT { give_back(at); Err(CALL_FAILED) } else { copy(at, at + THAT, n - THAT); Ok((at, n - THAT)) },
+        Err(e) => Err(e),
+    })
+}
+/// Room for the data of a call or an answer. Mast's own is large enough, so another request with the same message gets new room.
+pub fn MastChannel_GetBuffer<S: Sys>(s: &S, _c: u64, m: u64, _iid: u64) -> Answer {
+    if m == 0 { return Ok(E_INVALIDARG); }
+    let b = room(s, s.r32(crate::rpc::m_length(s, m))? + 16);
+    put_word(s, crate::rpc::m_buffer(s, m), b)?;
+    s.w32(crate::rpc::m_form(s, m), 0x10)?;
+    Ok(if b == 0 { E_OUTOFMEMORY } else { S_OK })
+}
+pub fn MastChannel_SendReceive<S: Sys>(s: &S, c: u64, m: u64, status: u64) -> Answer {
+    if m == 0 { return Ok(E_INVALIDARG); }
+    let (at, size) = (word(s, crate::rpc::m_buffer(s, m))?, s.r32(crate::rpc::m_length(s, m))?);
+    let r = call(s, c, s.r32(crate::rpc::m_operation(s, m))? & 0xFFFF, if size == 0 { m } else { s.span(at, size, READ)? }, size)?;
+    free(s, at);
+    put_word(s, crate::rpc::m_buffer(s, m), 0)?;
+    let e = match r {
+        Err(e) => e,
+        Ok((data, n)) => {
+            let b = room(s, n + 16);
+            if b != 0 { s.give(b, data, n)?; }
+            give_back(data);
+            put_word(s, crate::rpc::m_buffer(s, m), b)?;
+            s.w32(crate::rpc::m_length(s, m), n)?;
+            s.w32(crate::rpc::m_form(s, m), 0x10)?;
+            if b == 0 { E_OUTOFMEMORY } else { S_OK }
+        }
+    };
+    s.want32(status, e)?;
+    Ok(e)
+}
+pub fn MastChannel_FreeBuffer<S: Sys>(s: &S, _c: u64, m: u64) -> Answer {
+    if m == 0 { return Ok(E_INVALIDARG); }
+    let at = word(s, crate::rpc::m_buffer(s, m))?;
+    free(s, at);
+    put_word(s, crate::rpc::m_buffer(s, m), 0)?;
+    Ok(S_OK)
+}
+/// MSHCTX_LOCAL.
+pub fn MastChannel_GetDestCtx<S: Sys>(s: &S, _c: u64, context: u64, data: u64) -> Answer {
+    if context == 0 { return Ok(E_INVALIDARG); }
+    s.w32(context, 0)?;
+    want_word(s, data, 0)?;
+    Ok(S_OK)
+}
+pub fn MastChannel_IsConnected<S: Sys>(s: &S, c: u64) -> Answer { let p = peek(c + H_SERVER); Ok(if p == 0 || served(s, peek(p + P_NUMBER)) { S_OK } else { S_FALSE }) }
+
+// Security: both ends are of the same user of the Mac, who the pipe is for, so what is asked for is remembered and nothing more.
+
+fn blanket_of(part: u64) -> u64 { part - BLANKET_PART + O_BLANKET }
+pub fn MastBlanket_QueryBlanket<S: Sys>(s: &S, part: u64, proxy: u64, service: u64, authorization: u64, name: u64, level: u64, impersonation: u64, identity: u64, capabilities: u64) -> Answer {
+    if proxy == 0 { return Ok(E_INVALIDARG); }
+    let b = blanket_of(part);
+    s.want32(service, peek(b))?;
+    s.want32(authorization, peek(b + 8))?;
+    want_word(s, name, 0)?;
+    s.want32(level, peek(b + 16))?;
+    s.want32(impersonation, peek(b + 24))?;
+    want_word(s, identity, 0)?;
+    s.want32(capabilities, peek(b + 32))?;
+    Ok(S_OK)
+}
+/// Partial: it is the object's, not the one interface's, and no identity is taken. RPC_C_AUTHN_DEFAULT and the like leave what there is.
+pub fn MastBlanket_SetBlanket<S: Sys>(_s: &S, part: u64, proxy: u64, service: u64, authorization: u64, _name: u64, level: u64, impersonation: u64, _identity: u64, capabilities: u64) -> Answer {
+    if proxy == 0 || (level & 0xFFFFFFFF > 6) || (impersonation & 0xFFFFFFFF > 4) { return Ok(E_INVALIDARG); }
+    let b = blanket_of(part);
+    if service & 0xFFFFFFFF != 0xFFFFFFFF { poke(b, service & 0xFFFFFFFF); }
+    if authorization & 0xFFFFFFFF != 0xFFFFFFFF { poke(b + 8, authorization & 0xFFFFFFFF); }
+    if level & 0xFFFFFFFF != 0 { poke(b + 16, level & 0xFFFFFFFF); }
+    if impersonation & 0xFFFFFFFF != 0 { poke(b + 24, impersonation & 0xFFFFFFFF); }
+    // EOAC_DEFAULT.
+    if capabilities & 0xFFFFFFFF != 0x800 { poke(b + 32, capabilities & 0xFFFFFFFF); }
+    Ok(S_OK)
+}
+/// Partial: the copy is another reference, and has the same blanket.
+pub fn MastBlanket_CopyProxy<S: Sys>(s: &S, _part: u64, proxy: u64, to: u64) -> Answer {
+    if proxy == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    add_ref(s, proxy)?;
+    put_word(s, to, proxy)?;
+    Ok(S_OK)
+}
+/// Whether the thread serves another process's call now.
+pub fn serving<S: Sys>(s: &S) -> bool { peek(thread_record(s) + A_SERVED) != 0 }
+/// The client of the call that is served: this user, by NTLM, whose calls no one else can read or change.
+pub fn client_blanket<S: Sys>(s: &S, service: u64, authorization: u64, name: u64, level: u64, impersonation: u64, privileges: u64, capabilities: u64) -> Answer {
+    if !serving(s) { return Ok(CALL_COMPLETE); }
+    s.want32(service, 10)?;
+    s.want32(authorization, 0)?;
+    want_word(s, name, 0)?;
+    // RPC_C_AUTHN_LEVEL_PKT_PRIVACY. What comes in the place of the impersonation's level says nothing, as Microsoft's page has it.
+    s.want32(level, 6)?;
+    s.want32(impersonation, 0)?;
+    if privileges != 0 {
+        // The user's name, which stays COM's.
+        let at = record(s) + C_CLIENT;
+        if peek(at) == 0 {
+            let r = room(s, 600);
+            if r == 0 { return Ok(E_OUTOFMEMORY); }
+            s.w32(r + 592, 250)?;
+            crate::k_base::GetComputerNameW(s, r, r + 592)?;
+            let n = s.wide(r)?.count;
+            s.w16(r + 2 * n, 92)?;
+            s.w32(r + 592, 40)?;
+            crate::k_reg::GetUserNameW(s, r + 2 * n + 2, r + 592)?;
+            poke(at, r);
+        }
+        put_word(s, privileges, peek(at))?;
+    }
+    s.want32(capabilities, 0)?;
+    Ok(S_OK)
+}
+pub fn MastServed_QueryBlanket<S: Sys>(s: &S, _o: u64, service: u64, authorization: u64, name: u64, level: u64, impersonation: u64, privileges: u64, capabilities: u64) -> Answer {
+    client_blanket(s, service, authorization, name, level, impersonation, privileges, capabilities)
+}
+/// The client is the same user, so there is no one else to be.
+pub fn impersonate<S: Sys>(s: &S, on: u64) -> Answer {
+    if !serving(s) { return Ok(CALL_COMPLETE); }
+    poke(thread_record(s) + crate::apartment::A_IMPERSONATES, on);
+    Ok(S_OK)
+}
+pub fn MastServed_ImpersonateClient<S: Sys>(s: &S, _o: u64) -> Answer { impersonate(s, 1) }
+pub fn MastServed_RevertToSelf<S: Sys>(s: &S, _o: u64) -> Answer { impersonate(s, 0) }
+pub fn MastServed_IsImpersonating<S: Sys>(s: &S, _o: u64) -> Answer { Ok(if serving(s) { peek(thread_record(s) + crate::apartment::A_IMPERSONATES) } else { 0 }) }

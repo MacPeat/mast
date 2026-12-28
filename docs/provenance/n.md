@@ -33,48 +33,49 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `NdrAsyncServerCall` | rpcrt4.dll | partial | `runtime/src/ndr.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrasyncservercall) | – | Waits | Waits |
 | `NdrClientCall2` | rpcrt4.dll | partial | `runtime/src/ndr.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrclientcall2) | – | Waits | Waits |
 | `NdrClientCall3` | rpcrt4.dll | partial | `runtime/src/ndr.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrclientcall3) | – | Waits | Waits |
-| `NdrCStdStubBuffer2_Release` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrCStdStubBuffer_Release` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrDllCanUnloadNow` | rpcrt4.dll | partial | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllcanunloadnow) | – | Waits | Waits |
-| `NdrDllGetClassObject` | rpcrt4.dll | partial | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllgetclassobject) | – | Waits | Waits |
-| `NdrDllRegisterProxy` | rpcrt4.dll | partial | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllregisterproxy) | – | Waits | Waits |
-| `NdrDllUnregisterProxy` | rpcrt4.dll | partial | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllunregisterproxy) | – | Waits | Waits |
+| `NdrCStdStubBuffer2_Release` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `NdrCStdStubBuffer_Release` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `NdrDllCanUnloadNow` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllcanunloadnow) | – | Waits | Waits |
+| `NdrDllGetClassObject` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllgetclassobject) | – | Waits | Waits |
+| `NdrDllRegisterProxy` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllregisterproxy) | – | Waits | Waits |
+| `NdrDllUnregisterProxy` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrdllunregisterproxy) | – | Waits | Waits |
 | `NdrOleAllocate` | rpcrt4.dll | implemented | `runtime/src/ndr.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndroleallocate) | – | Waits | Waits |
 | `NdrOleFree` | rpcrt4.dll | implemented | `runtime/src/ndr.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrolefree) | – | Waits | Waits |
-| `NdrProxyForwardingFunction10` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction11` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction12` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction13` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction14` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction15` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction16` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction17` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction18` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction19` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction20` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction21` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction22` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction23` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction24` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction25` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction26` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction27` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction28` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction29` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction3` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction30` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction31` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction32` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction4` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction5` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction6` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction7` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction8` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrProxyForwardingFunction9` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `NdrProxyForwardingFunction10` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction11` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction12` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction13` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction14` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction15` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction16` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction17` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction18` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction19` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction20` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction21` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction22` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction23` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction24` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction25` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction26` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction27` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction28` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction29` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction3` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction30` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction31` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction32` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction4` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction5` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction6` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction7` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction8` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `NdrProxyForwardingFunction9` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
 | `NdrServerCall2` | rpcrt4.dll | partial | `runtime/src/ndr.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrservercall2) | – | Waits | Waits |
 | `NdrServerCallAll` | rpcrt4.dll | partial | `runtime/src/ndr.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-ndrservercallall) | – | Waits | Waits |
-| `NdrStubCall2` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `NdrStubForwardingFunction` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `NdrStubCall2` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `NdrStubCall3` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `NdrStubForwardingFunction` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
 | `nearbyint` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/nearbyint-nearbyintf-nearbyintl1) | 1 fields | Waits | Waits |
 | `nearbyintf` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/nearbyint-nearbyintf-nearbyintl1) | – | Waits | Waits |
 | `nearbyintl` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/nearbyint-nearbyintf-nearbyintl1) | – | Waits | Waits |

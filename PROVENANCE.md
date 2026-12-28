@@ -28,22 +28,22 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | --- | --: | --: | --: | --: | --: | --: |
 | [**A**](docs/provenance/a.md) | 261 | 0 | 91 | 45 | 125 | 16 |
 | [**B**](docs/provenance/b.md) | 140 | 0 | 69 | 31 | 40 | 3 |
-| [**C**](docs/provenance/c.md) | 953 | 0 | 614 | 201 | 138 | 47 |
+| [**C**](docs/provenance/c.md) | 953 | 0 | 623 | 201 | 129 | 47 |
 | [**D**](docs/provenance/d.md) | 505 | 0 | 284 | 98 | 123 | 5 |
 | [**E**](docs/provenance/e.md) | 247 | 0 | 181 | 42 | 24 | 11 |
 | [**F**](docs/provenance/f.md) | 239 | 0 | 136 | 42 | 61 | 48 |
-| [**G**](docs/provenance/g.md) | 1,004 | 0 | 728 | 142 | 134 | 77 |
+| [**G**](docs/provenance/g.md) | 1,004 | 0 | 729 | 141 | 134 | 77 |
 | [**H**](docs/provenance/h.md) | 35 | 2 | 12 | 12 | 9 | 7 |
 | [**I**](docs/provenance/i.md) | 464 | 2 | 329 | 37 | 96 | 29 |
 | [**J**](docs/provenance/j.md) | 12 | 0 | 3 | 4 | 5 | 0 |
 | [**K**](docs/provenance/k.md) | 33 | 0 | 15 | 11 | 7 | 0 |
 | [**L**](docs/provenance/l.md) | 415 | 0 | 106 | 61 | 248 | 27 |
-| [**M**](docs/provenance/m.md) | 1,951 | 0 | 1,599 | 311 | 41 | 18 |
-| [**N**](docs/provenance/n.md) | 376 | 2 | 111 | 79 | 184 | 16 |
-| [**O**](docs/provenance/o.md) | 177 | 0 | 86 | 36 | 55 | 3 |
+| [**M**](docs/provenance/m.md) | 1,971 | 0 | 1,619 | 311 | 41 | 18 |
+| [**N**](docs/provenance/n.md) | 377 | 2 | 150 | 75 | 150 | 16 |
+| [**O**](docs/provenance/o.md) | 177 | 0 | 116 | 36 | 25 | 3 |
 | [**P**](docs/provenance/p.md) | 567 | 0 | 316 | 67 | 184 | 4 |
 | [**Q**](docs/provenance/q.md) | 64 | 0 | 34 | 13 | 17 | 3 |
-| [**R**](docs/provenance/r.md) | 605 | 0 | 442 | 106 | 57 | 54 |
+| [**R**](docs/provenance/r.md) | 605 | 0 | 443 | 105 | 57 | 54 |
 | [**S**](docs/provenance/s.md) | 1,305 | 0 | 722 | 224 | 359 | 57 |
 | [**T**](docs/provenance/t.md) | 112 | 0 | 75 | 15 | 22 | 15 |
 | [**U**](docs/provenance/u.md) | 126 | 0 | 91 | 17 | 18 | 2 |
@@ -53,7 +53,7 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**Y**](docs/provenance/y.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Z**](docs/provenance/z.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Other**](docs/provenance/other.md) | 853 | 1 | 502 | 350 | 0 | 96 |
-| **All** | **11,320** | **14** | **7,123** | **2,040** | **2,143** | **573** |
+| **All** | **11,341** | **14** | **7,223** | **2,034** | **2,070** | **573** |
 
 <!-- rows end -->
 

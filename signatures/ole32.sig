@@ -579,7 +579,24 @@ STGMEDIUM_UserUnmarshal = oleaut32.MastWire_Refuse
 STGMEDIUM_UserUnmarshal64 = oleaut32.MastWire_Refuse
 STGMEDIUM_UserFree = oleaut32.MastWire_Free
 STGMEDIUM_UserFree64 = oleaut32.MastWire_Free
-data MastOleTables 15360
+data MastOleTables 17472
+
+module remote
+MastRemote_Listen i32(handle) implemented -
+MastRemote_Serve i32(handle) implemented -
+MastRemote_Enter i32(ptr) implemented -
+MastBlanket_QueryBlanket i32(ptr,ptr,ptr,ptr,ptr,ptr,ptr,ptr,ptr) implemented -
+MastBlanket_SetBlanket i32(ptr,ptr,u32,u32,ptr,u32,u32,ptr,u32) implemented -
+MastBlanket_CopyProxy i32(ptr,ptr,ptr) implemented -
+MastChannel_GetBuffer i32(ptr,ptr,ptr) implemented -
+MastChannel_SendReceive i32(ptr,ptr,ptr) implemented -
+MastChannel_FreeBuffer i32(ptr,ptr) implemented -
+MastChannel_GetDestCtx i32(ptr,ptr,ptr) implemented -
+MastChannel_IsConnected i32(ptr) implemented -
+MastServed_QueryBlanket i32(ptr,ptr,ptr,ptr,ptr,ptr,ptr,ptr) implemented -
+MastServed_ImpersonateClient i32(ptr) implemented -
+MastServed_RevertToSelf i32(ptr) implemented -
+MastServed_IsImpersonating bool(ptr) implemented -
 
 module odds combaseapi
 CoAllowUnmarshalerCLSID i32(ptr) stub 0 -

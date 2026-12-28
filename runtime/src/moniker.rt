@@ -5,8 +5,9 @@
 //! one class here, which a field tells apart; their bytes in a stream are those of [MS-OSHARED] 2.3.7. With them the
 //! bind context, the running object table, and the parsing of display names.
 //!
-//! Partial: the running object table is of this process alone, so an object that another program registered is
-//! not found; and Reduce leaves a moniker as it is.
+//! The table finds the objects of a container's other processes too, see `running`.
+//!
+//! Partial: Reduce leaves a moniker as it is.
 
 use crate::apartment::{C_NUMBER, C_ROT, C_RUNNING};
 use crate::comobj::*;
@@ -43,7 +44,7 @@ const CLASS: u64 = 7;
 const REFERENCE: u64 = 8;
 
 pub const IROTDATA: (u64, u64) = (0x11CE5021F29F6BC0, 0x3F290169000015AA);
-const IMONIKER: (u64, u64) = (0xF, C0);
+pub const IMONIKER: (u64, u64) = (0xF, C0);
 const IPARSE: (u64, u64) = (0x11A, C0);
 const ICONTAINER: (u64, u64) = (0x11C, C0);
 const IPERSISTFILE: (u64, u64) = (0x10B, C0);
@@ -206,7 +207,8 @@ pub fn MastBindCtx_RevokeObjectParam<S: Sys>(s: &S, o: u64, key: u64) -> Answer 
 
 // The running object table.
 
-// An entry: the next, its number, the object, its moniker, whether it holds a reference, the time, and the thread.
+// An entry: the next, its number, the object, its moniker, whether it holds a reference, the time, the thread, and what other processes
+// need of it, 0 if they can't use it.
 const T_NEXT: u64 = 0;
 const T_NUMBER: u64 = 8;
 const T_OBJECT: u64 = 16;
@@ -214,7 +216,8 @@ const T_NAME: u64 = 24;
 const T_HELD: u64 = 32;
 const T_TIME: u64 = 40;
 const T_THREAD: u64 = 48;
-const T_SIZE: u64 = 56;
+const T_SHARED: u64 = 56;
+const T_SIZE: u64 = 64;
 
 pub fn GetRunningObjectTable<S: Sys>(s: &S, reserved: u64, to: u64) -> Answer {
     if to == 0 { return Ok(E_INVALIDARG); }
@@ -240,11 +243,19 @@ fn entry<S: Sys>(s: &S, moniker: u64) -> Result<u64, Fault> {
     }
 }
 fn numbered<S: Sys>(s: &S, number: u64) -> u64 { let mut e = peek(record(s) + C_RUNNING); while e != 0 && peek(e + T_NUMBER) != number { e = peek(e + T_NEXT); } e }
-/// ROTFLAGS_REGISTRATIONKEEPSALIVE 1 holds the object; ROTFLAGS_ALLOWANYCLIENT 2 makes no difference here.
+/// Tells the other processes what the table has now.
+fn publish<S: Sys>(s: &S) {
+    let mut b = Buffer::new(s);
+    let mut e = peek(record(s) + C_RUNNING);
+    while e != 0 { if peek(e + T_SHARED) != 0 { b.u64(peek(e + T_SHARED)); b.u64(peek(e + T_TIME)); } e = peek(e + T_NEXT); }
+    crate::running::publish(s, b.at, b.size / 16);
+}
+/// ROTFLAGS_REGISTRATIONKEEPSALIVE 1 holds the object. ROTFLAGS_ALLOWANYCLIENT 2 is for clients of other window stations, and all
+/// processes of a container are on one, so it makes no difference.
 pub fn MastRunning_Register<S: Sys>(s: &S, _o: u64, flags: u64, object: u64, moniker: u64, to: u64) -> Answer {
     if object == 0 || moniker == 0 || to == 0 || flags & 0xFFFFFFFC != 0 { return Ok(E_INVALIDARG); }
     s.w32(to, 0)?;
-    let there = entry(s, moniker)? != 0;
+    let there = entry(s, moniker)? != 0 || crate::running::time_of(s, moniker)?.is_some();
     add_ref(s, moniker)?;
     if flags & 1 != 0 { add_ref(s, object)?; }
     let r = record(s);
@@ -262,6 +273,10 @@ pub fn MastRunning_Register<S: Sys>(s: &S, _o: u64, flags: u64, object: u64, mon
     while peek(at) != 0 { at = peek(at) + T_NEXT; }
     poke(at, e);
     s.w32(to, number)?;
+    // The program's code runs meanwhile, and may take the entry out again.
+    let shared = crate::running::describe(s, moniker, object)?;
+    let e = numbered(s, number);
+    if e != 0 { poke(e + T_SHARED, shared); publish(s); } else { crate::running::forget(s, shared)?; }
     Ok(if there { ALREADY_REGISTERED } else { S_OK })
 }
 fn take_out<S: Sys>(s: &S, e: u64) -> Result<(), Fault> {
@@ -269,8 +284,9 @@ fn take_out<S: Sys>(s: &S, e: u64) -> Result<(), Fault> {
     while peek(at) != 0 && peek(at) != e { at = peek(at) + T_NEXT; }
     if peek(at) == 0 { return Ok(()); }
     poke(at, peek(e + T_NEXT));
-    let (name, object, held) = (peek(e + T_NAME), peek(e + T_OBJECT), peek(e + T_HELD));
+    let (name, object, held, shared) = (peek(e + T_NAME), peek(e + T_OBJECT), peek(e + T_HELD), peek(e + T_SHARED));
     give_back(e);
+    if shared != 0 { publish(s); crate::running::forget(s, shared)?; }
     release(s, name)?;
     if held != 0 { release(s, object)?; }
     Ok(())
@@ -293,16 +309,15 @@ pub fn forget_thread<S: Sys>(s: &S, thread: u64) -> Result<(), Fault> {
 }
 pub fn MastRunning_IsRunning<S: Sys>(s: &S, _o: u64, moniker: u64) -> Answer {
     if moniker == 0 { return Ok(E_INVALIDARG); }
-    Ok(if entry(s, moniker)? != 0 { S_OK } else { S_FALSE })
+    Ok(if entry(s, moniker)? != 0 || crate::running::time_of(s, moniker)?.is_some() { S_OK } else { S_FALSE })
 }
 pub fn MastRunning_GetObject<S: Sys>(s: &S, _o: u64, moniker: u64, to: u64) -> Answer {
     if to == 0 { return Ok(E_POINTER); }
     s.w64(to, 0)?;
     if moniker == 0 { return Ok(E_INVALIDARG); }
     let e = entry(s, moniker)?;
-    if e == 0 { return Ok(UNAVAILABLE); }
-    let p = peek(e + T_OBJECT);
-    add_ref(s, p)?;
+    let p = if e != 0 { let p = peek(e + T_OBJECT); add_ref(s, p)?; p }
+        else { match crate::running::object_of(s, moniker)? { Some(p) => p, None => return Ok(UNAVAILABLE) } };
     s.w64(to, p)?;
     Ok(S_OK)
 }
@@ -311,13 +326,14 @@ pub fn MastRunning_NoteChangeTime<S: Sys>(s: &S, _o: u64, number: u64, time: u64
     let e = numbered(s, number & 0xFFFFFFFF);
     if e == 0 { return Ok(E_INVALIDARG); }
     poke(e + T_TIME, t);
+    if peek(e + T_SHARED) != 0 { publish(s); }
     Ok(S_OK)
 }
 pub fn MastRunning_GetTimeOfLastChange<S: Sys>(s: &S, _o: u64, moniker: u64, to: u64) -> Answer {
     if moniker == 0 || to == 0 { return Ok(E_INVALIDARG); }
     let e = entry(s, moniker)?;
-    if e == 0 { return Ok(UNAVAILABLE); }
-    s.w64(to, peek(e + T_TIME))?;
+    let time = if e != 0 { peek(e + T_TIME) } else { match crate::running::time_of(s, moniker)? { Some(t) => t, None => return Ok(UNAVAILABLE) } };
+    s.w64(to, time)?;
     Ok(S_OK)
 }
 pub fn MastRunning_EnumRunning<S: Sys>(s: &S, _o: u64, to: u64) -> Answer {
@@ -325,7 +341,12 @@ pub fn MastRunning_EnumRunning<S: Sys>(s: &S, _o: u64, to: u64) -> Answer {
     let mut b = Buffer::new(s);
     let mut e = peek(record(s) + C_RUNNING);
     while e != 0 { b.u64(peek(e + T_NAME)); e = peek(e + T_NEXT); }
-    give_monikers(s, &mut b, to)
+    let own = b.size / 8;
+    crate::running::monikers(s, &mut b)?;
+    let (at, count) = (b.at, b.size / 8);
+    let done = give_monikers(s, &mut b, to)?;
+    for i in own..count { release(s, peek(at + 8 * i))?; }
+    Ok(done)
 }
 /// An IEnumMoniker over the pointers of a buffer.
 fn give_monikers<S: Sys>(s: &S, b: &mut Buffer<S>, to: u64) -> Answer {
@@ -621,6 +642,8 @@ fn comparison<S: Sys>(s: &S, o: u64, b: &mut Buffer<S>) -> Answer {
     }
     Ok(S_OK)
 }
+/// The bytes that the running object table compares a moniker of anyone's by, or an error if it has none.
+pub fn comparison_of<S: Sys>(s: &S, m: u64, b: &mut Buffer<S>) -> Answer { of_part(s, m, b) }
 fn of_part<S: Sys>(s: &S, m: u64, b: &mut Buffer<S>) -> Answer {
     if kind_of(s, m)? != 0 { return comparison(s, m, b); }
     let d = query(s, m, IROTDATA)?;
@@ -982,9 +1005,7 @@ fn bind<S: Sys>(s: &S, m: u64, context: u64, left: u64, iid: (u64, u64)) -> Resu
 /// The object that the table has for a moniker, asked for the interface; None if there is none.
 fn running<S: Sys>(s: &S, m: u64, iid: u64, to: u64) -> Result<Option<u64>, Fault> {
     let e = entry(s, m)?;
-    if e == 0 { return Ok(None); }
-    let p = peek(e + T_OBJECT);
-    add_ref(s, p)?;
+    let p = if e != 0 { let p = peek(e + T_OBJECT); add_ref(s, p)?; p } else { match crate::running::object_of(s, m)? { Some(p) => p, None => return Ok(None) } };
     let done = query_at(s, p, iid, to)?;
     release(s, p)?;
     Ok(Some(done))

@@ -19,36 +19,36 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ObjectOpenAuditAlarmW` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-objectopenauditalarmw) | – | Waits | Waits |
 | `ObjectPrivilegeAuditAlarmA` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-objectprivilegeauditalarma) | – | Waits | Waits |
 | `ObjectPrivilegeAuditAlarmW` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-objectprivilegeauditalarmw) | – | Waits | Waits |
-| `ObjectStublessClient10` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient11` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient12` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient13` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient14` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient15` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient16` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient17` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient18` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient19` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient20` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient21` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient22` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient23` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient24` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient25` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient26` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient27` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient28` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient29` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient3` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient30` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient31` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient32` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient4` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient5` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient6` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient7` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient8` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
-| `ObjectStublessClient9` | rpcrt4.dll | stub | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `ObjectStublessClient10` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient11` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient12` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient13` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient14` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient15` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient16` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient17` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient18` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient19` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient20` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient21` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient22` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient23` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient24` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient25` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient26` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient27` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient28` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient29` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient3` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient30` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient31` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient32` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient4` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient5` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient6` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient7` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient8` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `ObjectStublessClient9` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
 | `ObtainUserAgentString` | urlmon.dll | implemented | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/ms775122(v=vs.85)) | – | Waits | Waits |
 | `OemKeyScan` | user32.dll | implemented | `runtime/src/user_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-oemkeyscan) | – | Waits | Waits |
 | `OemToCharA` | user32.dll | implemented | `runtime/src/user_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-oemtochara) | – | Waits | Waits |

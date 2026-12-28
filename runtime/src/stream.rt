@@ -93,6 +93,8 @@ pub fn with_bytes<S: Sys>(s: &S, from: u64, size: u64) -> Result<u64, Fault> {
     }
     Ok(o)
 }
+/// The data of a stream that `with_bytes` made: where, and how much.
+pub fn bytes_of<S: Sys>(s: &S, o: u64) -> Result<(u64, u64), Fault> { let m = peek(o + O_MEMORY); Ok((block(s, peek(m + M_HANDLE))?, peek(m + M_LENGTH))) }
 pub fn gone<S: Sys>(s: &S, o: u64) -> Result<(), Fault> {
     let m = s.r64(o + O_MEMORY)?;
     let users = peek(m + M_USERS) - 1;

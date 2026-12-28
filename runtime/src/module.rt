@@ -231,11 +231,11 @@ fn side_by_side<S: Sys>(s: &S, wanted: Wide) -> Option<Wide> {
     let exe = full_path(nth(s, 0));
     let mut i = 0u64;
     loop {
-        let name = crate::k_actctx::needed(s, i);
-        if name.count == 0 { break; }
+        let Some(name) = crate::k_actctx::needed(s, i) else { break; };
+        i += 1;
+        if name.count == 0 { continue; }
         let place = join(s, join(s, exe.first(exe.after_last(92)), name), wanted);
         if exists(s, place) { return Some(place); }
-        i += 1;
     }
     let root = crate::own::ascii(s, b"C:\\Windows\\WinSxS");
     if !crate::k_files::folder_exists(s, root) { return None; }

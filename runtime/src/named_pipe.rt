@@ -96,6 +96,8 @@ pub fn pipe_name(name: Wide) -> Option<Wide> {
     if name.starts(b"\\Device\\NamedPipe\\") { return Some(name.from(18)); }
     None
 }
+/// Whether a process serves a pipe, by its name without the start.
+pub fn there<S: Sys>(s: &S, rest: Wide) -> bool { s.served(host_name(s, rest)) }
 fn meant(name: Wide, start: &[u8]) -> bool {
     if name.count < start.len() as u64 { return false; }
     for i in 0..start.len() { let c = name.get(i as u64); if crate::own::lower(if c == 47 { 92 } else { c }) != start[i] as u64 { return false; } }

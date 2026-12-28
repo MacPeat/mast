@@ -298,7 +298,7 @@ fn active_name<S: Sys>(s: &S, class: u64, r: u64) -> Answer {
     if failed(e) { return Ok(e); }
     crate::moniker::GetRunningObjectTable(s, 0, r + 8)
 }
-/// Partial: the objects are the process's own, as the running object table is.
+/// By the running object table, so for all processes of the container.
 pub fn RegisterActiveObject<S: Sys>(s: &S, o: u64, class: u64, flags: u64, to: u64) -> Answer {
     if o == 0 || class == 0 || to == 0 { return Ok(E_INVALIDARG); }
     s.w32(to, 0)?;
@@ -324,7 +324,6 @@ pub fn RevokeActiveObject<S: Sys>(s: &S, number: u64, reserved: u64) -> Answer {
     release(s, table)?;
     Ok(e)
 }
-/// Partial: as RegisterActiveObject.
 pub fn GetActiveObject<S: Sys>(s: &S, class: u64, reserved: u64, to: u64) -> Answer {
     if class == 0 || to == 0 || reserved != 0 { return Ok(E_INVALIDARG); }
     put_word(s, to, 0)?;

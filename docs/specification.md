@@ -729,7 +729,7 @@ through one interface, `Sys`, so tests can run it on a Mac that isn't there: wit
 
 | Subject | How it works | Today |
 | --- | --- | :-: |
-| **COM, OLE, RPC** | Apartments, marshalling, storage, automation, drag and drop | ● |
+| **COM, OLE, RPC** | Apartments, marshalling, also between processes, the running object table, storage, automation, drag and drop | ● |
 | **Sockets** | On the Mac's | ● |
 | **WinHTTP, WinINet** | HTTP/1.1, HTTP/2, WebSockets, FTP, logins with NTLM. No HTTP/3 and no cache | ● |
 | **TLS** | 1.0 to 1.3 on GnuTLS. The Mac decides which certificates are good | ● |
@@ -1314,6 +1314,12 @@ they needed, and what else gains from it:
   by the Mac's WebKit, which is loaded with the first one. It navigates, tells its events and shows what the program writes into its document.
   Partial: the page's elements aren't there as objects, a page's scripts don't reach the program, cookies end with the program, and it shows
   nothing in a window that another process has inside of its own. `tests/webview/run.sh`.
+- **Objects between processes** (`remote.rt`, `running.rt`, `proxy.rt`, `ndr.rt`): the running object table is one for all programs of a
+  container, and an entry goes with its process. An object's interfaces are marshalled for another process with the proxies and stubs of the
+  program's own DLL, which the registry or a manifest names, also one that is only inside the program. Calls run on the thread of the
+  object's apartment, an apartment that waits for an answer goes on serving, and 64-bit and 32-bit programs call each other. Partial: `IDispatch`,
+  `IStream` and what else Windows has proxies of its own for aren't marshalled between processes, message filters aren't asked, and an
+  `IErrorInfo` stays in its process. `tests/ole/remote.cpp`.
 - **The Network List Manager** (`netlist.rt`): one network, connected as the Mac is. `tests/ole/network.cpp`.
 - **The machine** (`machine.rt`): SMBIOS tables by GetSystemFirmwareTable and NtQuerySystemInformation, and the registry's
   keys of the processors and the BIOS. They name MetalSharp and Mast. `MachineGuid` is random, one for each container.

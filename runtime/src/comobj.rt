@@ -72,7 +72,13 @@ pub const STORAGE_ROOT: u64 = 27;
 pub const OWN_FACTORY: u64 = 28;
 /// The IErrorInfo of an error of the Windows Runtime's.
 pub const RESTRICTED_ERROR: u64 = 29;
-pub const OLE_CLASSES: u64 = 30;
+/// An object of another process with its IClientSecurity, a part; the channel of its proxies and of stubs; and the context of a call
+/// that is served.
+pub const REMOTE_OBJECT: u64 = 30;
+pub const REMOTE_BLANKET: u64 = 31;
+pub const CHANNEL: u64 = 32;
+pub const CALL_CONTEXT: u64 = 33;
+pub const OLE_CLASSES: u64 = 34;
 
 // oleaut32's.
 pub const TYPE_LIB: u64 = 64;
@@ -94,6 +100,7 @@ pub const AUTO_LAST: u64 = 79;
 
 // rpcrt4's.
 pub const PROXY_FACTORY: u64 = 128;
+pub const PROXY: u64 = 129;
 pub const RPC_LAST: u64 = 130;
 
 // propsys's.
@@ -297,6 +304,7 @@ fn part_offset(class: u64) -> u64 {
         ERROR_CREATE => crate::errorinfo::CREATE_PART,
         RESTRICTED_LANGUAGE => crate::errorinfo::LANGUAGE_PART,
         RESTRICTED_ERROR => crate::errorinfo::ERROR_PART,
+        REMOTE_BLANKET => crate::remote::BLANKET_PART,
         TYPE_LIB_CREATE => crate::typelib::LIB_PART,
         TYPE_INFO_CREATE => crate::typelib::INFO_PART,
         PICTURE_DISP => crate::picture::DISP_PART,
@@ -510,6 +518,8 @@ fn offered<S: Sys>(s: &S, class: u64, o: u64, iid: (u64, u64)) -> Result<u64, Fa
         OLE_ADVISE => if low == 0x111 { class } else { NO_CLASS },
         DATA_ADVISE => if low == 0x110 { class } else { NO_CLASS },
         OWN_FACTORY => if low == 1 { class } else { NO_CLASS },
+        CHANNEL => if iid == crate::proxy::IRPCCHANNELBUFFER { class } else { NO_CLASS },
+        CALL_CONTEXT => if low == 0x13E { class } else { NO_CLASS },
         TYPE_LIB => if low == 0x20402 || low == 0x20411 { class } else if low == 0x20406 || low == 0x2040F { TYPE_LIB_CREATE } else { NO_CLASS },
         TYPE_INFO => if low == 0x20401 || low == 0x20412 { class } else if low == 0x20405 || low == 0x2040E { TYPE_INFO_CREATE } else { NO_CLASS },
         TYPE_COMP => if low == 0x20403 { class } else { NO_CLASS },
@@ -521,6 +531,7 @@ fn offered<S: Sys>(s: &S, class: u64, o: u64, iid: (u64, u64)) -> Result<u64, Fa
         ACCESSIBLE => if iid == crate::oleacc::IACCESSIBLE || iid == IID_IDISPATCH { class } else if low == 0x20404 { ACCESSIBLE_ENUM } else if low == 0x114 { ACCESSIBLE_SITE } else { NO_CLASS },
         UIA_HOST => if iid == crate::uia::IPROVIDER { class } else { NO_CLASS },
         PROXY_FACTORY => if iid == crate::proxy::IPSFACTORYBUFFER { class } else { NO_CLASS },
+        PROXY => if iid == crate::proxy::IRPCPROXYBUFFER { class } else { NO_CLASS },
         _ => if class >= WEB { crate::webview::offers(class, iid) } else if class >= SHELL_FOLDERS { crate::shellobjects::offers(class, iid) } else if class >= WRT { crate::winclasses::offers(o, iid) } else if class >= INS_ENGINE && class != NO_CLASS { crate::inseng::offers(class, iid) } else if class >= BLOB && class != NO_CLASS { crate::d3dreflect::offers(class, iid) } else if class >= FUSION_CACHE && class != NO_CLASS { crate::fusion::offers(class, iid) } else if class >= CLR_META { crate::clr::offers(class, iid) } else if class >= NET_MANAGER { crate::netlist::offers(class, iid) } else if class >= XML_DOC { crate::xmldom::offers(class, iid) } else if class >= RICH_OLE { crate::richcom::offers(class, iid) } else if class >= FW_POLICY2 { crate::firewall::offers(class, iid) } else if class >= MF_ATTRIBUTES { crate::mfobjects::offers(class, iid) } else { NO_CLASS },
     })
 }
@@ -530,7 +541,10 @@ fn last<S: Sys>(s: &S, class: u64, o: u64) -> Result<(), Fault> {
         STREAM => crate::stream::gone(s, o),
         LOCK_BYTES => crate::stream::gone(s, o),
         FREE_INNER => Ok(()),
-        STD_MARSHAL | GLOBAL_TABLE | OWN_FACTORY | RUNNING_TABLE => Ok(()),
+        STD_MARSHAL | GLOBAL_TABLE | OWN_FACTORY | RUNNING_TABLE | CHANNEL | CALL_CONTEXT => Ok(()),
+        REMOTE_OBJECT => crate::remote::gone(s, o),
+        PROXY_FACTORY => crate::proxy::factory_gone(s, o),
+        PROXY => crate::proxy::proxy_gone(s, o),
         AGILE => crate::marshal::agile_gone(s, o),
         CONTEXT => Ok(()),
         BIND_CTX => crate::moniker::context_gone(s, o),
@@ -575,6 +589,7 @@ pub fn MastObject_QueryInterface<S: Sys>(s: &S, p: u64, iid: u64, to: u64) -> An
     }
     let main = class_of(s, o)?;
     let wanted = guid(s, iid)?;
+    if main == REMOTE_OBJECT { return crate::remote::query_interface(s, o, wanted, to); }
     s.w64(to, 0)?;
     let found = offered(s, main, o, wanted)?;
     if found == NO_CLASS { return Ok(E_NOINTERFACE); }
@@ -613,7 +628,7 @@ pub fn MastObject_Release<S: Sys>(s: &S, p: u64) -> Answer {
     Ok(0)
 }
 /// The objects that the process has one of, which stay.
-fn lasting(class: u64) -> bool { class == GLOBAL_TABLE || class == RUNNING_TABLE || class == CONTEXT || class == PROXY_FACTORY || class == UIA_RESERVED }
+fn lasting(class: u64) -> bool { class == GLOBAL_TABLE || class == RUNNING_TABLE || class == CONTEXT || class == CALL_CONTEXT || class == UIA_RESERVED }
 /// The one object of such a class, made when it is first asked for, with a reference for the caller.
 pub fn single<S: Sys>(s: &S, class: u64, field: u64, size: u64) -> u64 {
     let r = record(s);
@@ -845,6 +860,11 @@ fn prepare_ole<S: Sys>(s: &S, m: u64, b: u64) {
     fill_class(s, m, b, OLE_ADVISE, &crate::oleapi::OLE_HOLDER_METHODS);
     fill_class(s, m, b, DATA_ADVISE, &crate::oleapi::DATA_HOLDER_METHODS);
     fill_class(s, m, b, OWN_FACTORY, &crate::classes::FACTORY_METHODS);
+    fill_class(s, m, b, REMOTE_OBJECT, &[]);
+    fill_class(s, m, b, REMOTE_BLANKET, &crate::remote::BLANKET_METHODS);
+    fill_class(s, m, b, CHANNEL, &crate::remote::CHANNEL_METHODS);
+    fill_class(s, m, b, CALL_CONTEXT, &crate::remote::SERVED_METHODS);
+    crate::remote::prepare(s, m, b);
 }
 fn prepare_auto<S: Sys>(s: &S, m: u64, b: u64) {
     fill_class(s, m, b, TYPE_LIB, &crate::typelib::LIB_METHODS);
@@ -865,6 +885,8 @@ fn prepare_auto<S: Sys>(s: &S, m: u64, b: u64) {
 }
 fn prepare_rpc<S: Sys>(s: &S, m: u64, b: u64) {
     fill_class(s, m, b, PROXY_FACTORY, &crate::proxy::FACTORY_METHODS);
+    fill_class(s, m, b, PROXY, &crate::proxy::PROXY_METHODS);
+    crate::proxy::prepare(s, m, b);
     poke(b + crate::rpc::SERVING, crate::module::own(s, m, b"MastRpc_Listen"));
     poke(b + crate::rpc::SERVING + 8, crate::module::own(s, m, b"MastRpc_Serve"));
 }

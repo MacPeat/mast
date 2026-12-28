@@ -1,46 +1,546 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! What the DLLs with an interface's proxies and stubs call. An object is called directly from every apartment of its
-//! process and there is no COM between processes, so no proxy or stub is ever made: such a DLL loads, registers and
-//! gives its class object, and that one's two methods fail with RPC_S_CANNOT_SUPPORT's HRESULT.
+//! Proxies and stubs of the DLLs that MIDL makes for interfaces: what those DLLs call, and what their tables lead to.
+//!
+//! A DLL gives a list of files, each with the vtables of its interfaces' proxies and stubs. Before a proxy's vtable are its
+//! MIDL_STUBLESS_PROXY_INFO and its IID, and before a stub's its IID, its MIDL_SERVER_INFO, how many methods there are and a table
+//! for those that the interpreter doesn't serve. A proxy here has a copy of the DLL's vtable, in which the methods that the DLL
+//! leaves to the interpreter lead to `MastProxy_Methods`, a run of code that says which one was called, and those of another DLL's base
+//! interface to `MastProxy_Bases`, which go on to that one's proxy. `ndr` makes the data of a call, and `remote` carries them.
 //!
 //! Here too are the routines that write automation's types into RPC's data: BSTR as [MS-OAUT] 2.2.23 has it. For the
 //! other types they raise RPC_S_CANNOT_SUPPORT.
 
 use crate::comobj::*;
 use crate::effects::*;
+use crate::own::{Buffer, Wide, copy, keep, same};
 use crate::state::*;
 
 const CANNOT: u64 = 1764;
 const CANNOT_RESULT: u64 = 0x800706E4;
-pub const IPSFACTORYBUFFER: (u64, u64) = (0x101A593BD5F569D0, 0x7ABF2D2B000869B5);
+const NOT_CONNECTED: u64 = 0x800401FD;
+/// The second half of the GUIDs of the interfaces between proxies, stubs and channels.
+const BUFFERS: u64 = 0x7ABF2D2B000869B5;
+pub const IPSFACTORYBUFFER: (u64, u64) = (0x101A593BD5F569D0, BUFFERS);
+pub const IRPCPROXYBUFFER: (u64, u64) = (0x101A593BD5F56A34, BUFFERS);
+const IRPCSTUBBUFFER: (u64, u64) = (0x101A593BD5F56AFC, BUFFERS);
+pub const IRPCCHANNELBUFFER: (u64, u64) = (0x101A593BD5F56B60, BUFFERS);
 pub const FACTORY_METHODS: [&[u8]; 2] = [b"MastPsFactory_CreateProxy", b"MastPsFactory_CreateStub"];
+pub const PROXY_METHODS: [&[u8]; 2] = [b"MastProxy_Connect", b"MastProxy_Disconnect"];
 
-/// The class object of a DLL of proxies, if the class asked for is the DLL's own.
-/// Partial: a DLL whose class is that of its first interface, for which it gives no CLSID, has none here.
-pub fn NdrDllGetClassObject<S: Sys>(s: &S, class: u64, iid: u64, to: u64, _files: u64, own: u64, _factory: u64) -> Answer {
+// A factory: the list of the DLL's files, and its CStdPSFactoryBuffer, in which the DLL's objects are counted.
+const F_FILES: u64 = 16;
+const F_COUNTER: u64 = 24;
+const F_SIZE: u64 = 32;
+
+// A proxy, the object behind IRpcProxyBuffer: the object that it is a part of, its channel, the MIDL_STUBLESS_PROXY_INFO, the IID,
+// how many methods, the proxy of a base interface from another DLL with its IRpcProxyBuffer, and the DLL's counter.
+const Q_OUTER: u64 = 16;
+const Q_CHANNEL: u64 = 24;
+const Q_INFO: u64 = 32;
+const Q_IID: u64 = 40;
+const Q_METHODS: u64 = 56;
+const Q_BASE: u64 = 64;
+const Q_COUNTER: u64 = 72;
+/// The interface that the program gets: its vtable, where `MastProxy_Call` is, which its methods go to, and the base's interface.
+const Q_PART: u64 = 80;
+const Q_SIZE: u64 = 112;
+
+/// How many methods `MastProxy_Methods` and `MastProxy_Bases` have code for, and the first of them.
+const MOST_METHODS: u64 = 500;
+const FIRST: u64 = 3;
+/// Where the vtables' block of rpcrt4 has the functions that proxies need: `MastProxy_Call` and the two runs of code.
+const CODE: u64 = crate::rpc::SERVING + 16;
+fn code<S: Sys>(s: &S, i: u64) -> u64 { peek(s.p(RPC_TABLES) + CODE + 8 * i) }
+pub fn prepare<S: Sys>(s: &S, m: u64, b: u64) {
+    poke(b + CODE, crate::module::own(s, m, b"MastProxy_Call"));
+    poke(b + CODE + 8, crate::module::own(s, m, b"MastProxy_Methods"));
+    poke(b + CODE + 16, crate::module::own(s, m, b"MastProxy_Bases"));
+}
+
+/// Counts an object of a DLL's in its CStdPSFactoryBuffer, whose second member is for that.
+fn counted<S: Sys>(s: &S, counter: u64, up: bool) -> Result<(), Fault> {
+    if counter == 0 { return Ok(()); }
+    let at = counter + word_size(s, counter);
+    let n = s.r32(at)?;
+    s.w32(at, if up { n + 1 } else { n.wrapping_sub(1) })
+}
+/// The file that has an interface, by its number there. Its table's version says whether proxies have the interpreter's information.
+struct Place { file: u64, at: u64, version: u64 }
+fn place<S: Sys>(s: &S, files: u64, wanted: (u64, u64)) -> Result<Option<Place>, Fault> {
+    if files == 0 { return Ok(None); }
+    let w = word_size(s, files);
+    let mut i = 0u64;
+    loop {
+        let file = word(s, files + w * i)?;
+        if file == 0 { return Ok(None); }
+        let (count, version) = (s.r16(file + 5 * w)?, s.r16(file + 5 * w + 2)?);
+        let stubs = word(s, file + w)?;
+        for k in 0..count {
+            let stub = word(s, stubs + w * k)?;
+            if stub != 0 && guid(s, word(s, stub)?)? == wanted { return Ok(Some(Place { file, at: k, version })); }
+        }
+        i += 1;
+    }
+}
+/// The class object of a DLL of proxies, if the class asked for is the DLL's own: the one that it says, or its first interface's IID.
+pub fn NdrDllGetClassObject<S: Sys>(s: &S, class: u64, iid: u64, to: u64, files: u64, own: u64, factory: u64) -> Answer {
     if class == 0 || iid == 0 || to == 0 { return Ok(E_INVALIDARG); }
     put_word(s, to, 0)?;
+    let own = if own != 0 { own } else { first_interface(s, files)? };
     if own == 0 || guid(s, class)? != guid(s, own)? { return Ok(0x80040111); }
-    let o = new(s, PROXY_FACTORY, 16);
+    let o = new(s, PROXY_FACTORY, F_SIZE);
     if o == 0 { return Ok(E_OUTOFMEMORY); }
+    poke(o + F_FILES, files);
+    poke(o + F_COUNTER, factory);
+    counted(s, factory, true)?;
     let r = MastObject_QueryInterface(s, o, iid, to)?;
     MastObject_Release(s, o)?;
     Ok(r)
 }
-pub fn MastPsFactory_CreateProxy<S: Sys>(s: &S, _o: u64, _outer: u64, _iid: u64, proxy: u64, to: u64) -> Answer { want_word(s, proxy, 0)?; want_word(s, to, 0)?; Ok(CANNOT_RESULT) }
-pub fn MastPsFactory_CreateStub<S: Sys>(s: &S, _o: u64, _iid: u64, _server: u64, to: u64) -> Answer { want_word(s, to, 0)?; Ok(CANNOT_RESULT) }
-/// S_OK if the DLL's class object isn't in use any more. Partial: it isn't counted, so the answer is S_FALSE.
-pub fn NdrDllCanUnloadNow<S: Sys>(_s: &S, _factory: u64) -> Answer { Ok(1) }
-/// Partial: it succeeds and writes nothing, since nothing reads an interface's proxy class.
-pub fn NdrDllRegisterProxy<S: Sys>(_s: &S, dll: u64, files: u64, _class: u64) -> Answer { Ok(if dll == 0 { 0x80070006 } else if files == 0 { E_INVALIDARG } else { S_OK }) }
-/// Partial: as NdrDllRegisterProxy.
-pub fn NdrDllUnregisterProxy<S: Sys>(s: &S, dll: u64, files: u64, class: u64) -> Answer { NdrDllRegisterProxy(s, dll, files, class) }
+fn first_interface<S: Sys>(s: &S, files: u64) -> Answer {
+    if files == 0 { return Ok(0); }
+    let file = word(s, files)?;
+    if file == 0 || s.r16(file + 5 * word_size(s, file))? == 0 { return Ok(0); }
+    word(s, word(s, word(s, file + word_size(s, file))?)?)
+}
+pub fn factory_gone<S: Sys>(s: &S, o: u64) -> Result<(), Fault> { counted(s, peek(o + F_COUNTER), false) }
+
+/// The factory of an interface's proxies and stubs, with a reference, or 0: of the class that a manifest, the program or the registry
+/// has for the interface.
+pub fn factory<S: Sys>(s: &S, iid: (u64, u64)) -> Answer {
+    let r = room(s, 56);
+    if r == 0 { return Ok(0); }
+    put_guid(s, r, iid)?;
+    s.w64(r + 48, 0)?;
+    let mut done = crate::oleapi::CoGetPSClsid(s, r, r + 16)?;
+    if !failed(done) {
+        put_guid(s, r + 32, IPSFACTORYBUFFER)?;
+        done = crate::classes::CoGetClassObject(s, r + 16, 1, 0, r + 32, r + 48)?;
+    }
+    let o = if failed(done) { 0 } else { s.r64(r + 48)? };
+    free(s, r);
+    Ok(o)
+}
+
+// Proxies.
+
+/// The vtables that proxies got: a list of the next, the DLL's vtable, how many methods, and the copy.
+const V_FROM: u64 = 8;
+const V_COUNT: u64 = 16;
+const V_COPY: u64 = 24;
+/// The copy's entries as the DLL had them, by which it is seen that the vtable is still the same one.
+const V_SEEN: u64 = 32;
+fn copied<S: Sys>(s: &S, from: u64, count: u64) -> Answer {
+    let w = word_size(s, from);
+    let there = s.span(from, w * count, READ)?;
+    let list = record(s) + crate::apartment::C_VTABLES;
+    let mut v = peek(list);
+    while v != 0 { if peek(v + V_FROM) == from && peek(v + V_COUNT) == count && same(v + V_SEEN, there, w * count) { return Ok(peek(v + V_COPY)); } v = peek(v); }
+    let to = room(s, w * count);
+    if to == 0 { return Ok(0); }
+    let v = keep(V_SEEN + w * count);
+    copy(v + V_SEEN, there, w * count);
+    let own = if w == 4 { 0xFFFFFFFF } else { 0xFFFFFFFFFFFFFFFF };
+    for i in 0..count {
+        let mut f = word(s, from + w * i)?;
+        if i >= FIRST && f == own { f = code(s, 1) + 16 * (i - FIRST); }
+        if i >= FIRST && f == 0 { f = code(s, 2) + if s.narrow() { 32 } else { 16 } * (i - FIRST); }
+        put_word(s, to + w * i, f)?;
+    }
+    poke(v + V_FROM, from);
+    poke(v + V_COUNT, count);
+    poke(v + V_COPY, to);
+    poke(v, peek(list));
+    poke(list, v);
+    Ok(to)
+}
+/// The proxy whose interface this is, or 0.
+fn proxy_of<S: Sys>(s: &S, part: u64) -> Answer {
+    let table = crate::com::table_of(s, part)?;
+    let mut v = if s.p(OLE_RECORD) == 0 { 0 } else { peek(record(s) + crate::apartment::C_VTABLES) };
+    while v != 0 && peek(v + V_COPY) != table { v = peek(v); }
+    Ok(if v == 0 { 0 } else { part - Q_PART })
+}
+pub fn MastPsFactory_CreateProxy<S: Sys>(s: &S, o: u64, outer: u64, iid: u64, proxy: u64, to: u64) -> Answer {
+    if iid == 0 || proxy == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    put_word(s, proxy, 0)?;
+    put_word(s, to, 0)?;
+    let wanted = guid(s, iid)?;
+    let Some(p) = place(s, peek(o + F_FILES), wanted)? else { return Ok(E_NOINTERFACE); };
+    let w = word_size(s, p.file);
+    let head = word(s, word(s, p.file)? + w * p.at)?;
+    let count = s.r32(word(s, word(s, p.file + w)? + w * p.at)? + 2 * w)?;
+    // Without the interpreter's information the IID alone is before the vtable.
+    let table = head + if p.version >= 2 { 2 * w } else { w };
+    if count < FIRST || count > MOST_METHODS + FIRST { return Ok(CANNOT_RESULT); }
+    let methods = copied(s, table, count)?;
+    let q = if methods == 0 { 0 } else { new(s, PROXY, Q_SIZE) };
+    if q == 0 { return Ok(E_OUTOFMEMORY); }
+    poke(q + Q_OUTER, if outer == 0 { q } else { outer });
+    poke(q + Q_INFO, if p.version >= 2 { word(s, head)? } else { 0 });
+    poke(q + Q_IID, wanted.0);
+    poke(q + Q_IID + 8, wanted.1);
+    poke(q + Q_METHODS, count);
+    let part = q + Q_PART;
+    put_word(s, part, methods)?;
+    put_word(s, part + w, code(s, 0))?;
+    if let Some(base) = delegated(s, &p)? {
+        let (e, buffer, face) = made_proxy(s, peek(q + Q_OUTER), base)?;
+        if failed(e) { MastObject_Release(s, q)?; return Ok(e); }
+        poke(q + Q_BASE, buffer);
+        put_word(s, part + 2 * w, face)?;
+        // The interface is this proxy's own, which has no reference to what it is a part of.
+        release(s, peek(q + Q_OUTER))?;
+    }
+    poke(q + Q_COUNTER, peek(o + F_COUNTER));
+    counted(s, peek(q + Q_COUNTER), true)?;
+    add_ref(s, peek(q + Q_OUTER))?;
+    put_word(s, proxy, q)?;
+    put_word(s, to, part)?;
+    Ok(S_OK)
+}
+/// The base interface of another DLL's that an interface has the first methods from.
+fn delegated<S: Sys>(s: &S, p: &Place) -> Result<Option<(u64, u64)>, Fault> {
+    let w = word_size(s, p.file);
+    let list = word(s, p.file + 3 * w)?;
+    if list == 0 { return Ok(None); }
+    let base = word(s, list + w * p.at)?;
+    Ok(if base == 0 { None } else { Some(guid(s, base)?) })
+}
+/// Makes a proxy for an interface: the result, its IRpcProxyBuffer and the interface, both with a reference.
+pub fn made_proxy<S: Sys>(s: &S, outer: u64, iid: (u64, u64)) -> Result<(u64, u64, u64), Fault> {
+    let f = factory(s, iid)?;
+    if f == 0 { return Ok((0x80040155, 0, 0)); }
+    let r = room(s, 32);
+    if r == 0 { release(s, f)?; return Ok((E_OUTOFMEMORY, 0, 0)); }
+    s.clear(r, 32)?;
+    put_guid(s, r + 16, iid)?;
+    let e = if class_of(s, f)? == PROXY_FACTORY { MastPsFactory_CreateProxy(s, f, outer, r + 16, r, r + 8)? } else { invoke(s, f, 3, &[outer, r + 16, r, r + 8])? };
+    let (buffer, face) = (word(s, r)?, word(s, r + 8)?);
+    free(s, r);
+    release(s, f)?;
+    Ok((e, buffer, face))
+}
+pub fn proxy_gone<S: Sys>(s: &S, q: u64) -> Result<(), Fault> {
+    MastProxy_Disconnect(s, q)?;
+    release(s, peek(q + Q_BASE))?;
+    counted(s, peek(q + Q_COUNTER), false)
+}
+pub fn MastProxy_Connect<S: Sys>(s: &S, q: u64, channel: u64) -> Answer {
+    if channel == 0 { return Ok(E_INVALIDARG); }
+    let c = if class_of(s, channel)? == CHANNEL { add_ref(s, channel)?; channel } else { query(s, channel, IRPCCHANNELBUFFER)? };
+    if c == 0 { return Ok(E_NOINTERFACE); }
+    let old = peek(q + Q_CHANNEL);
+    poke(q + Q_CHANNEL, c);
+    release(s, old)?;
+    if peek(q + Q_BASE) != 0 { return invoke(s, peek(q + Q_BASE), 3, &[c]); }
+    Ok(S_OK)
+}
+pub fn MastProxy_Disconnect<S: Sys>(s: &S, q: u64) -> Answer {
+    let old = peek(q + Q_CHANNEL);
+    poke(q + Q_CHANNEL, 0);
+    if old != 0 && peek(q + Q_BASE) != 0 { invoke(s, peek(q + Q_BASE), 4, &[])?; }
+    release(s, old)?;
+    Ok(S_OK)
+}
 /// The methods that a proxy hands to its outer object.
-pub fn IUnknown_QueryInterface_Proxy<S: Sys>(s: &S, o: u64, iid: u64, to: u64) -> Answer { let f = method(s, o, 0)?; s.call(f, &[o, iid, to]) }
-pub fn IUnknown_AddRef_Proxy<S: Sys>(s: &S, o: u64) -> Answer { let f = method(s, o, 1)?; s.call(f, &[o]) }
-pub fn IUnknown_Release_Proxy<S: Sys>(s: &S, o: u64) -> Answer { let f = method(s, o, 2)?; s.call(f, &[o]) }
+fn outer<S: Sys>(s: &S, part: u64) -> Answer { let q = proxy_of(s, part)?; Ok(if q == 0 { part } else { peek(q + Q_OUTER) }) }
+pub fn IUnknown_QueryInterface_Proxy<S: Sys>(s: &S, o: u64, iid: u64, to: u64) -> Answer { let o = outer(s, o)?; let f = method(s, o, 0)?; s.call(f, &[o, iid, to]) }
+pub fn IUnknown_AddRef_Proxy<S: Sys>(s: &S, o: u64) -> Answer { let o = outer(s, o)?; let f = method(s, o, 1)?; s.call(f, &[o]) }
+pub fn IUnknown_Release_Proxy<S: Sys>(s: &S, o: u64) -> Answer { let o = outer(s, o)?; let f = method(s, o, 2)?; s.call(f, &[o]) }
+
+/// A method of a proxy's interface that the DLL leaves to the interpreter: which one is where its code put it, in the first home slot of
+/// an x86-64 program's call and in x8 of an ARM64 one's.
+pub fn MastProxy_Call<S: Sys>(s: &S, part: u64) -> Answer {
+    let i = if s.arm() { peek(s.thread() + A_X + 64) & 0xFFFFFFFF } else { s.r32(s.t(RSP) + 8)? };
+    let info = method_info(s, part)?;
+    if s.arm() { return crate::ndr::called_arm(s, info, i); }
+    // rcx is the system call's own by now.
+    let stack = crate::crt_io::listed(s, 1)? - 8;
+    s.w64(stack, part)?;
+    let (v, _) = crate::ndr::called(s, info, i, stack)?;
+    Ok(v)
+}
+/// The MIDL_STUBLESS_PROXY_INFO of a proxy's interface, or an exception.
+pub fn method_info<S: Sys>(s: &S, part: u64) -> Answer {
+    let q = proxy_of(s, part)?;
+    if q == 0 || peek(q + Q_INFO) == 0 { return Err(Fault::Raise(CANNOT)); }
+    Ok(peek(q + Q_INFO))
+}
+/// Sends the data of a call by the channel of a proxy: the answer's, in the runtime's memory, or an HRESULT.
+pub fn transfer<S: Sys>(s: &S, part: u64, number: u64, data: u64, size: u64) -> Result<Result<(u64, u64), u64>, Fault> {
+    let q = proxy_of(s, part)?;
+    let c = if q == 0 { 0 } else { peek(q + Q_CHANNEL) };
+    if c == 0 { return Ok(Err(NOT_CONNECTED)); }
+    // Another thread may disconnect the proxy meanwhile.
+    add_ref(s, c)?;
+    let r = if class_of(s, c)? == CHANNEL { crate::remote::call(s, c, number, data, size) } else { by_channel(s, c, q + Q_IID, number, data, size) };
+    release(s, c)?;
+    r
+}
+/// The context that a proxy's interfaces are marshalled for: another process of this computer, or what the program's own channel says.
+pub fn destination<S: Sys>(s: &S, part: u64) -> Answer {
+    let q = proxy_of(s, part)?;
+    if q == 0 { return Err(Fault::Raise(CANNOT)); }
+    channel_destination(s, peek(q + Q_CHANNEL))
+}
+pub fn channel_destination<S: Sys>(s: &S, c: u64) -> Answer {
+    if c == 0 || class_of(s, c)? == CHANNEL { return Ok(0); }
+    let r = room(s, 16);
+    if r == 0 { return Ok(0); }
+    s.clear(r, 16)?;
+    let e = invoke(s, c, 6, &[r, r + 8])?;
+    let context = if failed(e) { 0 } else { s.r32(r)? };
+    free(s, r);
+    Ok(context)
+}
+/// Where a stub's answer goes: what the channel's GetBuffer gives for its size, or 0.
+pub fn answer_room<S: Sys>(s: &S, c: u64, m: u64, size: u64) -> Answer {
+    s.w32(crate::rpc::m_length(s, m), size)?;
+    let e = if class_of(s, c)? == CHANNEL { crate::remote::MastChannel_GetBuffer(s, c, m, 0)? } else { invoke(s, c, 3, &[m, 0])? };
+    if failed(e) { Ok(0) } else { word(s, crate::rpc::m_buffer(s, m)) }
+}
+/// The same with the methods of a channel of the program's own.
+fn by_channel<S: Sys>(s: &S, c: u64, iid: u64, number: u64, data: u64, size: u64) -> Result<Result<(u64, u64), u64>, Fault> {
+    let m = room(s, crate::rpc::MESSAGE + 24);
+    if m == 0 { return Ok(Err(E_OUTOFMEMORY)); }
+    let (id, status) = (m + crate::rpc::MESSAGE, m + crate::rpc::MESSAGE + 16);
+    s.clear(m, crate::rpc::MESSAGE + 24)?;
+    put_guid(s, id, (peek(iid), peek(iid + 8)))?;
+    s.w32(crate::rpc::m_form(s, m), 0x10)?;
+    s.w32(crate::rpc::m_length(s, m), size)?;
+    s.w32(crate::rpc::m_operation(s, m), number)?;
+    let mut e = invoke(s, c, 3, &[m, id])?;
+    if !failed(e) {
+        s.give(word(s, crate::rpc::m_buffer(s, m))?, data, size)?;
+        e = invoke(s, c, 4, &[m, status])?;
+    }
+    let mut r = Err(if e == S_OK { E_FAIL } else if failed(e) { e } else { of_win32(e) });
+    if e == S_OK {
+        let n = s.r32(crate::rpc::m_length(s, m))?;
+        let d = keep(n);
+        if n != 0 { copy(d, s.span(word(s, crate::rpc::m_buffer(s, m))?, n, READ)?, n); }
+        r = Ok((d, n));
+        invoke(s, c, 5, &[m])?;
+    }
+    free(s, m);
+    Ok(r)
+}
+
+// Stubs. One is what the DLL's own functions know as CStdStubBuffer: the DLL's vtable, its count of references, the server's object, two that
+// aren't used, and the DLL's counter, each as large as a pointer. Before it are the stub of a base interface from another DLL, and that one's
+// object.
+
+const S_BEFORE: u64 = 16;
+fn base_of(b: u64) -> u64 { b - S_BEFORE }
+/// The IID of a stub's interface, its MIDL_SERVER_INFO, how many methods and their table stand before its vtable.
+fn head<S: Sys>(s: &S, b: u64) -> Answer { let w = word_size(s, b); Ok(word(s, b)? - 4 * w) }
+pub fn stub_information<S: Sys>(s: &S, b: u64) -> Answer { let h = head(s, b)?; word(s, h + word_size(s, h)) }
+pub fn stub_interface<S: Sys>(s: &S, b: u64) -> Answer { let h = head(s, b)?; word(s, h) }
+pub fn stub_methods<S: Sys>(s: &S, b: u64) -> Answer { let h = head(s, b)?; s.r32(h + 2 * word_size(s, h)) }
+pub fn stub_object<S: Sys>(s: &S, b: u64) -> Answer { word(s, b + 2 * word_size(s, b)) }
+pub fn MastPsFactory_CreateStub<S: Sys>(s: &S, o: u64, iid: u64, server: u64, to: u64) -> Answer {
+    if iid == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    put_word(s, to, 0)?;
+    let Some(p) = place(s, peek(o + F_FILES), guid(s, iid)?)? else { return Ok(E_NOINTERFACE); };
+    let w = word_size(s, p.file);
+    let a = room(s, S_BEFORE + 6 * w);
+    if a == 0 { return Ok(E_OUTOFMEMORY); }
+    s.clear(a, S_BEFORE + 6 * w)?;
+    let b = a + S_BEFORE;
+    put_word(s, b, word(s, word(s, p.file + w)? + w * p.at)? + 4 * w)?;
+    s.w32(b + w, 1)?;
+    put_word(s, b + 5 * w, peek(o + F_COUNTER))?;
+    if let Some(base) = delegated(s, &p)? {
+        let (e, inner) = made_stub(s, base, 0)?;
+        if failed(e) { free(s, a); return Ok(e); }
+        s.w64(base_of(b), inner)?;
+    }
+    counted(s, peek(o + F_COUNTER), true)?;
+    if server != 0 {
+        let e = CStdStubBuffer_Connect(s, b, server)?;
+        if failed(e) { let_stub_go(s, b)?; return Ok(e); }
+    }
+    put_word(s, to, b)?;
+    Ok(S_OK)
+}
+/// Makes a stub for an interface of an object: the result and the IRpcStubBuffer.
+pub fn made_stub<S: Sys>(s: &S, iid: (u64, u64), server: u64) -> Result<(u64, u64), Fault> {
+    let f = factory(s, iid)?;
+    if f == 0 { return Ok((0x80040155, 0)); }
+    let r = room(s, 24);
+    if r == 0 { release(s, f)?; return Ok((E_OUTOFMEMORY, 0)); }
+    s.w64(r, 0)?;
+    put_guid(s, r + 8, iid)?;
+    let e = if class_of(s, f)? == PROXY_FACTORY { MastPsFactory_CreateStub(s, f, r + 8, server, r)? } else { invoke(s, f, 4, &[r + 8, server, r])? };
+    let b = word(s, r)?;
+    free(s, r);
+    release(s, f)?;
+    Ok((e, b))
+}
+pub fn CStdStubBuffer_QueryInterface<S: Sys>(s: &S, b: u64, iid: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_POINTER); }
+    let wanted = guid(s, iid)?;
+    let good = wanted == IUNKNOWN || wanted == IRPCSTUBBUFFER;
+    put_word(s, to, if good { b } else { 0 })?;
+    if !good { return Ok(E_NOINTERFACE); }
+    CStdStubBuffer_AddRef(s, b)?;
+    Ok(S_OK)
+}
+pub fn CStdStubBuffer_AddRef<S: Sys>(s: &S, b: u64) -> Answer { let at = b + word_size(s, b); let n = s.r32(at)? + 1; s.w32(at, n)?; Ok(n) }
+fn let_stub_go<S: Sys>(s: &S, b: u64) -> Result<(), Fault> {
+    CStdStubBuffer_Disconnect(s, b)?;
+    release(s, s.r64(base_of(b))?)?;
+    counted(s, word(s, b + 5 * word_size(s, b))?, false)?;
+    free(s, b - S_BEFORE);
+    Ok(())
+}
+/// What the Release of a DLL's own calls with the DLL's CStdPSFactoryBuffer, which the stub knows.
+pub fn NdrCStdStubBuffer_Release<S: Sys>(s: &S, b: u64, _factory: u64) -> Answer {
+    let at = b + word_size(s, b);
+    let n = s.r32(at)?.wrapping_sub(1) & 0xFFFFFFFF;
+    s.w32(at, n)?;
+    if n == 0 { let_stub_go(s, b)?; }
+    Ok(n)
+}
+/// The same for a stub with a base interface of another DLL's.
+pub fn NdrCStdStubBuffer2_Release<S: Sys>(s: &S, b: u64, factory: u64) -> Answer { NdrCStdStubBuffer_Release(s, b, factory) }
+pub fn CStdStubBuffer_Connect<S: Sys>(s: &S, b: u64, server: u64) -> Answer {
+    if server == 0 { return Ok(E_INVALIDARG); }
+    let p = query(s, server, guid(s, stub_interface(s, b)?)?)?;
+    if p == 0 { return Ok(E_NOINTERFACE); }
+    let at = b + 2 * word_size(s, b);
+    let old = word(s, at)?;
+    put_word(s, at, p)?;
+    release(s, old)?;
+    let base = s.r64(base_of(b))?;
+    if base != 0 { return invoke(s, base, 3, &[p]); }
+    Ok(S_OK)
+}
+pub fn CStdStubBuffer_Disconnect<S: Sys>(s: &S, b: u64) -> Answer {
+    let at = b + 2 * word_size(s, b);
+    let old = word(s, at)?;
+    put_word(s, at, 0)?;
+    let base = s.r64(base_of(b))?;
+    if base != 0 && old != 0 { invoke(s, base, 4, &[])?; }
+    release(s, old)?;
+    Ok(0)
+}
+/// Serves a call: by the DLL's table if it has one, whose own functions may be there, or by the interpreter.
+pub fn CStdStubBuffer_Invoke<S: Sys>(s: &S, b: u64, m: u64, channel: u64) -> Answer {
+    let i = s.r32(crate::rpc::m_operation(s, m))?;
+    if i < FIRST || i >= stub_methods(s, b)? { return Ok(0x80010110); }
+    if stub_object(s, b)? == 0 { return Ok(NOT_CONNECTED); }
+    let h = head(s, b)?;
+    let w = word_size(s, h);
+    let table = word(s, h + 3 * w)?;
+    let f = if table == 0 { 0 } else { word(s, table + w * i)? };
+    let fault = thread_record(s) + crate::apartment::A_FAULT;
+    poke(fault, 0);
+    if f == 0 { crate::ndr::stub_call(s, b, channel, m)?; }
+    else {
+        let phase = room(s, 8);
+        if phase == 0 { return Ok(E_OUTOFMEMORY); }
+        s.w64(phase, 0)?;
+        s.call(f, &[b, channel, m, phase])?;
+        free(s, phase);
+    }
+    let e = peek(fault);
+    poke(fault, 0);
+    Ok(e)
+}
+pub fn NdrStubCall2<S: Sys>(s: &S, b: u64, channel: u64, m: u64, phase: u64) -> Answer { s.want32(phase, 1)?; crate::ndr::stub_call(s, b, channel, m)?; Ok(0) }
+pub fn NdrStubCall3<S: Sys>(s: &S, b: u64, channel: u64, m: u64, phase: u64) -> Answer { NdrStubCall2(s, b, channel, m, phase) }
+/// A method that is the base interface's.
+pub fn NdrStubForwardingFunction<S: Sys>(s: &S, b: u64, channel: u64, m: u64, _phase: u64) -> Answer {
+    let base = s.r64(base_of(b))?;
+    let e = if base == 0 { NOT_CONNECTED } else { invoke(s, base, 5, &[m, channel])? };
+    if failed(e) { poke(thread_record(s) + crate::apartment::A_FAULT, e); }
+    Ok(0)
+}
+/// The stub itself, if the interface is the one that it is for.
+pub fn CStdStubBuffer_IsIIDSupported<S: Sys>(s: &S, b: u64, iid: u64) -> Answer {
+    if guid(s, iid)? != guid(s, stub_interface(s, b)?)? { return Ok(0); }
+    CStdStubBuffer_AddRef(s, b)?;
+    Ok(b)
+}
+/// How many references to the server's object it has.
+pub fn CStdStubBuffer_CountRefs<S: Sys>(s: &S, b: u64) -> Answer { Ok(if stub_object(s, b)? == 0 { 0 } else { 1 }) }
+pub fn CStdStubBuffer_DebugServerQueryInterface<S: Sys>(s: &S, b: u64, to: u64) -> Answer {
+    let p = stub_object(s, b)?;
+    put_word(s, to, p)?;
+    Ok(if p == 0 { NOT_CONNECTED } else { S_OK })
+}
+pub fn CStdStubBuffer_DebugServerRelease<S: Sys>(_s: &S, _b: u64, _object: u64) -> Answer { Ok(0) }
+
+// What a DLL registers itself with.
+
+/// S_OK if the DLL has no objects any more, which are counted in its CStdPSFactoryBuffer.
+pub fn NdrDllCanUnloadNow<S: Sys>(s: &S, factory: u64) -> Answer { Ok(if factory == 0 || s.r32(factory + word_size(s, factory))? != 0 { S_FALSE } else { S_OK }) }
+fn put_value<S: Sys>(s: &S, path: Wide, name: &[u8], v: Wide) -> bool {
+    let Ok((classes, _)) = crate::registry::create(s, 0, crate::own::ascii(s, crate::bundles::CLASSES[1]), false) else { return false; };
+    let Ok((key, _)) = crate::registry::create(s, classes, path, false) else { return false; };
+    crate::registry::set(s, key, crate::own::ascii(s, name), 1, v.at, 2 * v.count + 2).is_ok()
+}
+fn below<S: Sys>(s: &S, first: &[u8], g: (u64, u64), after: &[u8]) -> Wide {
+    let mut b = Buffer::new(s);
+    b.ascii(first);
+    guid_text(&mut b, g);
+    b.ascii(after);
+    b.done()
+}
+/// Writes the DLL's class and the interfaces that it is for into the registry, or takes them out.
+fn register<S: Sys>(s: &S, dll: u64, files: u64, own: u64, there: bool) -> Answer {
+    if dll == 0 { return Ok(0x80070006); }
+    if files == 0 { return Ok(E_INVALIDARG); }
+    let own = if own != 0 { own } else { first_interface(s, files)? };
+    let Some(m) = crate::module::at_base(s, dll) else { return Ok(0x80070006); };
+    if own == 0 { return Ok(E_INVALIDARG); }
+    let class = guid(s, own)?;
+    let mut good = true;
+    let w = word_size(s, files);
+    let mut i = 0u64;
+    loop {
+        let file = word(s, files + w * i)?;
+        if file == 0 { break; }
+        let (stubs, names) = (word(s, file + w)?, word(s, file + 2 * w)?);
+        for k in 0..s.r16(file + 5 * w)? {
+            let stub = word(s, stubs + w * k)?;
+            if stub == 0 { continue; }
+            let g = guid(s, word(s, stub)?)?;
+            if !there { remove(s, below(s, b"Interface\\", g, b"")); continue; }
+            let text = if names == 0 { 0 } else { word(s, names + w * k)? };
+            if text != 0 { good = good && put_value(s, below(s, b"Interface\\", g, b""), b"", crate::k_base::narrow_in(s, text)?); }
+            let mut n = Buffer::new(s);
+            n.number(s.r32(stub + 2 * w)?, true);
+            let n = n.done();
+            good = good && put_value(s, below(s, b"Interface\\", g, b"\\NumMethods"), b"", n);
+            good = good && put_value(s, below(s, b"Interface\\", g, b"\\ProxyStubClsid32"), b"", below(s, b"", class, b""));
+        }
+        i += 1;
+    }
+    if there {
+        let mut path = Buffer::new(s);
+        path.wide(crate::module::full_path(m));
+        let path = path.done();
+        good = good && put_value(s, below(s, b"CLSID\\", class, b""), b"", crate::own::ascii(s, b"PSFactoryBuffer"));
+        good = good && put_value(s, below(s, b"CLSID\\", class, b"\\InProcServer32"), b"", path);
+        good = good && put_value(s, below(s, b"CLSID\\", class, b"\\InProcServer32"), b"ThreadingModel", crate::own::ascii(s, b"Both"));
+    } else { remove(s, below(s, b"CLSID\\", class, b"")); }
+    // SELFREG_E_CLASS.
+    Ok(if good { S_OK } else { 0x80040201 })
+}
+/// Takes a key and all below it out of the machine's classes.
+fn remove<S: Sys>(s: &S, path: Wide) {
+    let Ok(classes) = crate::registry::open(s, 0, crate::own::ascii(s, crate::bundles::CLASSES[1])) else { return; };
+    let Ok(key) = crate::registry::open(s, classes, path) else { return; };
+    while let Ok(k) = crate::registry::nth_key(key, 0) { if crate::registry::delete(s, k).is_err() { return; } }
+    let _ = crate::registry::delete(s, key);
+}
+pub fn NdrDllRegisterProxy<S: Sys>(s: &S, dll: u64, files: u64, class: u64) -> Answer { register(s, dll, files, class, true) }
+pub fn NdrDllUnregisterProxy<S: Sys>(s: &S, dll: u64, files: u64, class: u64) -> Answer { register(s, dll, files, class, false) }
 
 // A type's four routines: `flags` is the caller's, and `at` a place in the data, or for the size a number.
 

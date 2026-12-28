@@ -39,7 +39,8 @@ const C_ACCESS: u64 = 88;
 const C_HANDLE: u64 = 96; // the one that CreateActCtx gave
 
 // An assembly: the next, its name and version and its identity's text, each a kept Wide, its files, a list of the
-// next and a kept Wide, its classes, and whether the manifest of one that is needed was looked for.
+// next and a kept Wide, its classes, whether the manifest of one that is needed was looked for, and the classes of
+// interfaces' proxies, a list of the next, the IID and the CLSID.
 const A_NEXT: u64 = 0;
 const A_NAME: u64 = 8;
 const A_VERSION: u64 = 24;
@@ -47,12 +48,17 @@ const A_IDENTITY: u64 = 40;
 const A_FILES: u64 = 56;
 const A_CLASSES: u64 = 64;
 const A_LOOKED: u64 = 72;
-const ASSEMBLY: u64 = 80;
+const A_PROXIES: u64 = 80;
+const ASSEMBLY: u64 = 88;
 
 // A class of COM's that a manifest names: the next, its CLSID, and its ProgID and its DLL's path, each a kept Wide.
 const K_CLASS: u64 = 8;
 const K_NAME: u64 = 24;
 const K_PATH: u64 = 40;
+const CLASS_SIZE: u64 = 56;
+const I_IID: u64 = 8;
+const I_CLASS: u64 = 24;
+const I_SIZE: u64 = 40;
 
 /// The parts of an identity's text after the name, and the attributes they are from.
 const PARTS: [(&[u8], &[u8]); 4] = [(b",processorArchitecture=\"", b"processorArchitecture"), (b",publicKeyToken=\"", b"publicKeyToken"), (b",type=\"", b"type"), (b",version=\"", b"version")];
@@ -75,6 +81,8 @@ pub fn closed(o: u64) {
         while f != 0 { let next = peek(f); if peek(f + 8) != 0 { give_back(peek(f + 8)); } give_back(f); f = next; }
         let mut k = peek(a + A_CLASSES);
         while k != 0 { let next = peek(k); for at in [K_NAME, K_PATH].iter() { if peek(k + *at) != 0 { give_back(peek(k + *at)); } } give_back(k); k = next; }
+        let mut i = peek(a + A_PROXIES);
+        while i != 0 { let next = peek(i); give_back(i); i = next; }
         let next = peek(a + A_NEXT);
         give_back(a);
         a = next;
@@ -108,6 +116,19 @@ fn attribute(e: Wide, name: &[u8]) -> Wide {
 
 /// Where a context's manifest is, with the `\\` at its end.
 fn folder(o: u64) -> Wide { let source = text_at(o + C_SOURCE); source.first(source.after_last(92)) }
+/// A class whose DLL is the file that the manifest named last.
+fn add_class<S: Sys>(s: &S, o: u64, a: u64, class: (u64, u64), name: Wide) {
+    let k = keep(CLASS_SIZE);
+    poke(k + K_CLASS, class.0);
+    poke(k + K_CLASS + 8, class.1);
+    put_text(k + K_NAME, name);
+    let mut p = Buffer::new(s);
+    p.wide(folder(o));
+    p.wide(text_at(peek(a + A_FILES) + 8));
+    put_text(k + K_PATH, p.done());
+    poke(k, peek(a + A_CLASSES));
+    poke(a + A_CLASSES, k);
+}
 /// Fills a context from a manifest's bytes: whether they are one.
 fn parse<S: Sys>(s: &S, o: u64, b: u64, size: u64) -> bool {
     let w = if size >= 2 && peek16(b) == 0xFEFF { Wide { at: b + 2, count: (size - 2) / 2 } } else {
@@ -156,6 +177,13 @@ fn parse<S: Sys>(s: &S, o: u64, b: u64, size: u64) -> bool {
             poke(o + C_COUNT, peek(o + C_COUNT) + 1);
             if !needed { own = a; }
         }
+        // A program's manifest may leave out its own identity.
+        if own == 0 && !needed && (name.is(b"file") || name.is(b"comInterfaceExternalProxyStub")) {
+            own = keep(ASSEMBLY);
+            poke(own + A_NEXT, peek(o + C_FIRST));
+            poke(o + C_FIRST, own);
+            poke(o + C_COUNT, peek(o + C_COUNT) + 1);
+        }
         if name.is(b"file") && own != 0 {
             let f = keep(24);
             put_text(f + 8, attribute(e, b"name"));
@@ -164,17 +192,21 @@ fn parse<S: Sys>(s: &S, o: u64, b: u64, size: u64) -> bool {
         }
         // Of the file before it.
         if name.is(b"comClass") && own != 0 && peek(own + A_FILES) != 0 {
-            if let Some((x, y)) = crate::dragdrop::guid_of_text(s, attribute(e, b"clsid")) {
-                let k = keep(56);
-                poke(k + K_CLASS, x);
-                poke(k + K_CLASS + 8, y);
-                put_text(k + K_NAME, attribute(e, b"progid"));
-                let mut p = Buffer::new(s);
-                p.wide(folder(o));
-                p.wide(text_at(peek(own + A_FILES) + 8));
-                put_text(k + K_PATH, p.done());
-                poke(k, peek(own + A_CLASSES));
-                poke(own + A_CLASSES, k);
+            if let Some(class) = crate::dragdrop::guid_of_text(s, attribute(e, b"clsid")) { add_class(s, o, own, class, attribute(e, b"progid")); }
+        }
+        // The class of an interface's proxies: the file's before it, whose class is the interface's own if none is said, or another one's.
+        let its = name.is(b"comInterfaceProxyStub");
+        if (its || name.is(b"comInterfaceExternalProxyStub")) && own != 0 {
+            if let Some(iid) = crate::dragdrop::guid_of_text(s, attribute(e, b"iid")) {
+                let class = match crate::dragdrop::guid_of_text(s, attribute(e, b"proxyStubClsid32")) { Some(c) => c, None => iid };
+                let i = keep(I_SIZE);
+                poke(i + I_IID, iid.0);
+                poke(i + I_IID + 8, iid.1);
+                poke(i + I_CLASS, class.0);
+                poke(i + I_CLASS + 8, class.1);
+                poke(i, peek(own + A_PROXIES));
+                poke(own + A_PROXIES, i);
+                if its && peek(own + A_FILES) != 0 { add_class(s, o, own, class, Wide { at: 0, count: 0 }); }
             }
         }
         if name.is(b"requestedExecutionLevel") {
@@ -186,13 +218,13 @@ fn parse<S: Sys>(s: &S, o: u64, b: u64, size: u64) -> bool {
     seen
 }
 
-/// The name of an assembly that the program's manifest needs, by its number from 0, or nothing after the last.
-pub fn needed<S: Sys>(s: &S, i: u64) -> Wide {
+/// The name of an assembly that the program's manifest needs, by its number from 0, or None after the last.
+pub fn needed<S: Sys>(s: &S, i: u64) -> Option<Wide> {
     let mut a = peek(own_context(s) + C_FIRST);
-    // The first is the program itself, whose manifest may have none.
+    // The first is the program itself, whose manifest may leave its name out.
     let mut n = 0u64;
     while a != 0 && n < i { a = peek(a + A_NEXT); n += 1; }
-    if a == 0 { Wide { at: 0, count: 0 } } else { text_at(a + A_NAME) }
+    if a == 0 { None } else { Some(text_at(a + A_NAME)) }
 }
 /// What the program's manifest asks for: 0 nothing, 1 asInvoker, 2 highestAvailable, 3 requireAdministrator.
 pub fn own_level<S: Sys>(s: &S) -> u64 { peek(own_context(s) + C_LEVEL) }
@@ -254,7 +286,7 @@ fn look_in<S: Sys>(s: &S, o: u64, a: u64) {
         let good = parse(s, t, at, n);
         give_back(block);
         let first = peek(t + C_FIRST);
-        if good && first != 0 { poke(a + A_CLASSES, peek(first + A_CLASSES)); poke(first + A_CLASSES, 0); }
+        if good && first != 0 { poke(a + A_CLASSES, peek(first + A_CLASSES)); poke(first + A_CLASSES, 0); poke(a + A_PROXIES, peek(first + A_PROXIES)); poke(first + A_PROXIES, 0); }
         object::release(s, t);
         if good { return; }
     }
@@ -276,9 +308,52 @@ fn class_in<S: Sys>(s: &S, class: Option<(u64, u64)>, name: Wide) -> Option<(u64
     }
     None
 }
+/// The class of an interface's proxies that the thread's context names.
+fn proxies_in<S: Sys>(s: &S, iid: (u64, u64)) -> Option<(u64, u64)> {
+    let o = active(s);
+    let mut a = peek(o + C_FIRST);
+    while a != 0 {
+        if a != peek(o + C_FIRST) { look_in(s, o, a); }
+        let mut i = peek(a + A_PROXIES);
+        while i != 0 { if (peek(i + I_IID), peek(i + I_IID + 8)) == iid { return Some((peek(i + I_CLASS), peek(i + I_CLASS + 8))); } i = peek(i); }
+        a = peek(a + A_NEXT);
+    }
+    None
+}
+// What was remembered of contexts: the next, an interface, its class, and the DLL of that, a kept Wide.
+const N_CLASS: u64 = 24;
+const N_PATH: u64 = 40;
+const N_SIZE: u64 = 56;
+fn remembered<S: Sys>(s: &S, field: u64, id: (u64, u64)) -> u64 {
+    let mut n = if s.p(OLE_RECORD) == 0 { 0 } else { peek(crate::comobj::record(s) + crate::apartment::C_MANIFESTS) };
+    while n != 0 && (peek(n + field), peek(n + field + 8)) != id { n = peek(n); }
+    n
+}
+/// Keeps what the thread's context says of an interface's proxies, if it isn't the process's own: a call is served by another thread, which
+/// doesn't have that context.
+pub fn remember_proxies<S: Sys>(s: &S, iid: (u64, u64)) {
+    let e = s.t(CONTEXT_STACK);
+    if e == 0 || peek(e + S_CONTEXT) == 0 || remembered(s, I_IID, iid) != 0 { return; }
+    let Some(class) = proxies_in(s, iid) else { return; };
+    let n = keep(N_SIZE);
+    poke(n + I_IID, iid.0);
+    poke(n + I_IID + 8, iid.1);
+    poke(n + N_CLASS, class.0);
+    poke(n + N_CLASS + 8, class.1);
+    put_text(n + N_PATH, class_path(s, class));
+    let list = crate::comobj::record(s) + crate::apartment::C_MANIFESTS;
+    poke(n, peek(list));
+    poke(list, n);
+}
+/// The class of an interface's proxies, by the thread's context or what was remembered.
+pub fn proxies<S: Sys>(s: &S, iid: (u64, u64)) -> Option<(u64, u64)> {
+    if let Some(c) = proxies_in(s, iid) { return Some(c); }
+    let n = remembered(s, I_IID, iid);
+    if n == 0 { None } else { Some((peek(n + N_CLASS), peek(n + N_CLASS + 8))) }
+}
 fn copied<S: Sys>(s: &S, w: Wide) -> Wide { let mut b = Buffer::new(s); b.wide(w); b.done() }
 /// The DLL of a class that the thread's context names, or empty.
-pub fn class_path<S: Sys>(s: &S, class: (u64, u64)) -> Wide { match class_in(s, Some(class), Wide { at: 0, count: 0 }) { Some((k, _)) => copied(s, text_at(k + K_PATH)), None => Wide { at: 0, count: 0 } } }
+pub fn class_path<S: Sys>(s: &S, class: (u64, u64)) -> Wide { match class_in(s, Some(class), Wide { at: 0, count: 0 }) { Some((k, _)) => copied(s, text_at(k + K_PATH)), None => { let n = remembered(s, N_CLASS, class); if n == 0 { Wide { at: 0, count: 0 } } else { copied(s, text_at(n + N_PATH)) } } } }
 /// Its ProgID, or empty.
 pub fn class_name<S: Sys>(s: &S, class: (u64, u64)) -> Wide { match class_in(s, Some(class), Wide { at: 0, count: 0 }) { Some((k, _)) => copied(s, text_at(k + K_NAME)), None => Wide { at: 0, count: 0 } } }
 /// The class of a ProgID.

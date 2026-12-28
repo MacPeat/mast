@@ -2245,3 +2245,48 @@ QUICK bsearch
     SEARCH 0
 QUICK bsearch_s
     SEARCH 1
+
+// The methods of an interface that a proxy of a DLL of MIDL's leaves to the interpreter: a run of 500, from the fourth on, of 16 bytes
+// each, see proxy.rt. Each puts its number where the first argument is kept, and goes to MastProxy_Call, whose address the interface has
+// after its vtable. ObjectStublessClient3 to 32 are the same, which such DLLs' own tables may have.
+.macro PROXY_METHOD number
+    .p2align 4
+    mov dword ptr [rsp + 8], \number
+    jmp [rcx + 8]
+.endm
+// Those that go on to the proxy of the interface's base, which the interface has after that.
+.macro PROXY_BASE number
+    .p2align 4
+    mov rcx, [rcx + 16]
+    mov rax, [rcx]
+    jmp [rax + 8 * \number]
+.endm
+.p2align 4
+.globl MastProxy_Methods
+MastProxy_Methods:
+.set N, 3
+.rept 500
+    PROXY_METHOD N
+    .set N, N + 1
+.endr
+.p2align 4
+.globl MastProxy_Bases
+MastProxy_Bases:
+.set N, 3
+.rept 500
+    PROXY_BASE N
+    .set N, N + 1
+.endr
+.macro PROXY_EXPORTS number
+    .p2align 4
+    .globl ObjectStublessClient\number
+ObjectStublessClient\number:
+    PROXY_METHOD \number
+    .p2align 4
+    .globl NdrProxyForwardingFunction\number
+NdrProxyForwardingFunction\number:
+    PROXY_BASE \number
+.endm
+.irp number, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+    PROXY_EXPORTS \number
+.endr

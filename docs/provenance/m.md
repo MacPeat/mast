@@ -89,12 +89,20 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastBindCtx_RevokeObjectBound` | ole32.dll | implemented | `runtime/src/moniker.rt` | no page of its own | – | Waits | Waits |
 | `MastBindCtx_RevokeObjectParam` | ole32.dll | implemented | `runtime/src/moniker.rt` | no page of its own | – | Waits | Waits |
 | `MastBindCtx_SetBindOptions` | ole32.dll | implemented | `runtime/src/moniker.rt` | no page of its own | – | Waits | Waits |
+| `MastBlanket_CopyProxy` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastBlanket_QueryBlanket` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastBlanket_SetBlanket` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastBlob_GetBufferPointer` | d3dcompiler_47.dll | implemented | `runtime/src/d3dcompiler.rt` | no page of its own | – | Waits | Waits |
 | `MastBlob_GetBufferSize` | d3dcompiler_47.dll | implemented | `runtime/src/d3dcompiler.rt` | no page of its own | – | Waits | Waits |
 | `MastBrowseProc` | shell32.dll | implemented | `runtime/src/folders.rt` | no page of its own | – | Waits | Waits |
 | `MastButtonProc` | user32.dll | implemented | `runtime/src/controls.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-mastbuttonproc) | – | Waits | Waits |
 | `MastCallbackReturn` | ntdll.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
 | `MastCallCatch` | ntdll.dll | implemented | `runtime/src/cxx.rt` | no page of its own | – | Waits | Waits |
+| `MastChannel_FreeBuffer` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastChannel_GetBuffer` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastChannel_GetDestCtx` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastChannel_IsConnected` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastChannel_SendReceive` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastClipData_DAdvise` | ole32.dll | implemented | `runtime/src/oleclip.rt` | no page of its own | – | Waits | Waits |
 | `MastClipData_DUnadvise` | ole32.dll | implemented | `runtime/src/oleclip.rt` | no page of its own | – | Waits | Waits |
 | `MastClipData_EnumDAdvise` | ole32.dll | implemented | `runtime/src/oleclip.rt` | no page of its own | – | Waits | Waits |
@@ -1013,6 +1021,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastProgress_Timer` | shell32.dll | partial | `runtime/src/shellobjects.rt` | no page of its own | – | Waits | Waits |
 | `MastProgressProc` | comctl32.dll | implemented | `runtime/src/common.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-mastprogressproc) | – | Waits | Waits |
 | `MastPropSheetProc` | comctl32.dll | implemented | `runtime/src/propsheet.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/prsht/nf-prsht-mastpropsheetproc) | – | Waits | Waits |
+| `MastProxy_Bases` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
+| `MastProxy_Call` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `MastProxy_Connect` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `MastProxy_Disconnect` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
+| `MastProxy_Methods` | rpcrt4.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
 | `MastPsFactory_CreateProxy` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
 | `MastPsFactory_CreateStub` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | no page of its own | – | Waits | Waits |
 | `MastRebarProc` | comctl32.dll | partial | `runtime/src/common.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-mastrebarproc) | – | Waits | Waits |
@@ -1069,6 +1082,9 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastReflectVariable_GetDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
 | `MastReflectVariable_GetInterfaceSlot` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
 | `MastReflectVariable_GetType` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastRemote_Enter` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastRemote_Listen` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastRemote_Serve` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastRich_Fine1` | riched20.dll | implemented | `runtime/src/richcom.rt` | no page of its own | – | Waits | Waits |
 | `MastRich_Fine2` | riched20.dll | implemented | `runtime/src/richcom.rt` | no page of its own | – | Waits | Waits |
 | `MastRich_Fine3` | riched20.dll | implemented | `runtime/src/richcom.rt` | no page of its own | – | Waits | Waits |
@@ -1160,6 +1176,10 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastRuntime_LoadLibrary` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |
 | `MastRuntime_SetDefaultStartupFlags` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |
 | `MastScrollBarProc` | user32.dll | implemented | `runtime/src/controls.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-mastscrollbarproc) | – | Waits | Waits |
+| `MastServed_ImpersonateClient` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastServed_IsImpersonating` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastServed_QueryBlanket` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
+| `MastServed_RevertToSelf` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastSet_Commit` | ole32.dll | implemented | `runtime/src/propset.rt` | no page of its own | – | Waits | Waits |
 | `MastSet_DeleteMultiple` | ole32.dll | implemented | `runtime/src/propset.rt` | no page of its own | – | Waits | Waits |
 | `MastSet_DeletePropertyNames` | ole32.dll | implemented | `runtime/src/propset.rt` | no page of its own | – | Waits | Waits |

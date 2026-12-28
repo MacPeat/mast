@@ -61,3 +61,46 @@ MastConsolidateReturn:
 .p2align 4
 "??1type_info@@UEAA@XZ":
     ret
+
+// The methods of an interface that a proxy leaves to the interpreter, as guest.s has them for x86-64: the number is in x8.
+.macro PROXY_METHOD number
+    movz w8, #\number
+    ldr x16, [x0, #8]
+    br x16
+    nop
+.endm
+.macro PROXY_BASE number
+    ldr x0, [x0, #16]
+    ldr x16, [x0]
+    ldr x16, [x16, #8 * \number]
+    br x16
+.endm
+.p2align 4
+.globl MastProxy_Methods
+MastProxy_Methods:
+.set N, 3
+.rept 500
+    PROXY_METHOD N
+    .set N, N + 1
+.endr
+.p2align 4
+.globl MastProxy_Bases
+MastProxy_Bases:
+.set N, 3
+.rept 500
+    PROXY_BASE N
+    .set N, N + 1
+.endr
+.macro PROXY_EXPORTS number
+    .p2align 4
+    .globl ObjectStublessClient\number
+ObjectStublessClient\number:
+    PROXY_METHOD \number
+    .p2align 4
+    .globl NdrProxyForwardingFunction\number
+NdrProxyForwardingFunction\number:
+    PROXY_BASE \number
+.endm
+.irp number, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+    PROXY_EXPORTS \number
+.endr

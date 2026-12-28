@@ -5,7 +5,10 @@
 //! Representation of C706's chapter 14 with [MS-RPCE]'s additions. The format strings, which a stub describes its
 //! procedures and types with, are those of Microsoft's "RPC NDR Engine" pages.
 //!
-//! Partial: stubs as MIDL's /Oicf makes them, for x64 and x86. Interfaces as arguments, pipes, asynchronous calls,
+//! The methods of COM's interfaces are procedures too, whose first argument is the object: `proxy` has what calls and serves
+//! them. An interface among the arguments goes as CoMarshalInterface writes it, an MInterfacePointer of [MS-DCOM] 2.2.14.
+//!
+//! Partial: stubs as MIDL's /Oicf makes them, for x64, x86 and ARM64. Pipes, asynchronous calls,
 //! NDR64, represent_as and transmit_as, and the expressions of a stub's own routines fail with RPC_S_CANNOT_SUPPORT; a
 //! full pointer's aliases become copies on the way out; and a server doesn't run the rundown routine of a context whose
 //! client went away.
@@ -39,6 +42,7 @@ const L_FORMAT: u64 = 16;
 const L_BASE: u64 = 24;
 const L_SIZE: u64 = 32;
 const MOST_DEPTH: u64 = 200;
+const MOST_SENT: u64 = 256;
 
 pub struct Ndr {
     /// MIDL_STUB_DESC, and the formats of its types.
@@ -63,13 +67,15 @@ pub struct Ndr {
     /// Numbers of elements that a server's arguments have to agree with, once all are there.
     late: u64, lates: u64,
     binding: u64,
+    /// The context that a method's interfaces are marshalled for, and those in the data: where each is, and how large.
+    context: u64, sent: u64, sents: u64,
 }
 impl Ndr {
     fn new<S: Sys>(s: &S, stub: u64, stack: u64, binding: u64, server: bool) -> Result<Ndr, Fault> {
         Ok(Ndr { stub, types: word(s, member(s, stub, 64, 32))?, w: if s.narrow() { 4 } else { 8 }, stack, link: 4, mode: PUT, server, reuse: false, data: 0, at: 0, room: 0, error: 0, list: keep(64 * L_SIZE), waiting: 0, fits: 64,
-            counts: keep(8 * 256), counted: 0, next: 0, base: 0, depth: 0, number: 0x20000, full: keep(16 * 256), fulls: 0, late: keep(16 * 64), lates: 0, binding })
+            counts: keep(8 * 256), counted: 0, next: 0, base: 0, depth: 0, number: 0x20000, full: keep(16 * 256), fulls: 0, late: keep(16 * 64), lates: 0, binding, context: 0, sent: keep(16 * MOST_SENT), sents: 0 })
     }
-    fn done(&self) { give_back(self.list); give_back(self.counts); give_back(self.full); give_back(self.late); if self.data != 0 { give_back(self.data); } }
+    fn done(&self) { give_back(self.list); give_back(self.counts); give_back(self.full); give_back(self.late); give_back(self.sent); if self.data != 0 { give_back(self.data); } }
     fn fail(&mut self, e: u64) { if self.error == 0 { self.error = e; } }
     /// Sees to it that so many bytes fit, or are there.
     fn need(&mut self, size: u64) -> bool {
@@ -140,6 +146,9 @@ fn signed16(v: u64) -> u64 { if v & 0x8000 != 0 { v | 0xFFFFFFFFFFFF0000 } else 
 /// The format that an offset at `at` leads to, from itself.
 fn follow<S: Sys>(s: &S, at: u64) -> Answer { Ok(at.wrapping_add(signed16(s.r16(at)?))) }
 fn is_pointer(code: u64) -> bool { code >= 0x11 && code <= 0x14 }
+const INTERFACE: u64 = 0x2F;
+/// Whether an argument of this type is a pointer that may be 0, or an interface.
+fn may_miss(code: u64) -> bool { code >= 0x12 && code <= 0x14 || code == INTERFACE }
 /// What a pointer's description says of its object: a simple type's byte after the attributes, or an offset.
 fn pointee<S: Sys>(s: &S, f: u64) -> Answer { if s.r8(f + 1)? & 8 != 0 { Ok(f + 2) } else { follow(s, f + 2) } }
 
@@ -275,6 +284,7 @@ fn object<S: Sys>(s: &S, n: &mut Ndr, mem: u64, f: u64) -> Answer {
         let (field, value, format) = (peek(e + L_FIELD), peek(e + L_VALUE), peek(e + L_FORMAT));
         n.base = peek(e + L_BASE);
         if s.r8(format)? == 0xB4 { user(s, n, field, format)?; }
+        else if s.r8(format)? == INTERFACE { interface(s, n, field, value, format)?; }
         else if n.mode == PUT { object(s, n, value, pointee(s, format)?)?; }
         else { arrive(s, n, field, value, format)?; }
         i += 1;
@@ -504,6 +514,19 @@ fn flat<S: Sys>(s: &S, n: &mut Ndr, mem: u64, f: u64) -> Result<(), Fault> {
             if n.mode == GET { tag = n.pull(most(there, 1)); agree(s, n, f + 2, mem, tag)?; } else { tag = correlate(s, n, f + 2, mem)?; if n.mode == PUT { n.emit(tag, most(there, 1)); } }
             arm(s, n, mem, follow(s, f + 2 + n.link)?, tag, kind & 15)
         }
+        INTERFACE => {
+            let p = if n.mode == GET && !n.reuse { 0 } else { word(s, mem)? };
+            if n.mode == PUT {
+                if p != 0 { n.number += 4; }
+                let id = if p == 0 { 0 } else { n.number };
+                n.emit(id, 4);
+                if p != 0 { n.push(mem, p, f); }
+            } else if n.mode == GET {
+                let id = n.pull(4);
+                if id != 0 { n.push(mem, p, f); } else if n.error == 0 { put_word(s, mem, 0)?; release(s, p)?; }
+            } else if n.mode == WIPE && p != 0 { put_word(s, mem, 0)?; release(s, p)?; }
+            Ok(())
+        }
         0x30 => context(s, n, mem),
         0xB1 => hard(s, n, mem, f, align),
         0xB4 => {
@@ -655,6 +678,67 @@ fn user<S: Sys>(s: &S, n: &mut Ndr, mem: u64, f: u64) -> Result<(), Fault> {
     Ok(())
 }
 
+/// An interface's data: how many bytes there are, twice, and those of CoMarshalInterface. `value` is the interface, or for GET the
+/// one that the new one takes the place of. Its IID is in the format, or where that says, which the data repeat.
+fn interface<S: Sys>(s: &S, n: &mut Ndr, field: u64, value: u64, f: u64) -> Result<(), Fault> {
+    let known = s.r8(f + 1)? == 0x5A;
+    if n.mode == PUT {
+        let iid = if known { f + 2 } else { identifier(s, n, f + 2)? };
+        if n.error != 0 { return Ok(()); }
+        if iid == 0 { n.fail(NULL_REF); return Ok(()); }
+        let o = crate::stream::with_bytes(s, 0, 0)?;
+        if o == 0 { n.fail(14); return Ok(()); }
+        let e = crate::marshal::CoMarshalInterface(s, o, iid, value, n.context, 0, 0)?;
+        if failed(e) { release(s, o)?; n.fail(e); return Ok(()); }
+        let (at, size) = crate::stream::bytes_of(s, o)?;
+        n.emit(size, 4);
+        n.emit(size, 4);
+        if n.need(size) {
+            if n.sents < MOST_SENT { poke(n.sent + 16 * n.sents, n.at); poke(n.sent + 16 * n.sents + 8, size); n.sents += 1; }
+            copy(n.data + n.at, at, size);
+            n.at += size;
+        }
+        release(s, o)?;
+        return Ok(());
+    }
+    if n.mode != GET { return Ok(()); }
+    let size = n.pull(4);
+    if n.pull(4) != size { n.fail(BAD_DATA); }
+    if !n.need(size) { return Ok(()); }
+    let at = n.data + n.at;
+    n.at += size;
+    let o = crate::stream::with_bytes(s, at, size)?;
+    let r = room(s, 24);
+    if o == 0 || r == 0 { release(s, o)?; free(s, r); n.fail(14); return Ok(()); }
+    // IID_NULL asks for the interface that the data are of.
+    s.clear(r, 24)?;
+    let e = crate::marshal::CoUnmarshalInterface(s, o, if known { f + 2 } else { r }, r + 16)?;
+    let new = word(s, r + 16)?;
+    free(s, r);
+    release(s, o)?;
+    if failed(e) { n.fail(e); return Ok(()); }
+    put_word(s, field, new)?;
+    release(s, value)?;
+    Ok(())
+}
+/// Where the IID of an [iid_is] interface is: a pointer to it is where the correlation says.
+fn identifier<S: Sys>(s: &S, n: &mut Ndr, c: u64) -> Answer {
+    let (kind, op) = (s.r8(c)?, s.r8(c + 1)?);
+    let from = match kind & 0xF0 { 0x20 => n.stack, 0x10 => n.base, _ => 0 };
+    if from == 0 || op != 0 && op != 0x54 { n.fail(CANNOT); return Ok(0); }
+    let mut at = from.wrapping_add(signed16(s.r16(c + 2)?));
+    if op == 0x54 { at = word(s, at)?; if at == 0 { return Ok(0); } }
+    word(s, at)
+}
+/// Lets the interfaces go that were put into data which never came to the other side. One that did has been taken there.
+fn take_back<S: Sys>(s: &S, n: &Ndr) -> Result<(), Fault> {
+    for i in 0..n.sents {
+        let o = crate::stream::with_bytes(s, n.data + peek(n.sent + 16 * i), peek(n.sent + 16 * i + 8))?;
+        if o != 0 { crate::marshal::CoReleaseMarshalData(s, o)?; release(s, o)?; }
+    }
+    Ok(())
+}
+
 // Context handles: on the way attributes, 0, and a UUID. A client's is a record with the binding, and a server's the
 // program's own pointer, which the process has a list of.
 
@@ -749,12 +833,14 @@ fn procedure<S: Sys>(s: &S, f: u64) -> Result<Procedure, Fault> {
     let (options, count) = (s.r8(p + 4)?, s.r8(p + 5)?);
     p += 6;
     let mut link = 4u64;
-    // The second interpreter's; not an object's, nor with pipes or an asynchronous one.
-    let mut good = flags & 0x40 != 0 && flags & 4 == 0 && options & 0x88 == 0;
+    // The second interpreter's; not with pipes or an asynchronous one.
+    let mut good = flags & 0x40 != 0 && options & 0x88 == 0;
     if options & 0x40 != 0 { if s.r8(p + 1)? & 1 != 0 { link = 6; } p += s.r8(p)?; }
     if size > if s.narrow() { 4 * 240 } else { 8 * 60 } { good = false; }
     Ok(Procedure { handle, handle_at, flags, number, size, count, list: p, link, good })
 }
+/// Of a procedure's flags: a method of an interface.
+const OBJECT: u64 = 4;
 const P_MUST_FREE: u64 = 2;
 const P_PIPE: u64 = 4;
 const P_IN: u64 = 8;
@@ -785,7 +871,7 @@ fn in_slot<S: Sys>(s: &S, n: &mut Ndr, marks: u64, f: u64) -> Result<bool, Fault
 /// Puts one argument into the data, or for WIPE frees what it has.
 fn argument_out<S: Sys>(s: &S, n: &mut Ndr, marks: u64, slot: u64, f: u64) -> Result<(), Fault> {
     let code = s.r8(f)?;
-    if marks & P_SIMPLE_REF == 0 && marks & P_BASE == 0 && is_pointer(code) && code != 0x11 { object(s, n, slot, f)?; return Ok(()); }
+    if marks & P_SIMPLE_REF == 0 && marks & P_BASE == 0 && may_miss(code) { object(s, n, slot, f)?; return Ok(()); }
     if in_slot(s, n, marks, f)? { object(s, n, slot, f)?; return Ok(()); }
     let p = word(s, slot)?;
     if p == 0 { if n.mode == PUT { n.fail(NULL_REF); } return Ok(()); }
@@ -796,7 +882,7 @@ fn argument_out<S: Sys>(s: &S, n: &mut Ndr, marks: u64, slot: u64, f: u64) -> Re
 /// Reads one argument. A server's gets its memory here, `n.reuse` is for a client's, which has it.
 fn argument_in<S: Sys>(s: &S, n: &mut Ndr, marks: u64, slot: u64, f: u64) -> Result<(), Fault> {
     let code = s.r8(f)?;
-    if (marks & P_SIMPLE_REF == 0 && marks & P_BASE == 0 && is_pointer(code) && code != 0x11) || in_slot(s, n, marks, f)? { object(s, n, slot, f)?; return Ok(()); }
+    if (marks & P_SIMPLE_REF == 0 && marks & P_BASE == 0 && may_miss(code)) || in_slot(s, n, marks, f)? { object(s, n, slot, f)?; return Ok(()); }
     let f = if marks & P_SIMPLE_REF == 0 && code == 0x11 { pointee(s, f)? } else { f };
     let have = if n.server { 0 } else { word(s, slot)? };
     // What a client only gets has nothing yet that the program's own routine would free.
@@ -808,7 +894,7 @@ fn argument_in<S: Sys>(s: &S, n: &mut Ndr, marks: u64, slot: u64, f: u64) -> Res
 /// Memory for what a server's procedure only gives, as large as the arguments say.
 fn argument_room<S: Sys>(s: &S, n: &mut Ndr, marks: u64, slot: u64, f: u64) -> Result<(), Fault> {
     let code = s.r8(f)?;
-    if marks & P_SIMPLE_REF == 0 && marks & P_BASE == 0 && is_pointer(code) && code != 0x11 { return Ok(()); }
+    if marks & P_SIMPLE_REF == 0 && marks & P_BASE == 0 && may_miss(code) { return Ok(()); }
     let f = if marks & P_SIMPLE_REF == 0 && code == 0x11 { pointee(s, f)? } else { f };
     let counted = n.counted;
     n.mode = COUNT;
@@ -835,13 +921,18 @@ fn handle_of<S: Sys>(s: &S, stub: u64, p: &Procedure, stack: u64) -> Result<Resu
     Ok(if x == 0 { Err(MISMATCH) } else { Ok((peek(x + X_VALUE), false)) })
 }
 /// Puts a client's arguments into the data.
-fn client_out<S: Sys>(s: &S, n: &mut Ndr, p: &Procedure) -> Result<(), Fault> {
+fn client_out<S: Sys>(s: &S, n: &mut Ndr, p: &Procedure, variadic: bool) -> Result<(), Fault> {
     for i in 0..p.count {
         let (marks, slot, t) = parameter(s, n, p, i)?;
         if marks & P_PIPE != 0 { n.fail(CANNOT); }
-        if marks & P_IN == 0 || n.error != 0 { continue; }
+        if marks & P_IN == 0 {
+            // The place for what the server gives has to be there.
+            if marks & (P_OUT | P_RETURN) == P_OUT && n.error == 0 && word(s, slot)? == 0 && (marks & P_SIMPLE_REF != 0 || !may_miss(s.r8(t)?)) { n.fail(NULL_REF); }
+            continue;
+        }
+        if n.error != 0 { continue; }
         // C hands a float to a variadic function as a double. A stub for x86 hands over its own arguments' place.
-        if n.w == 8 && marks & (P_BASE | P_SIMPLE_REF) == P_BASE && s.r8(t)? == 0xA { let v = f64::from_bits(s.r64(slot)?) as f32; n.emit(v.to_bits() as u64, 4); }
+        if variadic && n.w == 8 && marks & (P_BASE | P_SIMPLE_REF) == P_BASE && s.r8(t)? == 0xA { let v = f64::from_bits(s.r64(slot)?) as f32; n.emit(v.to_bits() as u64, 4); }
         else { argument_out(s, n, marks, slot, t)?; }
     }
     n.need(1);
@@ -885,7 +976,7 @@ fn call_by<S: Sys>(s: &S, stub: u64, p: &Procedure, stack: u64, h: u64) -> Resul
     let mut n = Ndr::new(s, stub, stack, h, false)?;
     n.link = p.link;
     let mut result = 0u64;
-    client_out(s, &mut n, p)?;
+    client_out(s, &mut n, p, true)?;
     if n.error == 0 {
         match crate::rpc::call(s, h, word(s, stub)? + 4, p.number, n.data, n.at)? {
             Err(e) => n.fail(e),
@@ -899,6 +990,7 @@ fn call_by<S: Sys>(s: &S, stub: u64, p: &Procedure, stack: u64, h: u64) -> Resul
 /// A client's call, whose failure may be an argument's or the result's instead of an exception's.
 fn client<S: Sys>(s: &S, stub: u64, f: u64, stack: u64) -> Result<Result<u64, u64>, Fault> {
     let p = procedure(s, f)?;
+    if p.flags & OBJECT != 0 { return Ok(Ok(method_call(s, stub, &p, stack, true)?)); }
     if !p.good { return Ok(Err(CANNOT)); }
     let r = match handle_of(s, stub, &p, stack)? {
         Err(e) => Err(e),
@@ -910,6 +1002,106 @@ fn client<S: Sys>(s: &S, stub: u64, f: u64, stack: u64) -> Result<Result<u64, u6
     if at == 0xFFFF { return Ok(Ok(e)); }
     s.w32(word(s, stack + at)?, e)?;
     Ok(Ok(0))
+}
+/// A method's call: its result, or what kept it from being made as an HRESULT.
+fn method_call<S: Sys>(s: &S, stub: u64, p: &Procedure, stack: u64, variadic: bool) -> Answer {
+    if !p.good { return Ok(of_win32(CANNOT)); }
+    let part = word(s, stack)?;
+    let mut n = Ndr::new(s, stub, stack, 0, false)?;
+    n.link = p.link;
+    n.context = crate::proxy::destination(s, part)?;
+    let mut result = 0u64;
+    client_out(s, &mut n, p, variadic)?;
+    if n.error == 0 {
+        match crate::proxy::transfer(s, part, p.number, n.data, n.at)? {
+            Err(e) => { n.fail(e); take_back(s, &n)?; }
+            Ok((data, size)) => result = client_in(s, &mut n, p, data, size)?,
+        }
+    } else { take_back(s, &n)?; }
+    let e = n.error;
+    // What the method only gives is 0 then.
+    if e != 0 { n.error = 0; for i in 0..p.count {
+        let (marks, slot, t) = parameter(s, &n, p, i)?;
+        if marks & (P_IN | P_OUT | P_RETURN) != P_OUT { continue; }
+        let at = word(s, slot)?;
+        let t = if marks & P_SIMPLE_REF == 0 && s.r8(t)? == 0x11 { pointee(s, t)? } else { t };
+        let kind = s.r8(t)?;
+        // An array's length would come from the arguments, and its elements hold nothing.
+        if at != 0 && (kind < 0x15 || kind == 0x1A || kind == INTERFACE || kind == 0xB4) { let mut c = 0u64; let size = measure(s, &mut n, t, &mut c)?; if n.error == 0 { s.clear(at, size)?; } n.error = 0; }
+    } }
+    n.done();
+    Ok(if e == 0 { result } else if failed(e) { e } else { of_win32(e) })
+}
+/// The formats of an interface's procedures and their offsets, from a proxy's MIDL_STUBLESS_PROXY_INFO or a stub's MIDL_SERVER_INFO, which has two
+/// more members; (0, 0) if there are none for NDR. Older information ends before the syntaxes, which the MIDL_STUB_DESC's flags tell.
+fn formats_of<S: Sys>(s: &S, info: u64, server: bool) -> Result<(u64, u64), Fault> {
+    let w = word_size(s, info);
+    let at = info + if server { w } else { 0 };
+    let (formats, offsets) = (word(s, at + w)?, word(s, at + 2 * w)?);
+    let stub = word(s, info)?;
+    if word(s, member(s, stub, 120, 64))? & 0x2000000 == 0 { return Ok((formats, offsets)); }
+    let at = if server { at + w } else { at };
+    let syntax = word(s, at + 3 * w)?;
+    if syntax == 0 || guid(s, syntax)? == crate::rpc::NDR { return Ok((formats, offsets)); }
+    for i in 0..word(s, at + 4 * w)? {
+        let x = word(s, at + 5 * w)? + if w == 4 { 48 } else { 80 } * i;
+        if guid(s, x)? == crate::rpc::NDR { return Ok((word(s, member(s, x, 32, 24))?, word(s, member(s, x, 40, 28))?)); }
+    }
+    Ok((0, 0))
+}
+/// The format of a method, or 0 if it is another DLL's or there is none.
+fn method_format<S: Sys>(s: &S, info: u64, number: u64, server: bool) -> Answer {
+    let (formats, offsets) = formats_of(s, info, server)?;
+    if formats == 0 || offsets == 0 { return Ok(0); }
+    let o = s.r16(offsets + 2 * number)?;
+    Ok(if o == 0xFFFF { 0 } else { formats + o })
+}
+/// A method that the interpreter calls for a proxy, with its arguments from `stack` on, whose first is the interface. x64's first four may be in
+/// registers for reals. It gives the result and how large the arguments are.
+pub fn called<S: Sys>(s: &S, info: u64, number: u64, stack: u64) -> Result<(u64, u64), Fault> {
+    let f = method_format(s, info, number, false)?;
+    if f == 0 { return Err(Fault::Raise(CANNOT)); }
+    let (p, stub) = (procedure(s, f)?, word(s, info)?);
+    if !s.narrow() {
+        for i in 0..p.count {
+            let at = p.list + 6 * i;
+            let (marks, offset) = (s.r16(at)?, s.r16(at + 2)?);
+            if marks & (P_BASE | P_SIMPLE_REF | P_RETURN) != P_BASE || offset >= 32 { continue; }
+            let kind = s.r8(at + 4)?;
+            if kind == 0xA || kind == 0xC { s.w64(stack + offset, s.t(VECTORS + 2 * offset))?; }
+        }
+    }
+    // The result has a place too, behind the arguments.
+    let mut size = p.size;
+    if p.count != 0 { let last = p.list + 6 * (p.count - 1); if s.r16(last)? & P_RETURN != 0 { size = s.r16(last + 2)?; } }
+    Ok((method_call(s, stub, &p, stack, false)?, size))
+}
+/// The same for an ARM64 program, whose arguments are first put next to each other.
+pub fn called_arm<S: Sys>(s: &S, info: u64, number: u64) -> Answer {
+    let f = method_format(s, info, number, false)?;
+    if f == 0 { return Err(Fault::Raise(CANNOT)); }
+    let p = procedure(s, f)?;
+    let stack = room(s, p.size + 16);
+    if stack == 0 { return Ok(E_OUTOFMEMORY); }
+    let mut reals = 0u64;
+    for i in 0..p.count {
+        let at = p.list + 6 * i;
+        let marks = s.r16(at)?;
+        if marks & (P_BASE | P_SIMPLE_REF | P_RETURN) != P_BASE { continue; }
+        let (slot, kind) = (s.r16(at + 2)? / 8, s.r8(at + 4)?);
+        if slot < 64 && (kind == 0xA || kind == 0xC) { reals |= 1 << slot; }
+    }
+    let (mut others, mut real_ones, mut behind) = (0u64, 0u64, 0u64);
+    for i in 0..p.size / 8 {
+        let real = i < 64 && reals >> i & 1 != 0;
+        let v = if real && real_ones < 8 { real_ones += 1; s.t(crate::state::A_V + 16 * (real_ones - 1)) }
+            else if !real && others < 8 { others += 1; s.t(crate::state::A_X + 8 * (others - 1)) }
+            else { behind += 1; s.r64(s.t(crate::state::A_SP) + 8 * (behind - 1))? };
+        s.w64(stack + 8 * i, v)?;
+    }
+    let r = method_call(s, word(s, info)?, &p, stack, false);
+    free(s, stack);
+    r
 }
 /// The arguments of the procedure: x64's are behind the `fixed` ones, and for x86 one says where they are.
 fn arguments<S: Sys>(s: &S, fixed: u64) -> Answer { let at = crate::crt_io::listed(s, fixed)?; if s.narrow() { s.r32(at) } else { Ok(at) } }
@@ -923,19 +1115,16 @@ pub fn NdrClientCall2<S: Sys>(s: &S, stub: u64, format: u64) -> Answer {
 /// 16 and 20, of 48 bytes, 24 and 28.
 pub fn NdrClientCall3<S: Sys>(s: &S, info: u64, number: u64, result: u64) -> Answer {
     let stack = arguments(s, 3)?;
-    let w = word_size(s, info);
-    let (mut formats, mut offsets) = (word(s, info + w)?, word(s, info + 2 * w)?);
-    let syntax = word(s, info + 3 * w)?;
-    if syntax != 0 && guid(s, syntax)? != crate::rpc::NDR {
-        formats = 0;
-        for i in 0..word(s, info + 4 * w)? { let x = word(s, info + 5 * w)? + if w == 4 { 48 } else { 80 } * i; if guid(s, x)? == crate::rpc::NDR { formats = word(s, member(s, x, 32, 24))?; offsets = word(s, member(s, x, 40, 28))?; } }
-    }
+    let (formats, offsets) = formats_of(s, info, false)?;
     if formats == 0 { return Err(Fault::Raise(CANNOT)); }
     match client(s, word(s, info)?, formats + s.r16(offsets + 2 * (number & 0xFFFFFFFF))?, stack)? { Ok(v) => { want_word(s, result, v)?; Ok(v) } Err(e) => Err(Fault::Raise(e)) }
 }
 /// Partial: no asynchronous call is made: RPC_S_CANNOT_SUPPORT.
 pub fn NdrAsyncClientCall<S: Sys>(_s: &S, _stub: u64, _format: u64) -> Answer { Err(Fault::Raise(CANNOT)) }
 
+/// What the interpreter serves: the stub's description, the call's binding, the procedure's format and code, and for a method the
+/// object and the channel.
+struct Served { stub: u64, handle: u64, format: u64, routine: u64, object: u64, channel: u64 }
 /// MIDL_SERVER_INFO: the stub 0, the procedures 8, their formats 16 and offsets 24, or 0, 4, 8 and 12.
 fn serve<S: Sys>(s: &S, m: u64) -> Result<u64, Fault> {
     let (spec, handle) = (word(s, m_interface(s, m))?, handle_at(s, m)?);
@@ -944,13 +1133,33 @@ fn serve<S: Sys>(s: &S, m: u64) -> Result<u64, Fault> {
     let (stub, number) = (word(s, info)?, s.r32(m_operation(s, m))? & 0xFFFF);
     let entries = word(s, m_entries(s, m))?;
     let routines = if entries != 0 { entries } else { word(s, info + w)? };
-    let p = procedure(s, word(s, info + 2 * w)? + s.r16(word(s, info + 3 * w)? + 2 * number)?)?;
-    if !p.good { return Ok(CANNOT); }
+    let format = word(s, info + 2 * w)? + s.r16(word(s, info + 3 * w)? + 2 * number)?;
+    run(s, m, &Served { stub, handle, format, routine: word(s, routines + w * number)?, object: 0, channel: 0 })
+}
+/// Serves a method of a stub's object: a failure waits in the thread's record for the stub's Invoke.
+pub fn stub_call<S: Sys>(s: &S, b: u64, channel: u64, m: u64) -> Result<(), Fault> {
+    let (info, number, object) = (crate::proxy::stub_information(s, b)?, s.r32(m_operation(s, m))? & 0xFFFF, crate::proxy::stub_object(s, b)?);
+    let format = if info == 0 { 0 } else { method_format(s, info, number, true)? };
+    let mut e = CANNOT;
+    if format != 0 && object != 0 {
+        // The program may disconnect the stub meanwhile.
+        add_ref(s, object)?;
+        e = run(s, m, &Served { stub: word(s, info)?, handle: 0, format, routine: method(s, object, number)?, object, channel })?;
+        release(s, object)?;
+    }
+    if e != 0 { poke(thread_record(s) + crate::apartment::A_FAULT, if failed(e) { e } else { of_win32(e) }); }
+    Ok(())
+}
+fn run<S: Sys>(s: &S, m: u64, v: &Served) -> Result<u64, Fault> {
+    let (stub, handle) = (v.stub, v.handle);
+    let p = procedure(s, v.format)?;
+    if !p.good || (p.flags & OBJECT != 0) != (v.object != 0) { return Ok(CANNOT); }
     let stack = room(s, p.size + 16);
     if stack == 0 { return Ok(14); }
     s.clear(stack, p.size + 16)?;
     let mut n = Ndr::new(s, stub, stack, handle, true)?;
     n.link = p.link;
+    if v.object != 0 { put_word(s, stack, v.object)?; n.context = crate::proxy::channel_destination(s, v.channel)?; }
     n.mode = GET;
     n.room = s.r32(m_length(s, m))?;
     n.data = keep(n.room);
@@ -969,7 +1178,7 @@ fn serve<S: Sys>(s: &S, m: u64) -> Result<u64, Fault> {
     }
     let mut e = n.error;
     if e == 0 {
-        let v = dispatch(s, word(s, routines + w * number)?, stack, p.size, code, reals)?;
+        let given = dispatch(s, v.routine, stack, p.size, code, reals)?;
         n.mode = PUT;
         give_back(n.data);
         n.data = 0;
@@ -978,16 +1187,17 @@ fn serve<S: Sys>(s: &S, m: u64) -> Result<u64, Fault> {
         for i in 0..p.count {
             let (marks, slot, t) = parameter(s, &n, &p, i)?;
             if marks & P_OUT == 0 { continue; }
-            if marks & P_RETURN != 0 { s.w64(slot, v)?; object(s, &mut n, slot, t)?; }
+            if marks & P_RETURN != 0 { s.w64(slot, given)?; object(s, &mut n, slot, t)?; }
             else { argument_out(s, &mut n, marks, slot, t)?; }
             // A context that the procedure closed is gone.
             if handles != 0 && marks & P_IN != 0 && marks & P_BASE == 0 { let (at, is) = context_at(s, marks, slot, t)?; if is && word(s, at)? != handles { forget(s, true, handles)?; } }
         }
         e = n.error;
         if e == 0 {
-            let b = room(s, n.at + 16);
+            let b = if v.channel != 0 { crate::proxy::answer_room(s, v.channel, m, n.at)? } else { room(s, n.at + 16) };
             if b == 0 { e = 14; } else { if n.at != 0 { s.give(b, n.data, n.at)?; } put_word(s, m_buffer(s, m), b)?; s.w32(m_length(s, m), n.at)?; }
         }
+        if e != 0 { take_back(s, &n)?; }
     }
     // The memory of the arguments, whatever became of them.
     n.mode = WIPE;
@@ -998,7 +1208,7 @@ fn serve<S: Sys>(s: &S, m: u64) -> Result<u64, Fault> {
         if marks & P_RETURN != 0 { continue; }
         if marks & P_MUST_FREE != 0 { argument_out(s, &mut n, marks, slot, t)?; n.error = 0; }
         let code = s.r8(t)?;
-        let own = marks & P_SIMPLE_REF != 0 || !(is_pointer(code) && code != 0x11 && marks & P_BASE == 0) && !in_slot(s, &mut n, marks, t)?;
+        let own = marks & P_SIMPLE_REF != 0 || !(may_miss(code) && marks & P_BASE == 0) && !in_slot(s, &mut n, marks, t)?;
         n.error = 0;
         if own && word(s, slot)? != 0 { release_memory(s, &n, word(s, slot)?)?; }
     }

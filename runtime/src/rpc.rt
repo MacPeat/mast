@@ -293,16 +293,16 @@ fn take<S: Sys>(s: &S, h: u64, at: u64, size: u64) -> bool {
     while done < size { match crate::named_pipe::read(s, o, at + done, size - done) { Ok(0) => return false, Ok(n) => done += n, Err(_) => return false } }
     true
 }
-const REQUEST: u64 = 0;
-const RESPONSE: u64 = 2;
-const FAULT: u64 = 3;
+pub const REQUEST: u64 = 0;
+pub const RESPONSE: u64 = 2;
+pub const FAULT: u64 = 3;
 const BIND: u64 = 11;
 const BIND_ACK: u64 = 12;
 const BIND_NAK: u64 = 13;
 const ALTER: u64 = 14;
 const ALTER_ACK: u64 = 15;
 /// The largest message, and how much of a call goes into one.
-const LARGEST: u64 = 5840;
+pub const LARGEST: u64 = 5840;
 const PIECE: u64 = 5800;
 const MOST_DATA: u64 = 0x40000000;
 /// The head of a message: version 5.0, its kind and flags, little-endian data, its length and the call's number.
@@ -312,16 +312,16 @@ fn head(at: u64, kind: u64, flags: u64, size: u64, call: u64) {
     poke16(at + 10, 0);
     poke32(at + 12, call);
 }
-/// Reads a message to room of LARGEST bytes: its length, or 0.
-fn message<S: Sys>(s: &S, h: u64, at: u64) -> u64 {
-    if !take(s, h, at, 16) { return 0; }
+/// Reads a message to room of LARGEST bytes, of which `have` are there: its length, or 0.
+pub fn message<S: Sys>(s: &S, h: u64, at: u64, have: u64) -> u64 {
+    if !take(s, h, at + have, 16 - have) { return 0; }
     let size = peek16(at + 8);
     if peek8(at) != 5 || peek8(at + 4) != 0x10 || size < 16 || size > LARGEST || !take(s, h, at + 16, size - 16) { return 0; }
     size
 }
 /// Sends a call's or answer's data in as many messages as they need. A request has the operation's number and, for
 /// flag 0x80, its object after its own head.
-fn send_data<S: Sys>(s: &S, h: u64, kind: u64, call: u64, operation: u64, object: (u64, u64), data: u64, size: u64) -> bool {
+pub fn send_data<S: Sys>(s: &S, h: u64, kind: u64, call: u64, operation: u64, object: (u64, u64), data: u64, size: u64) -> bool {
     let b = keep(LARGEST);
     let has = kind == REQUEST && object != (0, 0);
     let start = if has { 40 } else { 24 };
@@ -341,9 +341,18 @@ fn send_data<S: Sys>(s: &S, h: u64, kind: u64, call: u64, operation: u64, object
     give_back(b);
     good
 }
+/// Says that a call failed.
+pub fn send_fault<S: Sys>(s: &S, h: u64, call: u64, status: u64) -> bool {
+    let b = keep(32);
+    head(b, FAULT, 3, 32, call);
+    poke32(b + 24, status);
+    let good = send(s, h, b, 32);
+    give_back(b);
+    good
+}
 /// The data of a call or answer whose first message is at `b`: in the runtime's memory, and how much. None if the
 /// connection failed.
-fn gather<S: Sys>(s: &S, h: u64, b: u64) -> Option<(u64, u64)> {
+pub fn gather<S: Sys>(s: &S, h: u64, b: u64) -> Option<(u64, u64)> {
     let (kind, call) = (peek8(b + 2), peek32(b + 12));
     let mut space = 0x4000u64;
     let mut data = keep(space);
@@ -365,7 +374,7 @@ fn gather<S: Sys>(s: &S, h: u64, b: u64) -> Option<(u64, u64)> {
         copy(data + have, b + start, n);
         have += n;
         if peek8(b + 3) & 2 != 0 { return Some((data, have)); }
-        if message(s, h, b) == 0 || peek8(b + 2) != kind || peek32(b + 12) != call { give_back(data); return None; }
+        if message(s, h, b, 0) == 0 || peek8(b + 2) != kind || peek32(b + 12) != call { give_back(data); return None; }
     }
 }
 
@@ -402,7 +411,7 @@ fn connect<S: Sys>(s: &S, b: u64, spec: u64) -> Result<Result<u64, u64>, Fault> 
     let mut e = PROTOCOL_ERROR;
     if !send(s, h, m, 72) { e = CALL_FAILED_DNE; }
     else {
-        let size = message(s, h, m);
+        let size = message(s, h, m, 0);
         if size == 0 { e = CALL_FAILED_DNE; }
         else if peek8(m + 2) == BIND_ACK && size >= 28 {
             // The results come after the second address, at a multiple of 4.
@@ -440,7 +449,7 @@ pub fn call<S: Sys>(s: &S, h: u64, spec: u64, operation: u64, data: u64, size: u
     }
     if !sent { crate::object::close(s, p); return Ok(Err(CALL_FAILED_DNE)); }
     let m = keep(LARGEST);
-    let n = message(s, p, m);
+    let n = message(s, p, m, 0);
     let r = if n < 24 || peek32(m + 12) != number & 0xFFFFFFFF { Err(CALL_FAILED) }
         else if peek8(m + 2) == FAULT { Err(if n < 28 { CALL_FAILED } else { status_of(peek32(m + 24)) }) }
         else if peek8(m + 2) != RESPONSE { Err(PROTOCOL_ERROR) }
@@ -522,7 +531,7 @@ pub fn MastRpc_Serve<S: Sys>(s: &S, h: u64) -> Answer {
     poke(b + B_PROTOCOL, 1);
     s.set_t(OLE_CALL, b);
     loop {
-        let size = message(s, h, m);
+        let size = message(s, h, m, 0);
         if size == 0 { break; }
         let kind = peek8(m + 2);
         if kind == BIND || kind == ALTER {
@@ -568,12 +577,7 @@ pub fn MastRpc_Serve<S: Sys>(s: &S, h: u64) -> Answer {
         let i = if c == 0 { 0 } else { interface(s, (peek(c), peek(c + 8)), peek(c + 16), Some(object))? };
         let status = if i == 0 { 0x1C010003 } else { run(s, h, b, i, call, operation, data, n)? };
         give_back(data);
-        if status != 0 {
-            crate::own::fill(m, 0, 32);
-            head(m, FAULT, 3, 32, call);
-            poke32(m + 24, status);
-            if !send(s, h, m, 32) { break; }
-        }
+        if status != 0 && !send_fault(s, h, call, status) { break; }
         s.set_t(crate::own::SCRATCH, mark);
     }
     s.set_t(OLE_CALL, 0);
