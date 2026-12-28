@@ -864,12 +864,19 @@ static void quit_it(bool stuck) {
     printf("quit: asked %d, told %d\n", quit_asked, quit_told);
     CHECK(over && quit_asked == 1 && quit_told == 1);
 }
+// Quit should give a program time to finish even after it has destroyed its last window.
+static void finish() {
+    HWND w = window(plain);
+    SetWindowTextW(w, L"Input ready");
+    pump(7000);
+    CHECK(!IsWindow(w));
+}
 static void quit() { quit_it(false); }
 static void stuck() { quit_it(true); }
 
 int main(int count, char **a) {
     static const struct { const char *name; void (*run)(); } all[] = { { "xinput", xinput }, { "controllers", controllers }, { "dinput", dinput }, { "rawinput", rawinput }, { "hid", hid_device }, { "devices", devices }, { "olddinput", olddinput },
-        { "forces", forces }, { "actions", actions }, { "pointer", pointer }, { "quit", quit }, { "stuck", stuck } };
+        { "forces", forces }, { "actions", actions }, { "pointer", pointer }, { "quit", quit }, { "finish", finish }, { "stuck", stuck } };
     if (count < 3) return 2;
     if (!strcmp(a[1], "opens")) return !opens(std::wstring(a[2], a[2] + strlen(a[2])).c_str());
     pads = std::string(a[2]) + "\\pads";
