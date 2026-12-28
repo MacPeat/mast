@@ -767,6 +767,8 @@ fn value_information<S: Sys>(s: &S, v: u64, class: u64, to: u64, size: u64, got:
     deliver(s, &b, fixed, to, size, got)
 }
 pub fn NtQueryValueKey<S: Sys>(s: &S, handle: u64, name: u64, class: u64, to: u64, size: u64, got: u64) -> Answer {
+    // The two Align64 forms want a buffer on a multiple of 8.
+    if matches!(class & 0xFFFFFFFF, 3 | 4) && to & 7 != 0 { return Ok(DATATYPE_MISALIGNMENT); }
     let k = match registry::behind(s, handle, registry::MAY_QUERY) { Ok(k) => k, Err(e) => return Ok(e) };
     match registry::get(k, s.unicode(name)?) { Ok(v) => value_information(s, v, class, to, size, got), Err(e) => Ok(e) }
 }

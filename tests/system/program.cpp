@@ -1036,6 +1036,7 @@ static void registry() {
         IS(info[0], REG_DWORD); IS(info[1], 4); IS(info[2], 0);
         IS(pNtQueryValueKey(k, &name, 4, info, 12, &used), 0); IS(info[2], two);
         IS(pNtQueryValueKey(k, &name, 3, info, sizeof info, &used), 0);
+        IS((DWORD)pNtQueryValueKey(k, &name, 3, info + 1, 40, &used), 0x80000002); IS((DWORD)pNtQueryValueKey(k, &name, 4, info + 1, 40, &used), 0x80000002);
         IS(used, 36); IS(info[1], REG_DWORD); IS(info[2], 32); IS(info[4], 6); IS(info[8], two);
     }
     FROM("ntdll.dll", LONG, NtEnumerateValueKey, (HANDLE, ULONG, ULONG, void *, ULONG, ULONG *)) {
