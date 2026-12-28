@@ -739,6 +739,14 @@ impl T {
             i = i.wrapping_add(1);
         }
     }
+    /// A way that comes back into the block has used the registers that the routines of `x86_wide` and the templates change: what was
+    /// stored from one of them isn't in it any more if the way was taken.
+    fn used_by_way(&mut self) {
+        let mut h = 12u64;
+        while h < 18 { self.not_kept(h); h = h.wrapping_add(1); }
+        self.not_kept(A);
+        self.not_kept(B);
+    }
     /// What a load or store leaves of `kept`.
     fn kept_through(&mut self, word: u64) {
         // One from the code, and those of the thread's record and the table of pages, aren't the program's.
@@ -953,6 +961,7 @@ impl T {
             self.values[i as usize] = what | (a << 16) | (b << 24) | (d << 40);
             i = i.wrapping_add(1);
         }
+        if from < self.stubs { self.used_by_way(); }
     }
     pub fn slow_zero(&mut self, t: u64, nonzero: bool, rip: u64) { self.to_stub(branch_zero(0, 0, t, nonzero), rip, EXIT_INTERPRET); }
 

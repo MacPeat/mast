@@ -47,6 +47,9 @@ python3 "$here/blocks.py" 1 1 shuffles > "$out/shuffles.txt"
 MAST_NO_AFP=1 EACH=50 "$out/blocks" < "$out/each.txt"
 # Numbers from the ends of what its templates take, which have a way of their own there.
 MAST_NO_AFP=1 EDGES=60 EACH=50 "$out/blocks" < "$out/each.txt"
+# Those ways use registers of the block's, so what it keeps in registers, such as where a function goes back to, has to be right after them.
+MAST_NO_AFP=1 EDGES=60 "$out/blocks" < "$out/within.txt"
+MAST_NO_AFP=1 EDGES=60 "$out/blocks" < "$out/kept.txt"
 # x87 in the form for numbers that aren't doubles, which otherwise only comes after a while.
 WIDE=1 "$out/blocks" < "$out/blocks.txt"
 WIDE=1 AHEAD=1 MOVED=1 "$out/blocks" < "$out/blocks.txt"
