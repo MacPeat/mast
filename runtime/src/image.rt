@@ -139,9 +139,32 @@ const GAME_LIBRARIES: [&[u8]; 19] = [
     b"opengl32.dll", b"vulkan-1.dll", b"xinput1_3.dll", b"xinput1_4.dll", b"xinput9_1_0.dll", b"dinput8.dll", b"dinput.dll",
     b"unityplayer.dll", b"steam_api64.dll", b"sdl2.dll", b"glfw3.dll",
 ];
-/// Whether a program is taken for a game: by what it draws and plays with. Those run in mast-host-game, which macOS has
-/// a Game Mode for.
-pub fn is_game<S: Sys>(s: &S, file: u64) -> bool { imports_any(s, file, &GAME_LIBRARIES, 1, 20, 12) || imports_any(s, file, &GAME_LIBRARIES, 13, 32, 4) }
+/// Whether a program is taken for a game: by what it draws and plays with, or by where it is. Those run in mast-host-game, which macOS has
+/// a Game Mode for, and whose threads come before other work.
+pub fn is_game<S: Sys>(s: &S, file: u64) -> bool {
+    imports_any(s, file, &GAME_LIBRARIES, 1, 20, 12) || imports_any(s, file, &GAME_LIBRARIES, 13, 32, 4) || is_steams(s, file)
+}
+/// Whether it is a program with windows among those that Steam has installed. A game's own program may do no more than load the DLL that
+/// draws, as Source 2's do, and imports nothing that says so.
+fn is_steams<S: Sys>(s: &S, file: u64) -> bool {
+    match pe::read_headers(s, file) { Ok((h, _)) => if h.subsystem != 2 { return false; }, Err(_) => return false }
+    let Ok(path) = s.path_of(file) else { return false; };
+    let mut i = 0usize;
+    while i < crate::choices::SETUPS.len() { if path_has(path, crate::choices::SETUPS[i]) { return false; } i += 1; }
+    path_has(path, b"/steamapps/common/")
+}
+/// Whether a path of the Mac's has this part, in capitals or not.
+fn path_has(path: u64, part: &[u8]) -> bool {
+    let small = |c: u64| if c >= 65 && c <= 90 { c + 32 } else { c };
+    let mut at = path;
+    while peek8(at) != 0 {
+        let mut k = 0usize;
+        while k < part.len() && small(peek8(at + k as u64)) == small(part[k] as u64) { k += 1; }
+        if k == part.len() { return true; }
+        at += 1;
+    }
+    false
+}
 /// Whether the program draws with Direct3D 10 and with nothing newer. Its DXGI has to be of the bridge that has that too.
 pub fn is_older<S: Sys>(s: &S, file: u64) -> bool {
     let (ten, newer): ([&[u8]; 3], [&[u8]; 2]) = ([b"d3d10.dll", b"d3d10_1.dll", b"d3d10core.dll"], [b"d3d11.dll", b"d3d12.dll"]);

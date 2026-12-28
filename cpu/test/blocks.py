@@ -732,6 +732,10 @@ def vex_forms():
         if name != "GATHER":
             o, _, digit = o.partition("/")
             forms.append((int(m), int(p), flags, w, kind, int(o, 16), int(digit) if digit else None, "imm=1" in fields))
+    # FMA, which `../tables.py` counts out: packed ones, and from 0x99 on every second one of a single number.
+    for o in range(0x96, 0xC0):
+        if o & 15 >= 6:
+            forms.append((2, 1, "iN" if o & 15 >= 9 and o & 1 else "xN", "W", "-", o, None, False))
     return forms
 
 

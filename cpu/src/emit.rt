@@ -557,6 +557,8 @@ pub fn v_least(size: u64, d: u64, n: u64) -> u64 { 0x6E31A800 | (size << 22) | (
 /// movi and mvni of words: 0x80000000 and 0x7FFFFFFF in each. fmov of 1.0 to each word, and to a scalar.
 pub fn v_least_words(d: u64) -> u64 { 0x4F046400 | d }
 pub fn v_greatest_words(d: u64) -> u64 { 0x6F046400 | d }
+/// `value`, a byte, at the top of each of the four words of `d`.
+pub fn v_top_bytes(d: u64, value: u64) -> u64 { 0x4F006400 | (((value >> 5) & 7) << 16) | ((value & 31) << 5) | d }
 pub fn v_ones(d: u64) -> u64 { 0x4F03F600 | d }
 pub fn fp_one(d: u64) -> u64 { 0x1E2E1000 | d }
 /// adr: the address of `to`, from the instruction at `at`, within a megabyte.

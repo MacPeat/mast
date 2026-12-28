@@ -1554,6 +1554,243 @@ Lwide_deposit:
     lsr x6, x6, x15
     cbnz x7, 1b
 2:  ret
+    // SSE's arithmetic on the numbers that the templates don't take themselves, on a processor without FEAT_AFP: a denormal
+    // operand, a NaN or an infinity, and those near the least normal number, see `odd` in `src/translate.rt`. The operands are in
+    // v24 and v25, all lanes of them, and the result comes in v24. As above x12 to x15 and x30 are free, and v26 to v28, v30 and v31;
+    // the flags stay. FPCR is 0, and MXCSR masks all and rounds to the nearest. Where x12 isn't 0 then, nothing is raised, and the
+    // interpreter runs the instruction: a result that rounds up to the least normal number, of which only x86 says that it was tiny.
+
+    // Ones in the lanes of `d` where `n` is a denormal. v31 changes.
+.macro TINY d, n, T, E
+    shl \d\().\T, \n\().\T, #1
+    ushr v31.\T, \d\().\T, #\E
+    cmeq v31.\T, v31.\T, #0
+    cmtst \d\().\T, \d\().\T, \d\().\T
+    and \d\().16b, \d\().16b, v31.16b
+.endm
+    // All but the sign of `n` made 0 in the lanes of `m`, which changes.
+.macro DROP n, m, T
+    ushr \m\().\T, \m\().\T, #1
+    bic \n\().16b, \n\().16b, \m\().16b
+.endm
+    // Not 0 if any bit of `v` is set.
+.macro ANY x, v
+    umaxp v31.4s, \v\().4s, \v\().4s
+    fmov \x, d31
+.endm
+    // Only bit `at` of each lane, which has `last` as its last.
+.macro ONE_BIT d, T, last, at
+    movi \d\().16b, #0xFF
+    shl \d\().\T, \d\().\T, #\last
+    ushr \d\().\T, \d\().\T, #(\last - \at)
+.endm
+    // x86's NaN in the lanes of v24 that aren't numbers, which v27 has zeros for: the first operand in v30 if it is one, or the
+    // second in v25, made quiet, or else the one that stands for no result. v28 and v31 change.
+.macro NANS T, last, quiet
+    movi v31.16b, #0xFF
+    shl v31.\T, v31.\T, #\quiet
+    fcmeq v28.\T, v25.\T, v25.\T
+    bif v31.16b, v25.16b, v28.16b
+    fcmeq v28.\T, v30.\T, v30.\T
+    bif v31.16b, v30.16b, v28.16b
+    bif v24.16b, v31.16b, v27.16b
+    ONE_BIT v31, \T, \last, \quiet
+    bic v31.16b, v31.16b, v27.16b
+    orr v24.16b, v24.16b, v31.16b
+.endm
+    // The end of a routine with a result in v24 of lanes like `T`, whose MXCSR is in x13: tiny results, where `near` says that one
+    // can round up to the least normal number. x15 is FPSR from before, and `again` the operation once more, to v31.
+.macro SMALL T, E, last, near, again:vararg
+    TINY v26, v24, \T, \E
+.if \near
+    ONE_BIT v27, \T, \last, \E
+    shl v28.\T, v24.\T, #1
+    cmeq v27.\T, v27.\T, v28.\T
+    ANY x14, v27
+    cbnz x14, 5f
+.endif
+4:  ANY x14, v26
+    cbz x14, 6f
+    tbz x13, #15, 6f
+    DROP v24, v26, \T
+    orr x13, x13, #0x30
+    str x13, [x28, #0xA0]
+6:  mov x12, #0
+    ret
+.if \near
+    // An exact one is as it is.
+5:  msr fpsr, xzr
+    \again
+    mrs x14, fpsr
+    tbnz x14, #4, 7f
+    orr x15, x15, x14
+    msr fpsr, x15
+    b 4b
+7:  msr fpsr, x15
+    mov x12, #1
+    ret
+.endif
+.endm
+
+.macro ODD name, op, T, E, last, quiet, near, divides, root
+\name:
+    ldr x13, [x28, #0xA0]
+    TINY v26, v24, \T, \E
+    TINY v27, v25, \T, \E
+    tbz x13, #6, 1f
+    DROP v24, v26, \T
+    DROP v25, v27, \T
+    movi v26.2d, #0
+    movi v27.2d, #0
+1:  orr v26.16b, v26.16b, v27.16b
+    mrs x15, fpsr
+    mov v30.16b, v24.16b
+.if \root
+    \op v24.\T, v25.\T
+.else
+    \op v24.\T, v30.\T, v25.\T
+.endif
+    // A denormal is told of unless there is no result, or that of a division by 0.
+    fcmeq v27.\T, v24.\T, v24.\T
+    and v26.16b, v26.16b, v27.16b
+.if \divides
+    fcmeq v28.\T, v25.\T, #0.0
+    bic v26.16b, v26.16b, v28.16b
+.endif
+    ANY x14, v26
+    cbz x14, 2f
+    orr x13, x13, #2
+    str x13, [x28, #0xA0]
+2:  mvn v28.16b, v27.16b
+    ANY x14, v28
+    cbz x14, 3f
+    NANS \T, \last, \quiet
+3:  SMALL \T, \E, \last, \near, \op v31.\T, v30.\T, v25.\T
+.endm
+    ODD Lodd_add_s, fadd, 4s, 24, 31, 22, 0, 0, 0
+    ODD Lodd_add_d, fadd, 2d, 53, 63, 51, 0, 0, 0
+    ODD Lodd_subtract_s, fsub, 4s, 24, 31, 22, 0, 0, 0
+    ODD Lodd_subtract_d, fsub, 2d, 53, 63, 51, 0, 0, 0
+    ODD Lodd_multiply_s, fmul, 4s, 24, 31, 22, 1, 0, 0
+    ODD Lodd_multiply_d, fmul, 2d, 53, 63, 51, 1, 0, 0
+    ODD Lodd_divide_s, fdiv, 4s, 24, 31, 22, 1, 1, 0
+    ODD Lodd_divide_d, fdiv, 2d, 53, 63, 51, 1, 1, 0
+    ODD Lodd_root_s, fsqrt, 4s, 24, 31, 22, 0, 0, 1
+    ODD Lodd_root_d, fsqrt, 2d, 53, 63, 51, 0, 0, 1
+
+    // The operands alone, as what only reads them has them: denormals as 0, or told of where neither is a NaN.
+.macro ODD_READ name, T, E, tells
+\name:
+    ldr x13, [x28, #0xA0]
+    TINY v26, v24, \T, \E
+    TINY v27, v25, \T, \E
+    tbz x13, #6, 1f
+    DROP v24, v26, \T
+    DROP v25, v27, \T
+    ret
+1:
+.if \tells
+    orr v26.16b, v26.16b, v27.16b
+    fcmeq v27.\T, v24.\T, v24.\T
+    fcmeq v28.\T, v25.\T, v25.\T
+    and v26.16b, v26.16b, v27.16b
+    and v26.16b, v26.16b, v28.16b
+    ANY x14, v26
+    cbz x14, 2f
+    orr x13, x13, #2
+    str x13, [x28, #0xA0]
+2:
+.endif
+    ret
+.endm
+    ODD_READ Lodd_read_s, 4s, 24, 1
+    ODD_READ Lodd_read_d, 2d, 53, 1
+    ODD_READ Lodd_zero_s, 4s, 24, 0
+    ODD_READ Lodd_zero_d, 2d, 53, 0
+
+    // The two doubles in v25 as floats, with zeros above them.
+Lodd_narrow:
+    ldr x13, [x28, #0xA0]
+    TINY v26, v25, 2d, 53
+    tbz x13, #6, 1f
+    DROP v25, v26, 2d
+    movi v26.2d, #0
+1:  mrs x15, fpsr
+    fcvtn v24.2s, v25.2d
+    ANY x14, v26
+    cbz x14, 3f
+    orr x13, x13, #2
+    str x13, [x28, #0xA0]
+3:  SMALL 4s, 24, 31, 1, fcvtn v31.2s, v25.2d
+
+    // rcpps and rsqrtps of v25. They raise nothing, and take and give 0 for denormals whatever MXCSR says.
+.macro ODD_ESTIMATE name, root
+\name:
+    mrs x15, fpsr
+    mov x14, #0x1000000
+    msr fpcr, x14
+    fmov v26.4s, #1.0
+.if \root
+    fsqrt v24.4s, v25.4s
+    fdiv v24.4s, v26.4s, v24.4s
+.else
+    fdiv v24.4s, v26.4s, v25.4s
+.endif
+    msr fpcr, xzr
+    mov v30.16b, v25.16b
+    fcmeq v27.4s, v24.4s, v24.4s
+    NANS 4s, 31, 22
+    msr fpsr, x15
+    // 12 bits of what is a number.
+    shl v26.4s, v24.4s, #1
+    movi v28.4s, #0xFF, lsl #24
+    cmhs v28.4s, v26.4s, v28.4s
+    srshr v26.4s, v24.4s, #11
+    shl v26.4s, v26.4s, #11
+    bif v24.16b, v26.16b, v28.16b
+    ret
+.endm
+    ODD_ESTIMATE Lodd_reciprocal, 0
+    ODD_ESTIMATE Lodd_reciprocal_root, 1
+
+    // v24 × v25 + v28, whose signs are turned already. NaNs are the interpreter's, which knows them as they were.
+.macro ODD_FUSED name, T, E, last
+\name:
+    ldr x13, [x28, #0xA0]
+    TINY v26, v24, \T, \E
+    TINY v27, v25, \T, \E
+    TINY v30, v28, \T, \E
+    tbz x13, #6, 1f
+    DROP v24, v26, \T
+    DROP v25, v27, \T
+    DROP v28, v30, \T
+    movi v26.2d, #0
+    b 2f
+1:  orr v26.16b, v26.16b, v27.16b
+    orr v26.16b, v26.16b, v30.16b
+2:  mrs x15, fpsr
+    mov v30.16b, v28.16b
+    fmla v30.\T, v24.\T, v25.\T
+    fcmeq v27.\T, v30.\T, v30.\T
+    mvn v27.16b, v27.16b
+    ONE_BIT v31, \T, \last, \E
+    shl v28.\T, v30.\T, #1
+    cmeq v28.\T, v28.\T, v31.\T
+    orr v27.16b, v27.16b, v28.16b
+    ANY x14, v27
+    cbnz x14, 7f
+    mov v24.16b, v30.16b
+    ANY x14, v26
+    cbz x14, 3f
+    orr x13, x13, #2
+    str x13, [x28, #0xA0]
+3:  SMALL \T, \E, \last, 0
+7:  msr fpsr, x15
+    mov x12, #1
+    ret
+.endm
+    ODD_FUSED Lodd_fused_s, 4s, 24, 31
+    ODD_FUSED Lodd_fused_d, 2d, 53, 63
 Lwide_end:
 
 .p2align 3
@@ -1564,7 +1801,13 @@ _x86_wide_table:
     .long Lwide_compare - _x86_wide, Lwide_compare_q - _x86_wide
     .long Lwide_float - _x86_wide, Lwide_double - _x86_wide, Lwide_whole - _x86_wide
     .long Lwide_take - _x86_wide, Lwide_give - _x86_wide, Lwide_root - _x86_wide
-    .long Lwide_gather - _x86_wide, Lwide_deposit - _x86_wide, Lwide_end - _x86_wide
+    .long Lwide_gather - _x86_wide, Lwide_deposit - _x86_wide
+    .long Lodd_add_s - _x86_wide, Lodd_add_d - _x86_wide, Lodd_subtract_s - _x86_wide, Lodd_subtract_d - _x86_wide
+    .long Lodd_multiply_s - _x86_wide, Lodd_multiply_d - _x86_wide, Lodd_divide_s - _x86_wide, Lodd_divide_d - _x86_wide
+    .long Lodd_root_s - _x86_wide, Lodd_root_d - _x86_wide, Lodd_read_s - _x86_wide, Lodd_read_d - _x86_wide
+    .long Lodd_zero_s - _x86_wide, Lodd_zero_d - _x86_wide, Lodd_narrow - _x86_wide, Lodd_reciprocal - _x86_wide
+    .long Lodd_reciprocal_root - _x86_wide, Lodd_fused_s - _x86_wide, Lodd_fused_d - _x86_wide
+    .long Lwide_end - _x86_wide
 .p2align 2
 
 // x86_host_wide(): the routines, and x86_host_wide_at(i): where the one of number `i` starts, or their end.

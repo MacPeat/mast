@@ -266,6 +266,8 @@ fn run(s: &Mac, path: Wide, program: u64, work: bool, arguments: u64, count: u64
     if mixed && crate::ec::refusal(s).len() != 0 { give_up(s, b"this program can't be run: ", program, crate::ec::refusal(s), INVALID_IMAGE_FORMAT); }
     if h.library { give_up(s, b"this is a DLL, and not a program: ", program, b"", INVALID_IMAGE_FORMAT); }
     if narrow { crate::narrow_process::begin(s, if h.large { 0xFFFF0000 } else { 0x7FFE0000 }); }
+    // CPUID names them from the first instruction on, and not only once something reads KUSER_SHARED_DATA.
+    s.tell_processors(s.processors());
     if s.arm() {
         vm::shared(s);
         process::clocks(s);

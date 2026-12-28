@@ -335,7 +335,11 @@ is shared in the same way. `MAST_OWN_IMAGES` gives each process its own. `runtim
 - **x87.** Its results are exact to the last bit, in all three precisions. Numbers that are doubles are computed by the
   processor's own arithmetic, others of 80 bits by [short routines on whole numbers](#x87). Sines, logarithms and the
   like are software.
-- **SSE's rounding and exceptions.** Scalar operations check MXCSR and each operand for zeros, denormals and NaNs before the arm64 instruction, since the two differ there.
+- **SSE's rounding and exceptions.** On M3 and later the processor is set to x86's rules, and any number goes. On M1 and M2 the code
+  looks at MXCSR and at each operand before the arm64 instruction. Denormals, NaNs, infinities and numbers whose result may be
+  denormal take a detour at the end of the block: a routine in `cpu/host.s` gives x86's result and flags for all lanes at once,
+  and the code goes on after the instruction. Only other rounding modes, exceptions that aren't masked, and results that round up to the
+  least normal number are the interpreter's, which takes a hundred times as long.
 
 ### x87
 
@@ -778,7 +782,8 @@ the newest one waits for the main thread (`present` in `host/ui.m`). So a progra
 In full screen, or with raw input, Command is a key like another. Elsewhere Command with C, V, X, Z, A, S or Y is Control's.
 
 A program that imports a graphics or controller API runs in `mast-host-game.app`, which declares itself a game, so that
-macOS can turn Game Mode on.
+macOS can turn Game Mode on. So does one with windows below Steam's `steamapps/common`, as some games' own programs only load the DLL
+that draws. Setups in `Steamworks Shared`, `_CommonRedist` and `_Redist` aren't games.
 
 A ramp of `SetDeviceGammaRamp` is the display's while the program is in front in full screen. `RegisterPowerSettingNotification` sends
 the value a setting has now; later changes aren't told. `tests/gui/dock.c`.

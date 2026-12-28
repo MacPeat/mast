@@ -6,6 +6,7 @@
 // `blocks.py` gave one instruction a line, each line runs N times with other numbers, and it says which instructions
 // no template ever did; with COUNTS, for each how often its template did it and how often it left it. With NARROW the
 // lines are 32-bit code, whose memory is where `low.h` has it: with APART the translator knows that and goes there by itself.
+// EDGES is how many registers of a hundred have numbers from the ends of what the templates take, SEED other numbers.
 // BITS is how many bits the host's addresses have, for a table of plain pages that isn't at their end.
 
 #include <stdio.h>
@@ -31,6 +32,8 @@ uint64_t x86_counts(void);
 
 static uint64_t pages[0x8000];
 static uint8_t part[0x100000];
+// Of a hundred registers, how many `edges` fills.
+static int edge = 6;
 
 // A number for a lane of 64 bits: random bits, or a double or two floats that arithmetic meets, among them the
 // edges of what the translator's templates take, NaNs, infinities and denormals.
@@ -58,9 +61,29 @@ static uint64_t lane(void) {
     return u;
 }
 
+// 16 bytes of floats or doubles with exponents at the ends of what the templates take, and such that products and quotients of two of
+// them are the least normal numbers and those around them, with fractions that round up or not at all.
+static void edges(uint8_t *to) {
+    static const int exponents[] = {0, 0, 1, 1, 2, 23, 24, 25, 26, 54, 62, 63, 63, 64, 64, 65, 66, 67, 68, 126, 127, 127, 128, 128, 187, 188, 191, 253, 254, 255};
+    int count = sizeof exponents / sizeof exponents[0], both = rand() % 2, doubles = rand() % 3 == 0;
+    for (int i = 0; i < (doubles ? 2 : 4); i++) {
+        int e = exponents[both ? rand() % count : 10 + rand() % 9], k = rand() % 6;
+        uint64_t some = ((uint64_t)rand() << 31 ^ (uint64_t)rand()) & 0xFFFFFFFFFFFFFull, sign = rand() % 2;
+        if (doubles) {
+            static const int far[] = {0, 1, 2, 53, 54, 55, 511, 511, 512, 512, 510, 1022, 1023, 1024, 2045, 2046, 2047, 523, 1523, 623};
+            e = both ? far[rand() % 20] : 510 + rand() % 3;
+        }
+        uint64_t whole = doubles ? 0xFFFFFFFFFFFFFull : 0x7FFFFF;
+        uint64_t f = k == 0 ? 0 : k == 1 ? whole : k == 2 ? whole - (uint64_t)(rand() % 4) : k == 3 ? (uint64_t)(rand() % 4) : some & whole;
+        if (doubles) { uint64_t v = sign << 63 | (uint64_t)e << 52 | f; memcpy(to + 8 * i, &v, 8); }
+        else { uint32_t v = (uint32_t)(sign << 31 | (uint64_t)e << 23 | f); memcpy(to + 4 * i, &v, 4); }
+    }
+}
+
 // 16 bytes: two such lanes, or floats or doubles that every template takes, or such floats but for one, or numbers
 // near where a conversion to 32 bits ends.
 static void wide(uint8_t *to) {
+    if (rand() % 100 < edge) { edges(to); return; }
     static const uint32_t special[] = {0, 0x80000000, 1, 0x80000001, 0x007FFFFF, 0x00800000, 0x80800000, 0x7F7FFFFF, 0xFF7FFFFF,
         0x7F800000, 0xFF800000, 0x7F800001, 0xFFA00000, 0x7FC00000, 0xFFC12345, 0x4F000000, 0xCF000000, 0x4EFFFFFF, 0xCF000001,
         0x5F000000, 0x3F000000, 0xBF000000, 0x3FC00000, 0x40200000, 0x4B000001, 0x3EFFFFFF, 0x7E800000, 0x7E000000, 0x0C800000, 0x0C000000};
@@ -185,6 +208,7 @@ int main(void) {
     long loaded = 0;
     // WIDE has every instruction of x87 translated in the form for numbers that aren't doubles.
     extern uint64_t x86_wide_from(uint64_t all);
+    if (getenv("EDGES")) edge = atoi(getenv("EDGES"));
     if (getenv("WIDE")) x86_wide_from(1), all_wide = 1;
     if (getenv("NARROW")) {
         open_low_memory();
@@ -208,7 +232,7 @@ int main(void) {
     _Alignas(16) static uint64_t one[0x280], two[0x280];
     static uint8_t data[BYTES], after[BYTES], vectors[0x100];
     long alike = 0, differ = 0, n = 0, loose = 0, endless = 0;
-    srand(7);
+    srand(getenv("SEED") ? (unsigned)atoi(getenv("SEED")) : 7);
     // EACH's lines run again, with other numbers.
     while (left-- > 0 || (left = each - 1, fgets(line, sizeof line, stdin))) {
         uint8_t code[4096];

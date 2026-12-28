@@ -21,7 +21,7 @@ parts=("$@")
 [ $# != 0 ] || parts=(power sleeps atoms contexts resources volumes memory process texts paths pool crypto trustees services credentials registry adapters images shell network windows drawing sections selections icons regions capabilities glyphs old_metafiles dde barriers shown small processors sets messages settings)
 failed=0
 for name in "${parts[@]}"; do
-  [ "$name" != sdl ] && [ "$name" != controls ] && [ "$name" != zones ] && [ "$name" != remap ] && [ "$name" != exports ] && [ "$name" != hive ] && [ "$name" != roots ] || continue
+  [ "$name" != sdl ] && [ "$name" != controls ] && [ "$name" != zones ] && [ "$name" != remap ] && [ "$name" != exports ] && [ "$name" != hive ] && [ "$name" != roots ] && [ "$name" != games ] || continue
   echo "$name"
   [ "$name" != sleeps ] || export MAST_POWER_EVENTS="4 18 7 10"      # as if the Mac slept, woke, and lost its mains
   if timeout 60 "$mast" run "$out/program.exe" "$name" . | tee "$out/$name.txt" && grep -q "^$name: done, 0 failed" "$out/$name.txt"; then echo "  ok"; else echo "  FAILED"; failed=$((failed + 1)); fi
@@ -62,6 +62,33 @@ if [ $# = 0 ] || [[ " $* " = *" roots "* ]]; then
   echo "$all, from the file $file, late $late"
   read -r n again sum <<< "$all"
   if [ "${n:-0}" -gt 20 ] && [ "$all" = "$n $n $sum" ] && [ "$file" = "$all" ] && [ "$late" = "0 $n $sum" ] && grep -q "its file has $n" "$out/roots.txt"; then echo "  ok"; else echo "  FAILED"; failed=$((failed + 1)); fi
+fi
+if [ $# = 0 ] || [[ " $* " = *" games "* ]]; then
+  echo games
+  # Which mast-host runs a program with windows that imports nothing of a game's: by where it is, and also when another program starts it.
+  own="$out/games/Library/SteamApps/common" bad=0 rosetta=
+  [ "$(lipo -archs "$mast")" != x86_64 ] || rosetta=-DROSETTA      # Rosetta answers CPUID itself there, with one processor
+  mkdir -p "$own/Game/bin/win64" "$own/Steamworks Shared/Setup" "$out/games/Other/Game"
+  ${KIND:-x86_64}-w64-mingw32-gcc -s -O1 -Wall -static -mwindows $rosetta "$here/games.c" -o "$own/Game/bin/win64/game.exe"
+  cp "$own/Game/bin/win64/game.exe" "$own/Steamworks Shared/Setup/setup.exe"
+  cp "$own/Game/bin/win64/game.exe" "$out/games/Other/Game/other.exe"
+  ${KIND:-x86_64}-w64-mingw32-gcc -s -O1 -Wall -static $rosetta "$here/games.c" -o "$own/Game/bin/win64/console.exe"
+  # The app of the mast-host that `mast` with this number started, or of the one that that one started: a child has its parent's arguments.
+  helper() { local p; p=$(pgrep -P "$1" -x mast-host | head -1); [ -z "$2" ] || [ -z "$p" ] || p=$(pgrep -P "$p" -x mast-host | head -1); [ -z "$p" ] || lsof -a -p "$p" -d txt -Fn 2>/dev/null | grep -o 'mast-host[a-z-]*\.app' | sort -u | tr '\n' ' ' || true; }
+  one() { # PROGRAM WANTED [NAME-OF-THE-ONE-IT-STARTS]
+    local got='' i
+    "$mast" run "$1" ${3:-} > "$out/games/said.txt" 2> "$out/games/errors.txt" & local run=$!
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do got=$(helper $run "${3:-}"); [ -z "$got" ] || break; sleep 0.25; done
+    local code=0; wait $run || code=$?
+    echo "  $(basename "$1") ${3:-}: $got $(tr -d '\r' < "$out/games/said.txt" | tr '\n' ' ')"
+    [ "$got" = "$2 " ] && [ $code = 0 ] || { echo "  FAILED: $2 was expected, and it ended with $code"; bad=1; }
+  }
+  one "$own/Game/bin/win64/game.exe" mast-host-game.app
+  one "$own/Game/bin/win64/console.exe" mast-host.app
+  one "$own/Steamworks Shared/Setup/setup.exe" mast-host.app
+  one "$out/games/Other/Game/other.exe" mast-host.app
+  one "$own/Game/bin/win64/console.exe" mast-host-game.app game.exe
+  if [ $bad = 0 ]; then echo "  ok"; else echo "  FAILED"; failed=$((failed + 1)); fi
 fi
 if [ $# = 0 ] || [[ " $* " = *" hive "* ]]; then
   echo hive

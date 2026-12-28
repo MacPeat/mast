@@ -181,10 +181,12 @@ pub fn translate(t: &mut T, insn: &Insn) -> bool {
             ops::FLOAT_TO_FLOAT if insn.size == 2 => {
                 t.plain_mxcsr(insn.at);
                 let b = low_vector_source(t, insn, 4);
-                vector_range(t, b, false, 1, 255, true, insn.at);
                 let n = free(t);
+                let from = t.stubs;
+                vector_range(t, b, false, 1, 255, true, insn.at);
                 t.put(v_narrow(V_FCVTL, true, 1, n, b));
                 t.put(v_narrow(V_FCVTL, false, 1, insn.reg, b));
+                t.odd(from, ODD_WIDEN | (n << MORE), b, b, insn.reg);
                 set_upper(t, insn.reg, n);
                 true
             }
@@ -602,6 +604,8 @@ fn fused(t: &mut T, insn: &Insn) -> bool {
     // No bit of a product is below the least normal number, nor any of `z`, so no sum has one there. One that is too large is rounded once,
     // as on x86, to infinity.
     let (low, high, least, most) = if double { (1023 - 459, 2046, 54, 2046) } else { (127 - 40, 254, 25, 254) };
+    let what = ODD_FUSED | (z << 32) | (kind << MORE) | if double { DOUBLE } else { 0 };
+    let from = t.stubs;
     if insn.x == 0 {
         if !t.alternate {
             t.put(fp_to(double, A, x));
@@ -612,34 +616,18 @@ fn fused(t: &mut T, insn: &Insn) -> bool {
             t.in_range(A, double, least, most, true, rip);
         }
         t.put(fp_fused(double, kind, QR, x, y, z));
+        t.odd(from, what | LANE, x, y, QR);
         t.put(v_insert_low(size, d, QR));
         return true;
     }
-    vector_range(t, x, double, low, high, true, rip);
-    vector_range(t, y, double, low, high, true, rip);
+    both_range(t, x, y, double, low, high, true, rip);
     vector_range(t, z, double, least, most, true, rip);
     let s = if double { 1 } else { 0 };
     let sum = if d == x || d == y { QR } else { d };
-    match kind {
-        0 | 2 => vector_copy(t, sum, z),
-        // With FPCR.AH this leaves a NaN its sign.
-        1 | 3 => t.put(v2(V_FNEG, 2 | s, sum, z)),
-        _ => {
-            // Ones where it subtracts: in the even lanes for 4, in the odd ones for 5.
-            if double {
-                t.put(v_ones_low(Q4));
-                if kind == 5 { t.put(v_extract(Q4, Q4, Q4, 8)); }
-            } else {
-                t.constant(T1, if kind == 4 { 0xFFFFFFFF } else { 0xFFFFFFFF00000000 });
-                t.put(v_dup(3, Q4, T1));
-            }
-            t.put(v2(V_FNEG, 2 | s, Q3, z));
-            t.put(v_logic(VBSL, Q4, Q3, z));
-            vector_copy(t, sum, Q4);
-        }
-    }
+    addend(t, kind, double, sum, z);
     t.put(v3(V_FMLA, if kind == 2 || kind == 3 { 2 | s } else { s }, sum, x, y));
     vector_copy(t, d, sum);
+    t.odd(from, what, x, y, d);
     true
 }
 
