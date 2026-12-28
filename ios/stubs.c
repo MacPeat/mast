@@ -1,7 +1,7 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// What the runtime can ask of the Mac's host and iOS has no answer to yet, such as windows or a network. Each says no, so that a program is told of an error.
+// What the runtime can ask of the Mac's host and iOS has no answer to yet, such as a network. Each says no, so that a program is told of an error.
 
 #include "ios/held.h"
 
@@ -16,7 +16,7 @@
 
 #define NO(name) uint64_t name(void) { return 0; }
 #define FAILS(name) uint64_t name(void) { errno = ENOTSUP; return ~0ull; }
-NO(mast_ui) NO(mast_gdi)
+NO(mast_print)
 NO(mast_secure) NO(mast_changes) NO(mast_sockets) NO(mast_locale) NO(mast_signer)
 NO(mast_translations_room) NO(mast_translations_pack) NO(mast_own_code) NO(mast_keychain_quiet)
 FAILS(mast_own_key) FAILS(mast_events_start) FAILS(mast_embed_start)

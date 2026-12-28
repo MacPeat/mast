@@ -6,8 +6,10 @@
 
 #include "ios/shared.h"
 #include "ios/bridges.h"
+#include "ios/desktop.h"
 #include "ios/held.h"
 #include "ios/ios.h"
+#include "ios/layers.h"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -74,8 +76,13 @@ static int load(int copy) {
     void *library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     void (*join)(const MastShared *, int, MastCopy *) = library ? (void (*)(const MastShared *, int, MastCopy *))dlsym(library, "mast_ios_join") : 0;
     if (!join) return 0;
-    join(&mast_ios_table, copy, &copies[copy].calls);
-    return copies[copy].there = 1;
+    MastCopy calls;
+    join(&mast_ios_table, copy, &calls);
+    enter();
+    copies[copy].calls = calls;
+    copies[copy].there = 1;
+    leave();
+    return 1;
 }
 static int spawn(int parent, int *id, char *const *arguments, char *const *environment, const int *descriptors) {
     int error = EAGAIN;
@@ -156,7 +163,25 @@ int mast_ios_others(void) {
     return n;
 }
 
+// The app's threads call these too, which are nobody's.
+const MastCopy *mast_ios_calls(int copy) {
+    if (!copy) return &mast_ios_own;
+    pthread_mutex_lock(&lock);
+    int there = copies[copy].there;
+    pthread_mutex_unlock(&lock);
+    return there ? &copies[copy].calls : 0;
+}
+#define EACH(call) for (int i = 0; i < MAST_COPIES; i++) { const MastCopy *c = mast_ios_calls(i); if (c) call; }
+void mast_ios_layers(void (*each)(void *layer, const MastLayerPlace *place)) { EACH(c->layers(each)) }
+void mast_ios_refreshed(uint64_t time, int rate) { EACH(c->refreshed(time, rate)) }
+void mast_ios_hear(mbi_input_kind kind, uint32_t code, uint32_t down, int32_t x, int32_t y) { EACH(c->hear(kind, code, down, x, y)) }
+int mast_ios_kept(uint32_t devices) {
+    int kept = 0;
+    if (devices) EACH(kept |= c->kept(devices))
+    return kept;
+}
+
 MastShared mast_ios_table = {.spawn = spawn, .wait = wait_for, .kill = kill_it, .id = id_of, .tell_end = tell_end, .stopped = stopped,
     .ended = ended, .code = mast_ios_code_part, .code_back = mast_ios_code_back, .reach = mast_ios_reach, .meets = mast_ios_meets,
     .engine = mast_ios_engine, .engines_leave = mast_ios_engines_leave, .engines_back = mast_ios_engines_back,
-    .accepted = mast_ios_accepted, .peer = mast_ios_peer};
+    .accepted = mast_ios_accepted, .peer = mast_ios_peer, .ui = mast_ios_ui};

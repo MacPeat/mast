@@ -8,8 +8,10 @@
 
 #include "ios.h"
 #include "bridges.h"
+#include "desktop.h"
 #include "held.h"
 #include "jit.h"
+#include "layers.h"
 #include "shared.h"
 
 #include <errno.h>
@@ -37,6 +39,8 @@ static int killed; // the signal that ends it, if it doesn't end itself
 static char **arguments, **surroundings;
 
 static void tidy(void) {
+    mast_ios_clear_desktop();
+    mast_ios_forget_fonts();
     mast_ios_forget_hooks();
     mast_ios_shared->engines_back(mast_ios_copy);
     mast_ios_close_doors();
@@ -58,7 +62,7 @@ void mast_ios_exit(int status) {
         int gone = mast_ios_stop_threads();
         // Those that visit may need the runtime for their way out.
         mast_runtime_unlock();
-        gone = mast_ios_no_visitors() && gone;
+        gone = mast_ios_clear_layers() && mast_ios_no_visitors() && gone;
         mast_runtime_lock();
         mast_ios_shared->stopped(mast_ios_copy);
         if (gone) tidy();
@@ -137,7 +141,11 @@ static char **copied(char *const *list, char *const *more) {
 static int prepare(char *const *given, char *const *environment, const int *descriptors) {
     // The app may ask again as soon as it has the exit code. Threads that the last program left may be gone by now.
     if (!mast_ios_no_threads(!left)) return EBUSY;
-    if (left) { left = 0; tidy(); }
+    if (left) {
+        if (!mast_ios_clear_layers()) return EBUSY;
+        left = 0;
+        tidy();
+    }
     // Without places the runtime would take the Mac's.
     if (!mast_own_places()) return ENOMEM;
     if (!state) {
@@ -204,7 +212,8 @@ static void end(int id, int signal) {
     mast_ios_free_to_stop();
     pthread_attr_destroy(&a);
 }
-const MastCopy mast_ios_own = {begin, end};
+static void hear(uint32_t kind, uint32_t code, uint32_t down, int32_t x, int32_t y) { mast_ios_own_hear(kind, code, down, x, y); }
+const MastCopy mast_ios_own = {begin, end, mast_ios_take_event, mast_ios_own_layers, mast_ios_own_refreshed, hear, mast_ios_own_kept};
 
 int mast_ios_run(const char *container, const char *resources, const char *program, int more, const char *const *others, int *status) {
     if (more < 0 || more > 57) return EINVAL;

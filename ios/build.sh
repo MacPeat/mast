@@ -75,9 +75,11 @@ host() {
   for part in dlopen dlerror getenv open close mkstemp; do asks+=("-D$part=mast_ios_$part"); done
   for part in bridge bridge-structures bridge-narrow; do c "${asks[@]}" -fblocks -fno-zero-initialized-in-bss -c "host/$part.c" -o "$out/$part.o"; done
   python3 ios/tools/state.py "$out"/{cpu-host,threads,bridge,bridge-narrow}.o
-  for part in memory entry jit stubs held threads processes broker sockets bridges faces; do c -c "ios/$part.c" -o "$out/ios-$part.o"; done
+  # Drawing is the Mac's. The headers of Apple's for it are ios/include's, which have the types that it uses in fewer kinds than Apple's.
+  c -Dmast_gdi=mast_mac_gdi -Dopen=mast_ios_open -Dmkstemp=mast_ios_mkstemp -fblocks -Wno-incompatible-pointer-types -Wno-four-char-constants -Wno-multichar -c host/draw.c -o "$out/draw.o"
+  for part in memory entry jit stubs held threads processes broker sockets bridges faces desktop layers drawing; do c -fblocks -c "ios/$part.c" -o "$out/ios-$part.o"; done
   rm -f "$out/libmast.a"
-  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,native,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,bridge,bridge-structures,bridge-narrow,ios-memory,ios-entry,ios-jit,ios-stubs,ios-held,ios-threads,ios-processes,ios-broker,ios-sockets,ios-bridges,ios-faces,cpu}.o
+  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,native,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,bridge,bridge-structures,bridge-narrow,ios-memory,ios-entry,ios-jit,ios-stubs,ios-held,ios-threads,ios-processes,ios-broker,ios-sockets,ios-bridges,ios-faces,ios-desktop,ios-layers,ios-drawing,draw,cpu}.o
 }
 resources() {
   rm -rf "$out/resources"
@@ -108,10 +110,13 @@ link() { # link TO [OBJECT OR OPTION OF THE LINKER]...
   comm -23 "$out/needed" "$out/apple" > "$out/other"
   stub libSystem /usr/lib/libSystem.B.dylib "$(comm -12 "$out/needed" "$out/apple") dyld_stub_binder"
   stub libcompression /usr/lib/libcompression.dylib "$(grep '^_compression_' "$out/other")"
-  stub CoreFoundation "/$f/CoreFoundation.framework/CoreFoundation" "$(grep -E '^_k?CF' "$out/other")"
+  stub CoreFoundation "/$f/CoreFoundation.framework/CoreFoundation" "$(grep -E '^_k?CF|^___CFC' "$out/other")"
   stub Security "/$f/Security.framework/Security" "$(grep -E '^_k?Sec' "$out/other")"
+  stub CoreText "/$f/CoreText.framework/CoreText" "$(grep -E '^_k?CT' "$out/other")"
+  stub CoreGraphics "/$f/CoreGraphics.framework/CoreGraphics" "$(grep -E '^_k?CG' "$out/other" | grep -v '^_CGImageSource')"
+  stub ImageIO "/$f/ImageIO.framework/ImageIO" "$(grep '^_CGImageSource' "$out/other")"
   "$LLVM/ld64.lld" -arch arm64 -platform_version ios 17.4 26.0 -adhoc_codesign -dead_strip -no_fixup_chains -o "$to" \
-    "$@" "${parts[@]}" "$out"/stubs/{libSystem,libcompression,CoreFoundation,Security}.tbd
+    "$@" "${parts[@]}" "$out"/stubs/{libSystem,libcompression,CoreFoundation,CoreGraphics,CoreText,ImageIO,Security}.tbd
 }
 # As many as MAST_COPIES of ios/shared.h says, less the app's own.
 copies() {
@@ -173,36 +178,38 @@ mullion() {
   cp "$from/external/nvapi/License.txt" "$out/licences/mullion/nvapi.txt"
   cp "$METAL_CPP/LICENSE.txt" "$out/licences/mullion/metal-cpp.txt"
 }
-# ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Eight programs run in one
+# ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Ten programs run in one
 # process, one after another, and four of them end with much going on.
 test() {
   local how part run=() container temporary
   c -c ios/test/main.c -o "$out/test-main.o"
   link "$out/mast-test" "$out/test-main.o"
-  aarch64-linux-gnu-gcc -O1 -w -rdynamic ios/test/run.c -o "$out/run" -Wl,--no-as-needed -lm -ldl
+  aarch64-linux-gnu-gcc -O1 -w -rdynamic -I ios/include ios/test/run.c ios/test/screen.c -o "$out/run" -Wl,--no-as-needed -lm -ldl
   x86_64-w64-mingw32-gcc -O1 -s tests/exit/hello.c -o "$out/hello.exe"
   for part in leaves family; do x86_64-w64-mingw32-gcc -O1 -s "ios/test/$part.c" -o "$out/$part.exe"; done
   c -fvisibility=hidden -c ios/test/engine.c -o "$out/engine.o"
   printf 'library libengine.dylib\ndll mbiengine.dll\n' > "$out/engine.conf"
   bridge engine 2 "$out/engine.conf" "$out/engine.o"
-  printf 'LIBRARY mbiengine.dll\nEXPORTS\nCount\nFromThread\nByObject\nWaitForEver\nIsWaiting\n' > "$out/engine.def"
+  printf 'LIBRARY mbiengine.dll\nEXPORTS\nCount\nFromThread\nByObject\nWaitForEver\nIsWaiting\nLayer\n' > "$out/engine.def"
   x86_64-w64-mingw32-dlltool -d "$out/engine.def" -l "$out/libengine.a"
-  x86_64-w64-mingw32-gcc -O1 -s ios/test/bridged.c "$out/libengine.a" -o "$out/bridged.exe"
+  for part in bridged windowed; do x86_64-w64-mingw32-gcc -O1 -s "ios/test/$part.c" "$out/libengine.a" -lgdi32 -o "$out/$part.exe"; done
   [ "$(uname -sm)" = "Linux aarch64" ] || run=(qemu-aarch64 -L /usr/aarch64-linux-gnu)
   { local hello='Hello from Windows, with 0 arguments.\r\n' leaves='Clean memory, 6 handles, 10 bytes.\r\nIt ends.\r\n'
     local family='Three programs: three ids.\r\nTwo at once: 10 and 11.\r\nThrough a pipe: "a child'"'"'s line", 12.\r\nA child of a child: 14.\r\n'
     family+='Suspended: it waits, 13.\r\nTen ended by force.\r\n'
     local bridged='A bridge: call 1, 42 from a thread, 42 by an object.\r\nIts child: call 1, 42 from a thread, 42 by an object.\r\n'
     bridged+='The child ended with 9, and this is call 2.\r\n'
-    printf "$hello$leaves$family$bridged$leaves$bridged$family$hello"; } > "$out/expected.txt"
+    local windowed='The layer is 300 wide.\r\nDown at 50, 60.\r\nUp.\r\nThe wheel: -120.\r\nKey 41, which makes a.\r\nKey 4D, which makes M.\r\nThe answer is 7.\r\n'
+    windowed+='Closed at 120, 110. Its layer is 300 wide.\r\n'
+    printf "$hello$leaves$family$bridged$windowed$leaves$bridged$windowed$family$hello"; } > "$out/expected.txt"
   for how in interpreted translated; do
     container=$(mktemp -d)
     # An app's folder for temporary files has a path that is longer than one of a socket may be.
     temporary=$container/temporary/a-folder-with-a-name-as-long-as-that-of-an-app-on-an-iphone-or-an-ipad
     mkdir -p "$temporary"
     env TMPDIR="$temporary" $([ $how = interpreted ] || echo RUN_DEBUGGER=there) "${run[@]}" "$out/run" "$out/mast-test" "$container/c" "$out/resources" \
-      "$out/hello.exe" + "$out/leaves.exe" 7 + "$out/family.exe" + "$out/bridged.exe" + "$out/leaves.exe" 8 + \
-      "$out/bridged.exe" + "$out/family.exe" + "$out/hello.exe" > "$out/$how.txt" && code=0 || code=$?
+      "$out/hello.exe" + "$out/leaves.exe" 7 + "$out/family.exe" + "$out/bridged.exe" + "$out/windowed.exe" + "$out/leaves.exe" 8 + \
+      "$out/bridged.exe" + "$out/windowed.exe" + "$out/family.exe" + "$out/hello.exe" > "$out/$how.txt" && code=0 || code=$?
     rm -rf "$container"
     cmp "$out/expected.txt" "$out/$how.txt" && [ $code = 42 ] || { echo "error: $how, exit code $code" >&2; return 1; }
     echo "$how: ok"
