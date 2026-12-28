@@ -81,8 +81,8 @@ pub fn TF_GetThreadMgr<S: Sys>(s: &S, to: u64) -> Answer {
     if to == 0 { return Ok(E_INVALIDARG); }
     let o = s.t(TEXT_MANAGER);
     s.w64(to, o)?;
-    if o == 0 { return Ok(E_FAIL); }
-    MastObject_AddRef(s, o)?;
+    // Without a manager it is S_OK all the same, with a null pointer.
+    if o != 0 { MastObject_AddRef(s, o)?; }
     Ok(S_OK)
 }
 
@@ -216,7 +216,7 @@ pub fn MastTf_GetDefaultLanguageProfile<S: Sys>(s: &S, _p: u64, lang: u64, categ
     let h = if keyboard { crate::keyboard::for_language(s, lang) } else { 0 };
     put_guid(s, class, (0, 0))?;
     put_guid(s, profile, (h, 0))?;
-    Ok(if h == 0 { E_FAIL } else { S_OK })
+    Ok(if h == 0 { S_FALSE } else { S_OK })
 }
 pub fn MastTf_GetLanguageList<S: Sys>(s: &S, _p: u64, to: u64, count: u64) -> Answer {
     if to == 0 || count == 0 { return Ok(E_INVALIDARG); }

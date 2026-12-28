@@ -10,7 +10,7 @@ static Manager get_manager, create_manager;
 
 static DWORD WINAPI other_thread(void *first) {
     ITfThreadMgr *p = NULL;
-    IS(get_manager(&p), E_FAIL); CHECK(!p);
+    IS(get_manager(&p), S_OK); CHECK(!p);
     IS(create_manager(&p), S_OK); CHECK(p && p != first);
     if (p) p->Release();
     return 0;
@@ -24,7 +24,7 @@ static void managers() {
     if (!get_manager || !create_manager) return;
 
     ITfThreadMgr *p = (ITfThreadMgr *)1;
-    IS(get_manager(&p), E_FAIL); CHECK(!p);
+    IS(get_manager(&p), S_OK); CHECK(!p);
     IS(CoInitialize(NULL), S_OK);
     ITfThreadMgrEx *ex = NULL;
     IS(CoCreateInstance(CLSID_TF_ThreadMgr, NULL, CLSCTX_INPROC_SERVER, IID_ITfThreadMgrEx, (void **)&ex), S_OK);
@@ -59,7 +59,7 @@ static void managers() {
     IS(ex->GetFocus(&focus), S_FALSE); CHECK(!focus);
     if (base) base->Release();
     ex->Release();
-    IS(get_manager(&p), E_FAIL); CHECK(!p);
+    IS(get_manager(&p), S_OK); CHECK(!p);
     CoUninitialize();
     FreeLibrary(m);
 }
@@ -148,7 +148,7 @@ static void profiles() {
     }
     CHECK(found);
     GUID cls = IID_IUnknown, profile = IID_IUnknown;
-    IS(p->GetDefaultLanguageProfile(lang, GUID_NULL, &cls, &profile), E_FAIL);
+    IS(p->GetDefaultLanguageProfile(lang, GUID_NULL, &cls, &profile), S_FALSE);
     CHECK(cls == GUID_NULL && profile == GUID_NULL);
     IS(p->GetDefaultLanguageProfile(lang, GUID_TFCAT_TIP_KEYBOARD, &cls, &profile), S_OK);
     if (cls == GUID_NULL) IS(LOWORD(profile.Data1), lang);
