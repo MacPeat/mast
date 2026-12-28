@@ -93,6 +93,9 @@ What programs rely on and no page tells. All of it is part of the review.
   fact too: 7-Zip imports them by number. Microsoft Learn doesn't give them, so they were written by a language model,
   and are checked by what 7-Zip does with them: its command line in the corpus and its File Manager in the exit
   test. They are part of the review.
+- That 487 of shlwapi.dll is `SHLoadIndirectString` follows from Godot. Its editor 4.9.dev, of commit b729a56c, imports
+  `AssocQueryStringA`, 219 and 487 from there, and its public source at that commit calls three functions of the DLL: `AssocQueryString`,
+  `QISearch`, whose page gives the number 219, and `SHLoadIndirectString`.
 - The numbers of the network address control's messages, NCM_GETADDRESS to NCM_DISPLAYERRORTIP, and the order of NC_ADDRESS are in
   mingw-w64's header; Microsoft's pages name them. The page of NCM_GETADDRESS gives errors as Win32 codes for a result that is an
   HRESULT: Mast answers with the HRESULT of each, so that programs that ask FAILED and those that ask for S_OK both see them.
