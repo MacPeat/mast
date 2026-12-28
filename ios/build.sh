@@ -7,7 +7,8 @@
 # takes what build.sh made of the tables, cpu/ and runtime/, so that one runs first. Frameworks has Mast seven times more, for the
 # programs that others start, see ios/shared.h: an app has as many of these as it wants programs beside the first one. A bridge's
 # library is there too, once for each program that uses it at a time, see ios/bridges.c, and its bridge.conf is among the resources.
-# The parts are core, readers, host, resources, copies and test, and without any it is all of them. And there is mullion, see below.
+# The parts are core, readers, host, resources, copies and test, and without any it is all of them. And there are mullion, and
+# input, which is Mast's own bridge for controllers, see below.
 #
 # LLVM is the folder of clang, lld and LLVM's tools, 18 or newer. DARWIN is one with the headers any-darwin-any and with
 # libSystem.tbd, as Zig ships them in lib/libc/include and lib/libc/darwin. CORE names a library to take for runtime/ in
@@ -127,7 +128,7 @@ copies() {
 # A bridge's library, as often as programs use it at a time, of objects and archives that have mbi_bridge_entry. ios/ends.c comes first,
 # see there. What it asks of Apple is looked for in the libraries and frameworks that have it, and in no other.
 bridge() { # bridge NAME TIMES CONF FILE [OPTION OF THE LINKER]...
-  local name=$1 times=$2 conf=$3 log=$out/bridge-$1 f=System/Library/Frameworks n file part any=()
+  local name=$1 times=$2 conf=$3 log=$out/bridge-$1 f=System/Library/Frameworks n file how part any=() with=("$out/stubs/libSystem.tbd")
   shift 3
   local lld=("$LLVM/ld64.lld" -arch arm64 -platform_version ios 17.4 26.0 -dead_strip -no_fixup_chains -dylib -x -S -exported_symbol _mbi_bridge_entry
     -exported_symbol _mast_engine_begin -exported_symbol _mast_engine_leave -exported_symbol _mast_engine_end)
@@ -137,26 +138,42 @@ bridge() { # bridge NAME TIMES CONF FILE [OPTION OF THE LINKER]...
   "$LLVM/llvm-nm" -u "$log/first" | awk '{print $NF}' | sort -u > "$log/all"
   tr -s " ,[]'" '\n' < "$DARWIN/libSystem.tbd" | sort -u > "$out/apple"
   comm -23 "$log/all" "$out/apple" > "$log/other"
-  names() { grep -E "$1" "$log/other" || true; }
-  local objc='^_objc_|^___?objc_|^_class_|^_object_|^_sel_|^_OBJC_(META)?CLASS_\$_NSObject$' flat='^_NS|^_OBJC_CLASS_\$_(NS|CA)'
-  local strange; strange=$(grep -vE "$objc|$flat|^_(OBJC_CLASS_._)?MTL|^_CF|^___CFC|^_k?CG|^_sqlite3_|^_CACurrentMediaTime$" "$log/other" || true)
-  [ -z "$strange" ] || { echo "error: $name wants what isn't Apple's: $strange" >&2; return 1; }
-  stub libSystem /usr/lib/libSystem.B.dylib "$(comm -12 "$log/all" "$out/apple") dyld_stub_binder"
-  stub libobjc /usr/lib/libobjc.A.dylib "$(names "$objc")"
-  stub libsqlite3 /usr/lib/libsqlite3.dylib "$(names '^_sqlite3_')"
-  stub Foundation "/$f/Foundation.framework/Foundation" _NSLog
-  stub CoreFoundation "/$f/CoreFoundation.framework/CoreFoundation" "$(names '^_CF|^___CFC')"
-  stub CoreGraphics "/$f/CoreGraphics.framework/CoreGraphics" "$(names '^_k?CG')"
-  stub QuartzCore "/$f/QuartzCore.framework/QuartzCore" _CACurrentMediaTime
-  stub Metal "/$f/Metal.framework/Metal" "$(names '^_(OBJC_CLASS_._)?MTL' | grep -v MTLFX || true)"
-  stub MetalFX "/$f/MetalFX.framework/MetalFX" "$(names MTLFX)"
   # Which of Foundation and CoreFoundation has a class differs between systems: dyld looks in both.
-  while read -r part; do any+=(-U "$part"); done < <(names "$flat" | grep -vx _NSLog)
-  local with=("$out"/stubs/{libSystem,Foundation,CoreFoundation}.tbd)
-  for part in libobjc libsqlite3 CoreGraphics QuartzCore; do grep -q "'_" "$out/stubs/$part.tbd" && with+=("$out/stubs/$part.tbd"); done
-  for part in Metal MetalFX; do grep -q "'_" "$out/stubs/$part.tbd" && with+=(-weak_library "$out/stubs/$part.tbd"); done
+  local flat='^_NS|^___NS|^_OBJC_CLASS_\$_(NS[^O]|CA)'
+  { grep -E "$flat" "$log/other" || true; } | grep -vx _NSLog > "$log/any" || true
+  while read -r part; do any+=(-U "$part"); done < "$log/any"
+  { comm -23 "$log/other" "$log/any"; echo _NSLog; } | sort -u > "$log/left"
+  stub libSystem /usr/lib/libSystem.B.dylib "$(comm -12 "$log/all" "$out/apple") dyld_stub_binder"
+  # The first line whose expression fits a name says where it is. What an older system has not is weak.
+  while read -r part how file; do
+    grep -E "$file" "$log/left" > "$log/here" || continue
+    grep -vE "$file" "$log/left" > "$log/rest" || true
+    mv "$log/rest" "$log/left"
+    case $part in lib*) stub "$part" "/usr/lib/$part.dylib" "$(cat "$log/here")";; *) stub "$part" "/$f/$part.framework/$part" "$(cat "$log/here")";; esac
+    [ "$how" = weak ] && with+=(-weak_library)
+    with+=("$out/stubs/$part.tbd")
+  done << 'END'
+libobjc.A strong ^_objc_|^___?objc_|^_class_|^_object_|^_sel_|^_OBJC_(META)?CLASS_\$_NSObject$|^_OBJC_EHTYPE
+libsqlite3 strong ^_sqlite3_
+libz.1 strong ^_(inflate|deflate|compress|uncompress|crc32|adler32|zlib)
+Foundation strong ^_NSLog$
+CFNetwork strong ^_k?CF(Network|Proxy)
+CoreFoundation strong ^_k?CF|^___CFC
+CoreGraphics strong ^_k?CG
+QuartzCore strong ^_CACurrentMediaTime$
+MetalFX weak ^_(OBJC_CLASS_._)?MTLFX
+Metal weak ^_(OBJC_CLASS_._)?MTL
+AudioToolbox strong ^_(Audio|ExtAudio|MusicDevice)
+AVFAudio strong ^_AVAudio
+CoreMIDI strong ^_k?MIDI
+GameController strong ^_(OBJC_CLASS_._)?GC
+CoreHaptics strong ^_(OBJC_CLASS_._)?CH
+Network strong ^__?nw_
+Security strong ^_k?Sec|^_sec_
+END
+  [ ! -s "$log/left" ] || { echo "error: $name wants what isn't Apple's: $(cat "$log/left")" >&2; return 1; }
   for ((n = 1; n <= times; n++)); do
-    file=lib$name$([ $n = 1 ] || echo "-$n").dylib
+    file=$(sed -n 's/^library \(.*\)\.dylib$/\1/p' "$conf")$([ $n = 1 ] || echo "-$n").dylib
     "${lld[@]}" -adhoc_codesign -install_name "@rpath/$file" -o "$out/Frameworks/$file" "$out/ends.o" "$@" "${any[@]}" "${with[@]}"
   done
   cp "$conf" "$out/resources/bridges/$name/bridge.conf"
@@ -178,6 +195,24 @@ mullion() {
   cp "$from/external/nvapi/License.txt" "$out/licences/mullion/nvapi.txt"
   cp "$METAL_CPP/LICENSE.txt" "$out/licences/mullion/metal-cpp.txt"
 }
+# Mast's own bridges with what iOS has otherwise. mullion makes C++'s library for them, so it runs first. A file in ios/NAME goes in
+# place of the one in bridges/NAME that has its name.
+native() { # native NAME TIMES [OPTION OF THE COMPILER]...
+  local name=$1 times=$2 log=$out/native-$1 library=${LIBCXX:?} file
+  shift 2
+  [ -e "$out/mullion/libcxx.a" ] || { echo "error: ios/build.sh mullion makes the library of C++, so it runs first" >&2; return 1; }
+  rm -rf "$log" && mkdir -p "$log"
+  for file in bridges/common/*.cpp bridges/"$name"/*.{cpp,mm} ios/"$name"/*.{c,m,cpp,mm}; do
+    if [ -e "$file" ] && { [[ $file = ios/* ]] || [ ! -e "ios/$name/${file##*/}" ]; }; then echo "$file"; fi
+  done | LLVM=$LLVM log=$log library=$library xargs -P "${JOBS:-4}" -I{} bash -c 'file=$1; shift; how=(clang)
+    case $file in *.cpp|*.mm) how=(clang++ -std=c++20 -nostdinc++ -include "$library/libcxx/include/__config_site" -isystem "$library/libcxx/include");; esac
+    [[ $file != *.mm ]] || how+=(-fobjc-arc)
+    exec "$LLVM/${how[0]}" "${how[@]:1}" "$@" -c "$file" -o "$log/${file##*/}.o"' _ {} -target arm64-apple-ios17.4 -mcpu=apple-a12 -isysroot "$out/sdk" -O2 \
+      -fblocks -fvisibility=hidden -fobjc-runtime=ios-17.0 -DMAST_IOS -DMBI_STRICT -Wall -Werror -Wno-nullability-completeness -Wno-multichar -Wno-four-char-constants \
+      -Wno-objc-root-class -Wno-objc-property-no-attribute -I "ios/$name/include" "$@"
+  bridge "$name" "$times" "bridges/$name/bridge.conf" "$log"/*.o "$out/mullion/libcxx.a"
+}
+input() { native input "${ENGINES:-8}" -I ios/mullion/include -I "$out/mullion/headers"; }
 # ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Ten programs run in one
 # process, one after another, and four of them end with much going on.
 test() {
