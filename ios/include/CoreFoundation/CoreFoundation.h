@@ -6,6 +6,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef unsigned char Boolean;
 typedef uint8_t UInt8;
@@ -87,3 +90,6 @@ enum { CFNotificationSuspensionBehaviorDeliverImmediately = 4 };
 CFNotificationCenterRef CFNotificationCenterGetLocalCenter(void);
 void CFNotificationCenterAddObserver(CFNotificationCenterRef, const void *, CFNotificationCallback, CFStringRef, const void *, CFIndex);
 void CFNotificationCenterPostNotification(CFNotificationCenterRef, CFNotificationName, const void *, CFDictionaryRef, Boolean);
+#ifdef __cplusplus
+}
+#endif
