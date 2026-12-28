@@ -171,7 +171,9 @@ const SR_WAITING: u64 = 184;
 /// IPV6_PROTECTION_LEVEL, 0 for none, and IP_MTU_DISCOVER or IPv6's, as the program set them.
 const SR_PROTECTION: u64 = 192;
 const SR_DISCOVER: u64 = 200;
-const SR_SIZE: u64 = 208;
+/// Where bind put it, a sockaddr of the host's, or zeros.
+const SR_BOUND_AT: u64 = 208; // 32 bytes
+const SR_SIZE: u64 = 240;
 
 // SR_FLAGS.
 const NONBLOCKING: u64 = 1;
@@ -183,6 +185,8 @@ const CONNECTING: u64 = 32;
 const SHUT_SEND: u64 = 64;
 const SHUT_RECEIVE: u64 = 128;
 const EXCLUSIVE: u64 = 256;
+/// The last connect failed, and nothing has told the program yet.
+const UNTOLD: u64 = 0x200;
 /// connect began without waiting, and FD_CONNECT told of its end.
 const CONNECT_ASKED: u64 = 0x1000;
 const CONNECT_TOLD: u64 = 0x2000;
@@ -564,7 +568,7 @@ fn connect_result<S: Sys>(s: &S, o: u64) -> u64 {
         poke(record(o) + SR_CONNECTED_AT, s.now());
     } else {
         poke(record(o) + SR_ERROR, wsa_error(e));
-        set_flag(o, FAILED);
+        set_flag(o, FAILED | UNTOLD);
     }
     e
 }
@@ -908,7 +912,7 @@ fn serve_writes<S: Sys>(s: &S, o: u64) {
             if state_of(o) & CONNECTING != 0 {
                 if wait_for(s, fd(o), POLLOUT, 0).unwrap_or(0) == 0 { return; }
                 let e = connect_result(s, o);
-                if e != 0 { dequeue(o, SR_WRITES); finish_queued(s, o, q, status_of(e), 0, 0); continue; }
+                if e != 0 { clear_flag(o, UNTOLD); dequeue(o, SR_WRITES); finish_queued(s, o, q, status_of(e), 0, 0); continue; }
             }
             // Connected: what ConnectEx sends after, if anything, goes as a send.
             if peek(q + Q_COUNT) == 0 { dequeue(o, SR_WRITES); finish_queued(s, o, q, SUCCESS, 0, 0); continue; }
@@ -961,6 +965,7 @@ fn check_events<S: Sys>(s: &S, o: u64) {
     // A connection that the program began without waiting is told of once, as it ends either way.
     if state & CONNECT_ASKED != 0 && state & CONNECT_TOLD == 0 {
         set_flag(o, CONNECT_TOLD);
+        if peek(r + SR_SELECTED) & FD_CONNECT != 0 { clear_flag(o, UNTOLD); }
         note(s, o, FD_CONNECT, peek(r + SR_ERROR));
         if peek(r + SR_ERROR) != 0 { return; }
     }
@@ -1270,7 +1275,7 @@ pub fn bind<S: Sys>(s: &S, h: u64, address: u64, size: u64) -> Answer {
     let named = peek8(a + 2) | peek8(a + 3) != 0;
     if (peek(record(o) + SR_TYPE) == 1 || (peek(record(o) + SR_TYPE) == 2 && named)) && state_of(o) & EXCLUSIVE == 0 { let _ = set_int(s, fd(o), SOL_SOCKET, 4, 1); }
     match s.net(NET_BIND, fd(o), a, n, 0, 0, 0) {
-        Ok(_) => { set_flag(o, BOUND); wsa_ok(s, 0) }
+        Ok(_) => { set_flag(o, BOUND); copy(record(o) + SR_BOUND_AT, a, n); wsa_ok(s, 0) }
         Err(e) => wsa_fail(s, wsa_error(e)),
     }
 }
@@ -1337,6 +1342,64 @@ pub fn accept<S: Sys>(s: &S, h: u64, address: u64, size: u64) -> Answer {
 /// WSAAccept. Partial: a condition function isn't asked; every connection is accepted.
 pub fn WSAAccept<S: Sys>(s: &S, h: u64, address: u64, size: u64, _condition: u64, _data: u64) -> Answer { accept(s, h, address, size) }
 
+/// The host's options that a socket keeps when `renew` gives it another of the host's: SO_REUSEADDR, SO_KEEPALIVE, SO_DONTROUTE,
+/// SO_LINGER, SO_OOBINLINE; TCP_NODELAY, TCP_KEEPALIVE, TCP_KEEPINTVL, TCP_KEEPCNT; IP_TOS, IP_TTL, IP_BOUND_IF; IPV6_UNICAST_HOPS,
+/// IPV6_V6ONLY, IPV6_TCLASS's message, IPV6_BOUND_IF. A segment's size isn't among them: the host forgets it with the connection.
+const KEPT_OPTIONS: [[u64; 2]; 16] = [[SOL_SOCKET, 4], [SOL_SOCKET, 8], [SOL_SOCKET, 0x10], [SOL_SOCKET, 0x80], [SOL_SOCKET, 0x100],
+    [6, 1], [6, 0x10], [6, 0x101], [6, 0x102], [0, 3], [0, 4], [0, 25], [41, 4], [41, 27], [41, 35], [41, 125]];
+/// Another socket of the host's in this one's place, as the host's connects only once: with nothing of the old one but its waiting mode.
+fn replace<S: Sys>(s: &S, o: u64) -> Result<(), u64> {
+    let r = record(o);
+    let new = s.net(NET_SOCKET, host_family(peek(r + SR_FAMILY)).unwrap_or(AF_INET), peek(r + SR_TYPE), peek(r + SR_PROTOCOL), 0, 0, 0)?;
+    cancel_all(s, o, 0);
+    unwatch(s, o);
+    let _ = s.net(NET_CLOSE, fd(o), 0, 0, 0, 0, 0);
+    prepare(s, new);
+    poke(o + FD, new);
+    poke(r + SR_WATCHED, 0);
+    Ok(())
+}
+/// After a connect that failed, Windows' socket may connect again: it has its options and the address that bind gave it.
+fn renew<S: Sys>(s: &S, o: u64) -> Result<(), u64> {
+    let r = record(o);
+    let options = scratch(s, 16 * 18);
+    let mut n = 0u64;
+    let mut i = 0usize;
+    while i < KEPT_OPTIONS.len() + 2 {
+        // SO_SNDBUF and SO_RCVBUF only if the program set them: the host lets its own sizes grow.
+        let (level, name) = if i < KEPT_OPTIONS.len() { (KEPT_OPTIONS[i][0], KEPT_OPTIONS[i][1]) } else { (SOL_SOCKET, 0x1001 + (i - KEPT_OPTIONS.len()) as u64) };
+        let v = options + 16 * n;
+        poke(v, 0);
+        poke(v + 8, 8);
+        // One that is 0 is so in a new socket too.
+        if (i < KEPT_OPTIONS.len() || peek(r + SR_BUFFERS + 8 * (name - 0x1001)) > 1) && s.net(NET_GET_OPTION, fd(o), level, name, v, v + 8, 0).is_ok() && peek32(v) != 0 {
+            poke32(v + 12, level << 16 | name);
+            n += 1;
+        }
+        i += 1;
+    }
+    let at = r + SR_BOUND_AT;
+    let bound = peek(at) != 0;
+    if bound && peek16(at + 2) == 0 {
+        // The port that the host chose for it stays.
+        let (a, size) = (scratch(s, 128), scratch(s, 4));
+        poke32(size, 128);
+        if s.net(NET_OWN_NAME, fd(o), a, size, 0, 0, 0).is_ok() { poke16(at + 2, peek16(a + 2)); }
+    }
+    replace(s, o)?;
+    let mut i = 0u64;
+    while i < n {
+        let v = options + 16 * i;
+        let _ = s.net(NET_SET_OPTION, fd(o), peek32(v + 12) >> 16, peek32(v + 12) & 0xFFFF, v, peek32(v + 8), 0);
+        i += 1;
+    }
+    if bound { s.net(NET_BIND, fd(o), at, if peek8(at + 1) == HOST_INET6 { 28 } else { 16 }, 0, 0, 0)?; }
+    poke(r + SR_ERROR, 0);
+    clear_flag(o, FAILED | UNTOLD | CONNECT_ASKED | CONNECT_TOLD | UNREAD | SHUT_SEND | SHUT_RECEIVE);
+    set_flag(o, 0x3FF << ENABLED_SHIFT);
+    Ok(())
+}
+
 /// connect: one that blocks waits for the connection; one that doesn't says WSAEWOULDBLOCK and tells later.
 pub fn connect<S: Sys>(s: &S, h: u64, address: u64, size: u64) -> Answer {
     let o = match socket_of(s, h) { Ok(o) => o, Err(e) => return wsa_fail(s, e) };
@@ -1345,8 +1408,9 @@ pub fn connect<S: Sys>(s: &S, h: u64, address: u64, size: u64) -> Answer {
     if stream && state_of(o) & CONNECTED != 0 { return wsa_fail(s, WSAEISCONN); }
     if state_of(o) & LISTENING != 0 { return wsa_fail(s, WSAEINVAL); }
     let (a, n) = match to_host(s, address, size & 0xFFFFFFFF) { Ok(x) => x, Err(e) => return wsa_fail(s, e) };
-    poke(record(o) + SR_ERROR, 0);
-    clear_flag(o, FAILED);
+    // A program may look with connect alone how the last one went.
+    if state_of(o) & UNTOLD != 0 { clear_flag(o, UNTOLD); return wsa_fail(s, peek(record(o) + SR_ERROR)); }
+    if state_of(o) & FAILED != 0 { if let Err(e) = renew(s, o) { return wsa_fail(s, wsa_error(e)); } }
     match s.net(NET_CONNECT, fd(o), a, n, 0, 0, 0) {
         Ok(_) => {
             set_flag(o, CONNECTED | BOUND);
@@ -1366,20 +1430,20 @@ pub fn connect<S: Sys>(s: &S, h: u64, address: u64, size: u64) -> Answer {
             }
             let ms = patience(o, false);
             match wait_on(s, o, POLLOUT, ms) {
-                Ok(0) => { clear_flag(o, CONNECTING); wsa_fail(s, WSAETIMEDOUT) }
-                Ok(_) => { let e = connect_result(s, o); if e == 0 { wsa_ok(s, 0) } else { wsa_fail(s, wsa_error(e)) } }
+                Ok(0) => { clear_flag(o, CONNECTING); set_flag(o, FAILED); wsa_fail(s, WSAETIMEDOUT) }
+                Ok(_) => { let e = connect_result(s, o); clear_flag(o, UNTOLD); if e == 0 { wsa_ok(s, 0) } else { wsa_fail(s, wsa_error(e)) } }
                 Err(e) => wsa_fail(s, wsa_error(e)),
             }
         }
         // The host may know at once that a machine refuses, this one above all. A socket that doesn't wait is told later here too.
         Err(ECONNREFUSED) if state_of(o) & NONBLOCKING != 0 && stream => {
             poke(record(o) + SR_ERROR, wsa_error(ECONNREFUSED));
-            set_flag(o, FAILED | CONNECT_ASKED);
+            set_flag(o, FAILED | UNTOLD | CONNECT_ASKED);
             clear_flag(o, CONNECT_TOLD);
             check_events(s, o);
             wsa_fail(s, WSAEWOULDBLOCK)
         }
-        Err(e) => wsa_fail(s, wsa_error(e)),
+        Err(e) => { if e == ECONNREFUSED && stream { set_flag(o, FAILED); } wsa_fail(s, wsa_error(e)) }
     }
 }
 /// WSAConnect. Partial: there is no quality of service, and no data goes with the connection.
@@ -1902,6 +1966,7 @@ pub fn getsockopt<S: Sys>(s: &S, h: u64, level: u64, name: u64, value: u64, size
                 settle_connect(s, o);
                 let kept = peek(r + SR_ERROR);
                 poke(r + SR_ERROR, 0);
+                clear_flag(o, UNTOLD);
                 if kept != 0 { return give_int(s, value, size_at, room, kept); }
                 let e = get_int(s, fd(o), SOL_SOCKET, SO_ERROR).unwrap_or(0);
                 return give_int(s, value, size_at, room, if e == 0 { 0 } else { wsa_error(e) });
@@ -2277,6 +2342,7 @@ pub fn WSAPoll<S: Sys>(s: &S, list: u64, count: u64, time: u64) -> Answer {
             let w = given | (got & (asked | 7));
             poke16(p + 16 * i + 10, w);
             if w != 0 { n += 1; }
+            if w & 1 != 0 && o != 0 && record(o) != 0 { clear_flag(o, UNTOLD); }
             i += 1;
         }
         n
@@ -2374,7 +2440,7 @@ pub fn select<S: Sys>(s: &S, _count: u64, reads: u64, writes: u64, errors: u64, 
                     _ => urgent(got) || failed || (record(o) != 0 && state_of(o) & FAILED != 0) || (connecting && got & POLLERR != 0),
                 };
                 poke8(chosen + at, if yes { 1 } else { 0 });
-                if yes { ready += 1; }
+                if yes { ready += 1; if k == 2 && record(o) != 0 { clear_flag(o, UNTOLD); } }
                 at += 1;
                 i += 1;
             }
@@ -3286,12 +3352,11 @@ pub fn ConnectEx<S: Sys>(s: &S, h: u64, address: u64, size: u64, from: u64, coun
     let (a, n) = match to_host(s, address, size & 0xFFFFFFFF) { Ok(x) => x, Err(e) => { set_last_error(s, e); return Ok(0); } };
     let count = count & 0xFFFFFFFF;
     if count != 0 && s.span(from, count, READ).is_err() { set_last_error(s, WSAEFAULT); return Ok(0); }
-    poke(record(o) + SR_ERROR, 0);
-    clear_flag(o, FAILED);
+    if state_of(o) & FAILED != 0 { if let Err(e) = renew(s, o) { set_last_error(s, wsa_error(e)); return Ok(0); } }
     match s.net(NET_CONNECT, fd(o), a, n, 0, 0, 0) {
         Ok(_) => { set_flag(o, CONNECTED); poke(record(o) + SR_CONNECTED_AT, s.now()); }
         Err(EINPROGRESS) | Err(EINTR) => set_flag(o, CONNECTING),
-        Err(e) => { set_last_error(s, wsa_error(e)); return Ok(0); }
+        Err(e) => { if e == ECONNREFUSED { set_flag(o, FAILED); } set_last_error(s, wsa_error(e)); return Ok(0); }
     }
     let _ = sent;
     let q = new_request(s, o, K_CONNECT, overlapped, 0);
@@ -3366,20 +3431,9 @@ pub fn DisconnectEx<S: Sys>(s: &S, h: u64, overlapped: u64, flags_given: u64, _r
     if state_of(o) & CONNECTED == 0 { set_last_error(s, WSAENOTCONN); return Ok(0); }
     let _ = s.net(NET_SHUTDOWN, fd(o), 2, 0, 0, 0, 0);
     if flags_given & 2 != 0 {
-        let r = record(o);
-        let host = host_family(peek(r + SR_FAMILY)).unwrap_or(AF_INET);
-        match s.net(NET_SOCKET, host, peek(r + SR_TYPE), peek(r + SR_PROTOCOL), 0, 0, 0) {
-            Ok(new) => {
-                cancel_all(s, o, 0);
-                unwatch(s, o);
-                let _ = s.net(NET_CLOSE, fd(o), 0, 0, 0, 0, 0);
-                prepare(s, new);
-                poke(o + FD, new);
-                poke(r + SR_WATCHED, 0);
-                poke(r + SR_FLAGS, (state_of(o) & (NONBLOCKING | OVERLAPPED)) | (0x3FF << ENABLED_SHIFT));
-            }
-            Err(e) => { set_last_error(s, wsa_error(e)); return Ok(0); }
-        }
+        if let Err(e) = replace(s, o) { set_last_error(s, wsa_error(e)); return Ok(0); }
+        fill(record(o) + SR_BOUND_AT, 0, 32);
+        poke(record(o) + SR_FLAGS, (state_of(o) & (NONBLOCKING | OVERLAPPED)) | (0x3FF << ENABLED_SHIFT));
     } else {
         set_flag(o, SHUT_SEND | SHUT_RECEIVE);
     }
