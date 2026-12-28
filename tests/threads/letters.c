@@ -153,6 +153,9 @@ static void kinds(void) {
     check(lower(-1) == -1 && upper(-1) == -1 && ((Kind)of("isalpha"))(-1) == 0, "EOF", 0, 0, 0);
 }
 
+static short (__cdecl *kind_of_float)(float);
+static int (__cdecl *sign_of_float)(float);
+static int __cdecl classify(int i) { float x = (float)(i - 'P'); return kind_of_float(x) + (sign_of_float(x) != 0); }
 static Kind one; static volatile LONG begun, ended; static volatile LONG64 done;
 static DWORD WINAPI caller(void *x) {
     LONG64 n = 0; int sum = 0; (void)x;
@@ -194,6 +197,10 @@ int main(void) {
     double alone = at_once(1), eight = at_once(8);
     printf("tolower in eight threads %.1f, in one %.1f", eight, alone);
     check(eight < 10 * alone + 100, "eight that ask at once", (int)alone, (int)eight, 0);
+    kind_of_float = of("_fdclass"); sign_of_float = of("_fdsign"); one = classify;
+    alone = at_once(1); eight = at_once(8);
+    printf(", _fdclass and _fdsign in eight threads %.1f, in one %.1f", eight, alone);
+    check(eight < 10 * alone + 100, "eight that classify at once", (int)alone, (int)eight, 0);
     (void)sink; (void)real;
     printf("\nletters: %d checks, %d failed\n", checks, failures);
     return failures != 0;

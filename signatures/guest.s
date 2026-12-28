@@ -1232,6 +1232,51 @@ QUICK \name
 2:  mov rax, rcx
     ret
 .endr
+// As in crt_math.rt. The exponent in ecx decides, except at either end where the fraction counts too.
+.macro FP_CLASS reg, last
+    mov eax, -1
+    test ecx, ecx
+    jz 1f
+    cmp ecx, \last
+    jne 2f
+    xor eax, eax
+    test \reg, \reg
+    setne al
+    inc eax
+    ret
+1:  mov eax, -2
+    test \reg, \reg
+    cmovz eax, ecx
+2:  ret
+.endm
+QUICK _fdclass
+    movd edx, xmm0
+    mov ecx, edx
+    shr ecx, 23
+    and ecx, 0xFF
+    shl edx, 9
+    FP_CLASS edx, 0xFF
+.irp name, _dclass, _ldclass
+QUICK \name
+    movq rdx, xmm0
+    mov rcx, rdx
+    shr rcx, 52
+    and ecx, 0x7FF
+    shl rdx, 12
+    FP_CLASS rdx, 0x7FF
+.endr
+QUICK _fdsign
+    movd eax, xmm0
+    shr eax, 16
+    and eax, 0x8000
+    ret
+.irp name, _dsign, _ldsign
+QUICK \name
+    movq rax, xmm0
+    shr rax, 48
+    and eax, 0x8000
+    ret
+.endr
 QUICK _finite
     movq rax, xmm0
     add rax, rax
