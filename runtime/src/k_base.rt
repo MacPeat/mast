@@ -346,7 +346,8 @@ pub fn GetEnvironmentVariableA<S: Sys>(s: &S, name: u64, to: u64, room: u64) -> 
 }
 pub fn set_variable<S: Sys>(s: &S, name: Wide, value: Option<Wide>) -> Answer {
     if name.count == 0 || process::name_end(name) != name.count { return fail(s, ERROR_BAD_PARAMETER); }
-    if value == None && process::variable(s, name) == None { return fail(s, ERROR_ENVVAR_NOT_FOUND); }
+    // To take away what isn't there is no failure on Windows: Rust's standard library, for one, counts on it, metalsharp/mast#91.
+    if value == None && process::variable(s, name) == None { return Ok(1); }
     if process::set_variable(s, name, value) { Ok(1) } else { fail(s, ERROR_NOT_ENOUGH_MEMORY) }
 }
 pub fn SetEnvironmentVariableW<S: Sys>(s: &S, name: u64, value: u64) -> Answer { let n = s.wide(name)?; let v = if value == 0 { None } else { Some(s.wide(value)?) }; set_variable(s, n, v) }
