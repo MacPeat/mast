@@ -14,6 +14,7 @@
 #include <netdb.h>
 #include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,11 +52,65 @@ static int setting(SecCertificateRef c, SecTrustSettingsDomain of) {
     if (all) CFRelease(all);
     return r;
 }
+// The Mac's own roots. SecTrustCopyAnchorCertificates asks a service of macOS, and a program with a TLS of its own that gets no root
+// trusts no server at all. So if it has none twice, they come from the file that macOS keeps them in, which has the same: of the
+// certificates in there, those that name themselves as issuer. MAST_ROOTS is for tests: with "file" the service has none, with "late"
+// there are none at all the first time. What went wrong is said, for a report.
+static CFArrayRef roots_of_file(void) {
+    int fd = open("/System/Library/Keychains/SystemRootCertificates.keychain", O_RDONLY | O_CLOEXEC);
+    struct stat s;
+    if (fd < 0) return NULL;
+    size_t size = fstat(fd, &s) || s.st_size <= 0 || s.st_size > 64 << 20 ? 0 : (size_t)s.st_size;
+    uint8_t *all = size ? malloc(size) : NULL;
+    ssize_t got = all ? pread(fd, all, size, 0) : 0;
+    close(fd);
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    // Each is there as it is: a sequence with a size of two bytes that starts with a sequence.
+    for (size_t i = 0, n = got > 0 ? (size_t)got : 0; i + 5 < n; i++) {
+        if (all[i] != 0x30 || all[i + 1] != 0x82 || all[i + 4] != 0x30) continue;
+        size_t whole = 4 + ((size_t)all[i + 2] << 8 | all[i + 3]);
+        if (whole > n - i) continue;
+        CFDataRef d = CFDataCreate(NULL, all + i, (CFIndex)whole);
+        SecCertificateRef c = SecCertificateCreateWithData(NULL, d);
+        CFRelease(d);
+        if (!c) continue;
+        CFDataRef subject = SecCertificateCopyNormalizedSubjectSequence(c), issuer = SecCertificateCopyNormalizedIssuerSequence(c);
+        if (subject && issuer && CFEqual(subject, issuer)) CFArrayAppendValue(list, c);
+        if (subject) CFRelease(subject);
+        if (issuer) CFRelease(issuer);
+        CFRelease(c);
+        i += whole - 1;
+    }
+    free(all);
+    return list;
+}
+static OSStatus own_roots(CFArrayRef *out) {
+    static atomic_int asked;
+    const char *test = getenv("MAST_ROOTS");
+    if (test && !strcmp(test, "late") && !atomic_fetch_add(&asked, 1)) { *out = NULL; return errSecNotAvailable; }
+    OSStatus e = errSecNotAvailable;
+    for (int i = 0; i < 2 && !(test && !strcmp(test, "file")); i++) {
+        *out = NULL;
+        e = SecTrustCopyAnchorCertificates(out);
+        if (!e && *out && CFArrayGetCount(*out)) {
+            if (getenv("MAST_WATCH")) fprintf(stderr, "mast: %ld root certificates of this Mac\n", (long)CFArrayGetCount(*out));
+            return 0;
+        }
+        if (*out) CFRelease(*out);
+    }
+    *out = roots_of_file();
+    long n = *out ? (long)CFArrayGetCount(*out) : 0;
+    fprintf(stderr, "mast: macOS gave no root certificates (error %d), its file has %ld\n", (int)e, n);
+    if (n) return 0;
+    if (*out) CFRelease(*out);
+    *out = NULL;
+    return e ? e : errSecNotAvailable;
+}
 // The certificates that the Mac trusts as roots: its own 0, and those of the settings of the user 1 and the administrator 2. Those that
 // somebody set to "Never Trust" are in none, though the Mac's functions list them: a program with a TLS of its own trusts what it gets.
 OSStatus mast_trusted(uint64_t from, CFArrayRef *out) {
     CFArrayRef all = NULL;
-    OSStatus e = from == 0 ? SecTrustCopyAnchorCertificates(&all) : SecTrustSettingsCopyCertificates((SecTrustSettingsDomain)(from - 1), &all);
+    OSStatus e = from == 0 ? own_roots(&all) : SecTrustSettingsCopyCertificates((SecTrustSettingsDomain)(from - 1), &all);
     *out = NULL;
     if (e || !all) return e;
     // Most people have set nothing, and asking for each certificate takes long.

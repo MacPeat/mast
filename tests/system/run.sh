@@ -21,7 +21,7 @@ parts=("$@")
 [ $# != 0 ] || parts=(power sleeps atoms contexts resources volumes memory process texts paths pool crypto trustees services credentials registry adapters images shell network windows drawing sections selections icons regions capabilities glyphs old_metafiles dde barriers shown small processors sets messages settings)
 failed=0
 for name in "${parts[@]}"; do
-  [ "$name" != sdl ] && [ "$name" != controls ] && [ "$name" != zones ] && [ "$name" != remap ] && [ "$name" != exports ] && [ "$name" != hive ] || continue
+  [ "$name" != sdl ] && [ "$name" != controls ] && [ "$name" != zones ] && [ "$name" != remap ] && [ "$name" != exports ] && [ "$name" != hive ] && [ "$name" != roots ] || continue
   echo "$name"
   [ "$name" != sleeps ] || export MAST_POWER_EVENTS="4 18 7 10"      # as if the Mac slept, woke, and lost its mains
   if timeout 60 "$mast" run "$out/program.exe" "$name" . | tee "$out/$name.txt" && grep -q "^$name: done, 0 failed" "$out/$name.txt"; then echo "  ok"; else echo "  FAILED"; failed=$((failed + 1)); fi
@@ -51,6 +51,17 @@ if [ $# = 0 ] || [[ " $* " = *" exports "* ]]; then
   echo exports
   ${KIND:-x86_64}-w64-mingw32-gcc -s -O1 -Wall -static "$here/exports.c" -o "$out/exports.exe"
   if timeout 60 "$mast" run "$out/exports.exe"; then echo "  ok"; else echo "  FAILED"; failed=$((failed + 1)); fi
+fi
+if [ $# = 0 ] || [[ " $* " = *" roots "* ]]; then
+  echo roots
+  ${KIND:-x86_64}-w64-mingw32-gcc -s -O1 -Wall -static "$here/roots.c" -o "$out/roots.exe" -lcrypt32
+  # As it is, with the Mac's service for roots without any, and with none at all the first time.
+  all=$(timeout 60 "$mast" run "$out/roots.exe" | tr -d '\r') || true
+  file=$(MAST_ROOTS=file timeout 60 "$mast" run "$out/roots.exe" 2> "$out/roots.txt" | tr -d '\r') || true
+  late=$(MAST_ROOTS=late timeout 60 "$mast" run "$out/roots.exe" 2>> "$out/roots.txt" | tr -d '\r') || true
+  echo "$all, from the file $file, late $late"
+  read -r n again sum <<< "$all"
+  if [ "${n:-0}" -gt 20 ] && [ "$all" = "$n $n $sum" ] && [ "$file" = "$all" ] && [ "$late" = "0 $n $sum" ] && grep -q "its file has $n" "$out/roots.txt"; then echo "  ok"; else echo "  FAILED"; failed=$((failed + 1)); fi
 fi
 if [ $# = 0 ] || [[ " $* " = *" hive "* ]]; then
   echo hive

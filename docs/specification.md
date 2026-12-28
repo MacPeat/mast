@@ -959,6 +959,9 @@ Schannel (`sspi.rt`, `host/tls.c`) is on GnuTLS, which the framework brings, as 
 trust. Certificates of the program's own, with their keys, come from its stores, for a client and for a server
 (`AcceptSecurityContext`). `tests/system/security.sh` has both versions against OpenSSL's server and client, in both widths.
 
+Programs with a TLS of their own take the roots from the store `ROOT`, which has the Mac's. If macOS gives none, they come from
+`/System/Library/Keychains/SystemRootCertificates.keychain`, a line in the log says so, and an empty list is never kept.
+
 > [!NOTE]
 > **Not there**: DTLS,
 > renegotiation and resumed sessions.

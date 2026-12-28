@@ -519,9 +519,10 @@ impl Machine for Mac {
                 }
                 host::CFRelease(array);
             }
+            // Without the system's own it is no list: it is asked for again, see `first_of`.
+            if b.size == 0 { return (0, 0); }
             source += 1;
         }
-        if b.size == 0 { return (0, 0); }
         let kept = keep(b.size);
         copy(kept, b.at, b.size);
         (kept, b.size)
