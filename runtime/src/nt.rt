@@ -992,7 +992,7 @@ pub fn NtQueryInformationThread<S: Sys>(s: &S, handle: u64, class: u64, to: u64,
             b.u32(8);
             b.u32(8);
         }
-        9 => word(&mut b, if crate::far::is(o) { crate::far::start(s, o) } else { crate::threads::start_of(s, t) }),
+        9 => word(&mut b, if crate::far::is(o) { crate::far::start(s, o) } else { crate::threads::entry(s, o) }),
         12 => b.u32(1),
         // ThreadIsIoPending, as GetThreadIOPendingFlag has it.
         16 => b.u32(0),

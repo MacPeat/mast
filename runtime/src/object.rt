@@ -87,6 +87,8 @@ pub const USER_TIME: u64 = 104;
 pub const SYSTEM_TIME: u64 = 112;
 /// Of a thread: when it began.
 pub const BORN: u64 = 120;
+/// Where a thread began, kept when its records go away.
+pub const THREAD_ENTRY: u64 = 216;
 /// Of a thread: whether it asked to be hidden from debuggers.
 pub const HIDDEN: u64 = 264;
 /// Whether the threads that wait for objects of this type have their wait blocks in its WAITERS. A file's fields
