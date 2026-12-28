@@ -225,6 +225,9 @@ mast_port_NtCreateIoCompletion runtime::api::port_NtCreateIoCompletion iiiii>i
 mast_port_NtSetIoCompletion runtime::api::port_NtSetIoCompletion iiiiii>i
 mast_port_NtRemoveIoCompletion runtime::api::port_NtRemoveIoCompletion iiiiii>i
 mast_port_NtRemoveIoCompletionEx runtime::api::port_NtRemoveIoCompletionEx iiiiiii>i
+mast_port_NtCreateWaitCompletionPacket runtime::api::port_NtCreateWaitCompletionPacket iiii>i
+mast_port_NtAssociateWaitCompletionPacket runtime::api::port_NtAssociateWaitCompletionPacket iiiiiiiii>i
+mast_port_NtCancelWaitCompletionPacket runtime::api::port_NtCancelWaitCompletionPacket iii>i
 mast_thread_api_NtGetContextThread runtime::api::thread_api_NtGetContextThread iii>i
 mast_thread_api_NtSetContextThread runtime::api::thread_api_NtSetContextThread iii>i
 mast_thread_api_NtSignalAndWaitForSingleObject runtime::api::thread_api_NtSignalAndWaitForSingleObject iiiii>i

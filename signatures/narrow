@@ -16,7 +16,7 @@ RtlAcquirePrivilege = shared
 RtlReleasePrivilege = shared
 # SIZE_T, ULONG_PTR and the like, throughout.
 size NtFlushInstructionCache RtlAllocateHeap RtlReAllocateHeap RtlSizeHeap RtlMoveMemory RtlFillMemory RtlZeroMemory \
-    RtlCompareMemory RtlWaitOnAddress NtAlertThreadByThreadId NtSetIoCompletion
+    RtlCompareMemory RtlWaitOnAddress NtAlertThreadByThreadId NtSetIoCompletion NtAssociateWaitCompletionPacket
 # These are of the x64 way of exceptions, or have no 32-bit export.
 only64 RtlRestoreContext RtlLookupFunctionEntry RtlVirtualUnwind RtlUnwindEx RtlAddFunctionTable RtlDeleteFunctionTable \
     RtlAddGrowableFunctionTable RtlGrowFunctionTable RtlDeleteGrowableFunctionTable RtlCopyMemory __C_specific_handler \
@@ -77,6 +77,7 @@ NtQueryAttributesFile status(in:OBJECT_ATTRIBUTES,ptr)
 NtCreateTimer status(out:handle,u32,in:OBJECT_ATTRIBUTES,u32)
 NtOpenTimer status(out:handle,u32,in:OBJECT_ATTRIBUTES)
 NtCreateIoCompletion status(out:handle,u32,in:OBJECT_ATTRIBUTES,u32)
+NtCreateWaitCompletionPacket status(out:handle,u32,in:OBJECT_ATTRIBUTES)
 NtRemoveIoCompletion status(handle,out:size,out:size,out:IO_STATUS_BLOCK,ptr)
 NtRemoveIoCompletionEx status(handle,io:FILE_IO_COMPLETION_INFORMATION*2,u32,ptr,ptr,bool)
 NtGetContextThread = shared

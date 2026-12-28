@@ -37,6 +37,8 @@ pub const DEBUG: u64 = 14;
 pub const HELD: u64 = 15;
 /// The object directory of the session, see `BaseGetNamedObjectDirectory`.
 pub const DIRECTORY: u64 = 16;
+/// A wait completion packet, see `port`.
+pub const WAIT_PACKET: u64 = 17;
 pub const HELD_KIND: u64 = 32;
 pub const HELD_NEXT: u64 = 40;
 /// A power request, see `k_power`; a service control manager's handle or a service's, see `services`; an activation
@@ -272,6 +274,7 @@ pub fn release<S: Sys>(s: &S, object: u64) {
         if peek(object + TYPE) == SECTION { crate::k_base::section_closed(s, object); }
         if peek(object + TYPE) == TIMER { crate::timer::closed(s, object); }
         if peek(object + TYPE) == PORT { crate::port::closed(s, object); }
+        if peek(object + TYPE) == WAIT_PACKET { crate::port::packet_closed(s, object); }
         if peek(object + TYPE) == SNAPSHOT { crate::peers::snapshot_closed(s, object); }
         if peek(object + TYPE) == HELD { crate::k_power::held_closed(s, object); }
         if peek(object + TYPE) == crate::job::JOB { crate::job::closed(s, object); }
