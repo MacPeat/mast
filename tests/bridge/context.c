@@ -28,7 +28,8 @@ static void puts_all(Thing **to, uint32_t start, uint32_t count, Thing *const *l
 static void gives(Thing *const *from, uint32_t start, uint32_t count, Thing **list) { for (uint32_t i = 0; i < count; i++) { list[i] = from[start + i]; if (list[i]) list[i]->count++; } }
 static void give(Thing *a, Thing **to) { gives(&a, 0, 1, to); }
 
-static int32_t QueryInterface(Context *c, const void *iid, void **out) { (void)iid; *out = c; return 0; }
+static Context *one(Context *c);
+static int32_t QueryInterface(Context *c, const void *iid, void **out) { (void)iid; *out = one(c); return 0; }
 static uint32_t AddRef(Context *c) { (void)c; return 2; }
 static uint32_t Release(Context *c) { (void)c; return 1; }
 #define STAGE(S, i) \
@@ -132,7 +133,9 @@ static Thing device_object = { device_table, 1 };
 static void GetDevice(Context *c, Thing **device) { (void)c; device_object.count++; *device = &device_object; }
 static const mbi_function device_methods[] = { { "QueryInterface", "ipqQ", 0 }, { "AddRef", "Ip", 0 }, { "Release", "Ip", 0 }, { "GetCreationFlags", "Ip", 0 } };
 
-static Context contexts[2] = { { table, 0 }, { table, 1 } };
+// The third is the first by another address, as engines have it that make an object for each interface.
+static Context contexts[3] = { { table, 0 }, { table, 1 }, { table, 0 } };
+static Context *one(Context *c) { return &contexts[c->type]; }
 static Context *TheContext(uint32_t type) { return &contexts[type]; }
 static Thing *TheThing(uint32_t i) { things[i].v = thing_table; things[i].count++; return &things[i]; }
 static Thing *TheLock(void) { return &lock_object; }

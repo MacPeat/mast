@@ -289,6 +289,15 @@ int main(int count, char **given) {
     for (int i = 0; i < 100; i++) set(c, 0, 0);
     few(Arrived(), "calls when that is over");
     draws();
+    // The same context by another address, which was seen while no context had the record: what is set there counts too.
+    Nothing();
+    Context *other = TheContext(2);
+    other->v->OMSetRenderTargets(other, 0, NULL, NULL);
+    wake(0);
+    for (int i = 0; i < 4; i++) set(c, 0, 0);
+    set(other, 0, 1);
+    set(c, 0, 0);
+    check(is(c, 0, 0), "what is set after the same context's other address was used", 0, 0);
     // Counts and places that no context has go to it as they are, and none of them is read here.
     c->v->PSSetShaderResources(c, 0, 0, NULL);
     c->v->PSSetShaderResources(c, 5, 0, NULL);
