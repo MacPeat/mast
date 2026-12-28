@@ -208,7 +208,7 @@ def shape_arm(f):
 def guest_code(clang, name='guest', target='x86_64'):
     """The functions of guest.s, of guest32.s, or of guest-arm.s, each as its bytes."""
     at = os.path.join(BUILD, name + '.o')
-    subprocess.run([clang, '-target', target + '-pc-windows-gnu', '-c', os.path.join(TABLES, name + '.s'), '-o', at], check=True)
+    subprocess.run([clang, '-target', target + '-pc-windows-gnu', '-I', TABLES, '-c', os.path.join(TABLES, name + '.s'), '-o', at], check=True)
     b = open(at, 'rb').read()
     sections, symbols, count, optional = *struct.unpack_from('<2xH4xII', b), struct.unpack_from('<H', b, 16)[0]
     for i in range(sections):

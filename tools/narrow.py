@@ -568,7 +568,7 @@ def in_registers(number, count, sse):
 def guest_code(clang, build):
     """The functions of guest32.s, each as its bytes."""
     at = os.path.join(build, 'guest32.o')
-    subprocess.run([clang, '-target', 'i686-pc-windows-gnu', '-c', os.path.join(TABLES, 'guest32.s'), '-o', at], check=True)
+    subprocess.run([clang, '-target', 'i686-pc-windows-gnu', '-I', TABLES, '-c', os.path.join(TABLES, 'guest32.s'), '-o', at], check=True)
     return at
 
 
