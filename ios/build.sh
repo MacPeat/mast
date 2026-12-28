@@ -7,7 +7,7 @@
 # takes what build.sh made of the tables, cpu/ and runtime/, so that one runs first. Frameworks has Mast seven times more, for the
 # programs that others start, see ios/shared.h: an app has as many of these as it wants programs beside the first one. A bridge's
 # library is there too, once for each program that uses it at a time, see ios/bridges.c, and its bridge.conf is among the resources.
-# The parts are core, readers, host, resources, copies and test, and without any it is all of them.
+# The parts are core, readers, host, resources, copies and test, and without any it is all of them. And there is mullion, see below.
 #
 # LLVM is the folder of clang, lld and LLVM's tools, 18 or newer. DARWIN is one with the headers any-darwin-any and with
 # libSystem.tbd, as Zig ships them in lib/libc/include and lib/libc/darwin. CORE names a library to take for runtime/ in
@@ -155,6 +155,23 @@ bridge() { # bridge NAME TIMES CONF FILE [OPTION OF THE LINKER]...
     "${lld[@]}" -adhoc_codesign -install_name "@rpath/$file" -o "$out/Frameworks/$file" "$out/ends.o" "$@" "${any[@]}" "${with[@]}"
   done
   cp "$conf" "$out/resources/bridges/$name/bridge.conf"
+}
+# Mullion, Direct3D on Metal, of src/mullion, see tools/engines.sh. It wants more than the rest does, so it runs only when it is named:
+# LIBCXX is Zig's lib folder, which has the sources of C++'s library, METAL_CPP Apple's headers of Metal for C++, LLVM_SOURCE and
+# LLVM_BUILT are LLVM 23 and its libraries for iOS, see ios/mullion/llvm.sh, and there are ninja and sqlite3.h. As many programs as
+# ENGINES says can use it at a time. The app has to show the licences.
+mullion() {
+  local made=$PWD/$out/mullion from=src/mullion part
+  export LLVM METAL_CPP=${METAL_CPP:?} LIBCXX=${LIBCXX:?} LLVM_SOURCE=${LLVM_SOURCE:?} LLVM_BUILT=${LLVM_BUILT:?} SYSROOT=$PWD/$out/sdk
+  mkdir -p "$made" "$SYSROOT/usr" "$out/licences/mullion"
+  ln -sfn "$(cd "$DARWIN/any-darwin-any" && pwd)" "$SYSROOT/usr/include"
+  python3 ios/mullion/metal-headers.py "$METAL_CPP" "$made/headers"
+  python3 ios/mullion/build.py "$from" "$made"
+  ninja -C "$made" ${JOBS:+-j "$JOBS"}
+  bridge mullion "${ENGINES:-4}" "$from/src/mast/bridge.conf" -force_load "$made/libmullion.a" "$made/libcxx.a" "$LLVM_BUILT"/lib/*.a
+  cp "$from/LICENSE" "$from"/docs/licenses/*.txt "$out/licences/mullion/"
+  cp "$from/external/nvapi/License.txt" "$out/licences/mullion/nvapi.txt"
+  cp "$METAL_CPP/LICENSE.txt" "$out/licences/mullion/metal-cpp.txt"
 }
 # ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Eight programs run in one
 # process, one after another, and four of them end with much going on.
