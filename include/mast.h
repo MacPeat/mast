@@ -122,7 +122,7 @@ typedef struct mast_image_info {
     char company[256];
     char product[256];
     char container_id[64];       /* empty if the program's folder would get one at the first launch */
-    uint32_t is_game;            /* it draws or plays as games do, by what it imports */
+    uint32_t is_game;            /* it draws or plays as games do, by what it imports, or Steam installed it */
     char description[256];
 } mast_image_info;
 

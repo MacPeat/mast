@@ -782,7 +782,8 @@ the newest one waits for the main thread (`present` in `host/ui.m`). So a progra
 In full screen, or with raw input, Command is a key like another. Elsewhere Command with C, V, X, Z, A, S or Y is Control's.
 
 A program that imports a graphics or controller API runs in `mast-host-game.app`, which declares itself a game, so that
-macOS can turn Game Mode on.
+macOS can turn Game Mode on. So does one with windows below Steam's `steamapps/common`, as some games' own programs only load the DLL
+that draws. Setups in `Steamworks Shared`, `_CommonRedist` and `_Redist` aren't games.
 
 A ramp of `SetDeviceGammaRamp` is the display's while the program is in front in full screen. `RegisterPowerSettingNotification` sends
 the value a setting has now; later changes aren't told. `tests/gui/dock.c`.

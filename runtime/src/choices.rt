@@ -23,7 +23,7 @@ const SINGLE: [(&[u8], &[u8]); 11] = [(b"windows", b"MAST_GAME_WINDOWS"), (b"cor
     (b"network", b"MAST_NETWORK"), (b"sandbox", b"MAST_SANDBOX"), (b"keys", b"MAST_GAME_KEYS"), (b"memory", b"MAST_GAME_MEMORY")];
 const SEVERAL: [(&[u8], &[u8]); 3] = [(b"variable", b"MAST_GAME_VARIABLE="), (b"without", b"MAST_GAME_WITHOUT="), (b"override", b"MAST_GAME_OVERRIDE=")];
 /// Parts of a library's paths that hold setups of runtimes rather than games.
-const SETUPS: [&[u8]; 3] = [b"/Steamworks Shared/", b"/_CommonRedist/", b"/_Redist/"];
+pub const SETUPS: [&[u8]; 3] = [b"/Steamworks Shared/", b"/_CommonRedist/", b"/_Redist/"];
 
 /// A piece of the file.
 #[derive(Clone, Copy)]
