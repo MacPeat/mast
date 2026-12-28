@@ -205,6 +205,8 @@ pub fn signal<S: Sys>(s: &S, o: u64) {
         let w = peek(t + WAIT_BLOCKS);
         b = peek(b);
         if peek(t + TERMINATING) != 0 || peek(w + W_RESULT) != 0 { continue; }
+        // One that is suspended can't take it, so it is another's. It looks again when it goes on.
+        if peek(t + SUSPENDED) != 0 && (kind == PORT || kind == MUTANT) { continue; }
         let (list, count, all) = (peek(w + W_LIST), peek(w + W_COUNT), peek(w + W_ALL) != 0);
         if kind == PORT {
             if all { rouse(s, t); } else if peek32(t + WAKE) == 0 { last = t; }
@@ -300,11 +302,22 @@ fn wait_in<S: Sys>(s: &S, list: u64, count: u64, all: bool, end: u64, alertable:
         poke32(s.thread() + WAKE, 0);
         if !on { on = true; enlist(s, list, count, true); }
         s.block(s.thread() + WAKE, units);
+        // A suspended waiter must not take the packet until it resumes. What it was woken for is another's meanwhile. Leave
+        // the wait before ending the thread.
+        if s.t(SUSPENDED) != 0 { let mut i = 0u64; while i < count { pass_on(s, peek(list + 8 * i), 0); i += 1; } }
+        while s.t(SUSPENDED) != 0 && s.t(TERMINATING) == 0 {
+            poke32(s.thread() + WAKE, 0);
+            if s.t(SUSPENDED) != 0 { s.block(s.thread() + WAKE, FOREVER); }
+        }
         if s.t(TERMINATING) != 0 { leave(s, list, count, on, false); }
         crate::threads::check_end(s);
     };
     leave(s, list, count, on, packet && result == 0);
     result
+}
+/// A free mutant, or a port with more packets than are `taken`, wakes the next one who waits for it.
+fn pass_on<S: Sys>(s: &S, o: u64, taken: u64) {
+    if peek(o + TYPE) == MUTANT && peek(o + SIGNAL) == 0 || peek(o + TYPE) == PORT && peek(o + SIGNAL) > taken { signal(s, o); }
 }
 /// The thread waits no longer. If it was woken for a mutant or a port and doesn't have it, that is another thread's. The one that
 /// takes a port's `packet` is about to.
@@ -313,8 +326,7 @@ fn leave<S: Sys>(s: &S, list: u64, count: u64, on: bool, packet: bool) {
     let mut i = 0u64;
     while i < count {
         let o = peek(list + 8 * i);
-        if on && peek(o + TYPE) == MUTANT && peek(o + SIGNAL) == 0 { signal(s, o); }
-        if on && peek(o + TYPE) == PORT && peek(o + SIGNAL) > (if packet { 1 } else { 0 }) { signal(s, o); }
+        if on { pass_on(s, o, if packet { 1 } else { 0 }); }
         crate::cell::unpin(s, o);
         release(s, o);
         i += 1;

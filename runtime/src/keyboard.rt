@@ -28,6 +28,15 @@ fn numbers<S: Sys>(s: &S, i: u64) -> (u64, u64) {
 }
 /// The layout in use as a program has it: an HKL is a handle whose upper half goes on with its sign.
 pub fn current<S: Sys>(s: &S) -> u64 { signed32(numbers(s, 0).0) }
+/// The first keyboard of a language. The one in use comes first.
+pub fn for_language<S: Sys>(s: &S, lang: u64) -> u64 {
+    for i in 0..16u64 {
+        let (h, _) = numbers(s, i);
+        if h == 0 { break; }
+        if h & 0xFFFF == lang { return h; }
+    }
+    0
+}
 pub fn name<S: Sys>(s: &S) -> Wide { let mut b = Buffer::new(s); b.hex(numbers(s, 0).1, 8, true); b.done() }
 /// The Mac's layouts in the registry's `Keyboard Layouts`, this process's own, by the names that GetKeyboardLayoutName gives. Partial: no
 /// `Layout File`, as there is no DLL of them.

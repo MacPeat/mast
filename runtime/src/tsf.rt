@@ -1,0 +1,272 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! The Text Services Framework's thread manager and input profiles. The basic and extended
+//! interfaces share the activations and the document in focus. The keyboards are those of
+//! GetKeyboardLayoutList. Text input still comes through window messages. Mast doesn't load text
+//! services, switch the Mac's layout or send notifications of changes.
+
+use crate::comobj::*;
+use crate::effects::*;
+use crate::state::*;
+
+pub const MANAGER: (u64, u64) = (0x4F236587529A9E6B, 0x503C3E687D9C9EAB);
+pub const PROFILES: (u64, u64) = (0x4884F45633C53A50, 0xEDCF3E64FD8549B0);
+const IPROFILES: (u64, u64) = (0x4EE678421F02B6C5, 0xCA953A18249A0B8A);
+const IMANAGER: (u64, u64) = (0x11D22021AA80E801, 0x6EB867B06000E093);
+const IEXTENDED: (u64, u64) = (0x4CB075943E90ADE3, 0x8C455F8F626958BB);
+const ISOURCE: (u64, u64) = (0x446F60AE4EA48A35, 0xF75924D8A8E6D68F);
+const IUI: (u64, u64) = (0x11D719DFEA1EA135, 0x5C43845B0600D2A6);
+pub const IDOCUMENT: (u64, u64) = (0x11D22021AA80E7F4, 0x6EB867B06000E093);
+
+pub const METHODS: [&[u8]; 11] = [
+    b"MastTf_Activate", b"MastTf_Deactivate", b"MastTf_CreateDocumentMgr", b"MastTf_EnumDocumentMgrs",
+    b"MastTf_GetFocus", b"MastTf_SetFocus", b"MastTf_AssociateFocus", b"MastTf_IsThreadFocus",
+    b"MastTf_GetFunctionProvider", b"MastTf_EnumFunctionProviders", b"MastTf_GetGlobalCompartment",
+];
+pub const EXTRA: [&[u8]; 2] = [b"MastTf_ActivateEx", b"MastTf_GetActiveFlags"];
+pub const SOURCE_METHODS: [&[u8]; 2] = [b"MastTf_AdviseSink", b"MastTf_UnadviseSink"];
+pub const DOCUMENT_METHODS: [&[u8]; 6] = [
+    b"MastTf_CreateContext", b"MastTf_Push", b"MastTf_Pop", b"MastTf_GetTop", b"MastTf_GetBase", b"MastTf_EnumContexts",
+];
+
+pub const EXTENDED_PART: u64 = 16;
+pub const SOURCE_PART: u64 = 24;
+const ACTIVATIONS: u64 = 32;
+const FLAGS: u64 = 40;
+const DOCUMENT: u64 = 48;
+const SINKS: u64 = 56;
+const LAST: u64 = 64;
+pub const UI_PART: u64 = 72;
+
+pub fn offered(class: u64, iid: (u64, u64)) -> u64 {
+    if iid == ISOURCE { return TF_SOURCE; }
+    if class == TF_PROFILES { return if iid == IPROFILES { class } else { NO_CLASS }; }
+    if iid == IMANAGER { class } else if iid == IEXTENDED { TF_EXTENDED } else if iid == IUI { TF_UI } else { NO_CLASS }
+}
+
+/// The thread keeps no reference of its own. Both COM and the DLL give the caller one.
+pub fn create<S: Sys>(s: &S, clsid: (u64, u64)) -> Answer {
+    let (slot, class) = if clsid == MANAGER { (TEXT_MANAGER, TF_MANAGER) } else { (TEXT_PROFILES, TF_PROFILES) };
+    let old = s.t(slot);
+    if old != 0 { MastObject_AddRef(s, old)?; return Ok(old); }
+    let o = new(s, class, if class == TF_MANAGER { 80 } else { 72 });
+    if o != 0 {
+        if class == TF_MANAGER { give_part(s, o, TF_EXTENDED); give_part(s, o, TF_UI); }
+        give_part(s, o, TF_SOURCE);
+        s.set_t(slot, o);
+    }
+    Ok(o)
+}
+pub fn gone<S: Sys>(s: &S, class: u64, o: u64) -> Result<(), Fault> {
+    let slot = if class == TF_MANAGER { TEXT_MANAGER } else { TEXT_PROFILES };
+    let mut t = s.p(THREADS);
+    while t != 0 {
+        if peek(t + slot) == o { poke(t + slot, 0); break; }
+        t = peek(t + NEXT_THREAD);
+    }
+    while s.r64(o + SINKS)? != 0 { remove(s, o + SINKS)?; }
+    if class == TF_MANAGER { release(s, s.r64(o + DOCUMENT)?)?; }
+    Ok(())
+}
+pub fn TF_CreateThreadMgr<S: Sys>(s: &S, to: u64) -> Answer { make(s, MANAGER, to) }
+pub fn TF_CreateInputProcessorProfiles<S: Sys>(s: &S, to: u64) -> Answer { make(s, PROFILES, to) }
+fn make<S: Sys>(s: &S, clsid: (u64, u64), to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let o = create(s, clsid)?;
+    s.w64(to, o)?;
+    Ok(if o == 0 { E_OUTOFMEMORY } else { S_OK })
+}
+pub fn TF_GetThreadMgr<S: Sys>(s: &S, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let o = s.t(TEXT_MANAGER);
+    s.w64(to, o)?;
+    // Without a manager it is S_OK all the same, with a null pointer.
+    if o != 0 { MastObject_AddRef(s, o)?; }
+    Ok(S_OK)
+}
+
+pub fn MastTf_Activate<S: Sys>(s: &S, p: u64, to: u64) -> Answer { MastTf_ActivateEx(s, p, to, 0) }
+pub fn MastTf_ActivateEx<S: Sys>(s: &S, p: u64, to: u64, flags: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let o = whole(s, p)?;
+    // One client ID for the application. With no text services, activation only keeps the flags
+    // of the latest call until the last deactivation.
+    s.w32(to, 32)?;
+    s.w64(o + ACTIVATIONS, s.r64(o + ACTIVATIONS)? + 1)?;
+    s.w32(o + FLAGS, 0x80000000 | flags)?;
+    Ok(S_OK)
+}
+pub fn MastTf_GetActiveFlags<S: Sys>(s: &S, p: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    s.w32(to, s.r32(whole(s, p)? + FLAGS)?)?;
+    Ok(S_OK)
+}
+pub fn MastTf_Deactivate<S: Sys>(s: &S, p: u64) -> Answer {
+    let o = whole(s, p)?;
+    let n = s.r64(o + ACTIVATIONS)?;
+    if n == 0 { return Ok(E_UNEXPECTED); }
+    s.w64(o + ACTIVATIONS, n - 1)?;
+    if n == 1 {
+        s.w32(o + FLAGS, 0)?;
+        set_document(s, o, 0)?;
+    }
+    Ok(S_OK)
+}
+
+pub fn MastTf_CreateDocumentMgr<S: Sys>(s: &S, _p: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let doc = new(s, TF_DOCUMENT, DATA);
+    s.w64(to, doc)?;
+    Ok(if doc == 0 { E_OUTOFMEMORY } else { S_OK })
+}
+fn set_document<S: Sys>(s: &S, o: u64, doc: u64) -> Result<(), Fault> {
+    let old = s.r64(o + DOCUMENT)?;
+    if doc != old {
+        add_ref(s, doc)?;
+        s.w64(o + DOCUMENT, doc)?;
+        release(s, old)?;
+    }
+    Ok(())
+}
+pub fn MastTf_SetFocus<S: Sys>(s: &S, p: u64, doc: u64) -> Answer {
+    // No window associations yet. Setting a null document leaves the last one in focus.
+    if doc != 0 { set_document(s, whole(s, p)?, doc)?; }
+    Ok(S_OK)
+}
+pub fn MastTf_GetFocus<S: Sys>(s: &S, p: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let doc = s.r64(whole(s, p)? + DOCUMENT)?;
+    s.w64(to, doc)?;
+    if doc == 0 { return Ok(S_FALSE); }
+    add_ref(s, doc)?;
+    Ok(S_OK)
+}
+pub fn MastTf_IsThreadFocus<S: Sys>(s: &S, _p: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let h = crate::window::GetFocus(s)?;
+    let focus = h != 0 && crate::window::GetWindowThreadProcessId(s, h, 0)? == s.t(THREAD_ID);
+    s.w32(to, if focus { 1 } else { 0 })?;
+    Ok(S_OK)
+}
+
+// ITfSource. Each subscription holds its own reference until it is withdrawn or the manager goes.
+// The list keeps the next entry, the cookie and the interface of the sink.
+const UI_ELEMENT: (u64, u64) = (0x11D719DFEA1EA136, 0x5C43845B0600D2A6);
+const LANGUAGE_PROFILE: (u64, u64) = (0x4652A93EB246CB75, 0x577EFD0CFEB38CBF);
+const LANGUAGE_CHANGE: (u64, u64) = (0x4C17F49443C9FE15, 0xA80A35ACA4B8E29D);
+pub fn MastTf_AdviseSink<S: Sys>(s: &S, p: u64, iid: u64, sink: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    s.w32(to, 0xFFFFFFFF)?;
+    if sink == 0 || iid == 0 { return Ok(E_INVALIDARG); }
+    let wanted = guid(s, iid)?;
+    let o = whole(s, p)?;
+    if class_of(s, o)? == TF_PROFILES {
+        if wanted != LANGUAGE_CHANGE { return Ok(0x80040202); }
+    } else if wanted != UI_ELEMENT && wanted != LANGUAGE_PROFILE { return Ok(0x80040202); }
+    let q = query(s, sink, wanted)?;
+    if q == 0 { return Ok(E_FAIL); }
+    let e = room(s, 24);
+    if e == 0 { release(s, q)?; return Ok(E_OUTOFMEMORY); }
+    let n = s.r64(o + LAST)? + 1;
+    s.w64(o + LAST, n)?;
+    s.w64(e, s.r64(o + SINKS)?)?;
+    s.w64(e + 8, n)?;
+    s.w64(e + 16, q)?;
+    s.w64(o + SINKS, e)?;
+    s.w32(to, n)?;
+    Ok(S_OK)
+}
+fn remove<S: Sys>(s: &S, link: u64) -> Result<(), Fault> {
+    let e = s.r64(link)?;
+    s.w64(link, s.r64(e)?)?;
+    let q = s.r64(e + 16)?;
+    free(s, e);
+    release(s, q)?;
+    Ok(())
+}
+pub fn MastTf_UnadviseSink<S: Sys>(s: &S, p: u64, number: u64) -> Answer {
+    let mut link = whole(s, p)? + SINKS;
+    while s.r64(link)? != 0 {
+        let e = s.r64(link)?;
+        if s.r64(e + 8)? == number & 0xFFFFFFFF { remove(s, link)?; return Ok(S_OK); }
+        link = e;
+    }
+    Ok(0x80040200)
+}
+
+// ITfInputProcessorProfiles. A keyboard layout supplies a language but isn't an installed text service.
+pub const PROFILE_METHODS: [&[u8]; 18] = [
+    b"MastTf_Register", b"MastTf_Unregister", b"MastTf_AddLanguageProfile", b"MastTf_RemoveLanguageProfile",
+    b"MastTf_EnumInputProcessorInfo", b"MastTf_GetDefaultLanguageProfile", b"MastTf_SetDefaultLanguageProfile",
+    b"MastTf_ActivateLanguageProfile", b"MastTf_GetActiveLanguageProfile", b"MastTf_GetLanguageProfileDescription",
+    b"MastTf_GetCurrentLanguage", b"MastTf_ChangeCurrentLanguage", b"MastTf_GetLanguageList", b"MastTf_EnumLanguageProfiles",
+    b"MastTf_EnableLanguageProfile", b"MastTf_IsEnabledLanguageProfile", b"MastTf_EnableLanguageProfileByDefault", b"MastTf_SubstituteKeyboardLayout",
+];
+pub fn MastTf_GetCurrentLanguage<S: Sys>(s: &S, _p: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    s.w16(to, crate::keyboard::current(s) & 0xFFFF)?;
+    Ok(S_OK)
+}
+/// For a keyboard layout Windows gives CLSID_NULL and a GUID with the HKL in its first four bytes.
+pub fn MastTf_GetDefaultLanguageProfile<S: Sys>(s: &S, _p: u64, lang: u64, category: u64, class: u64, profile: u64) -> Answer {
+    let lang = lang & 0xFFFF;
+    if lang == 0 || category == 0 || class == 0 || profile == 0 { return Ok(E_INVALIDARG); }
+    let keyboard = guid(s, category)? == (0x4784B2F034745C63, 0x311A70C8125E678B);
+    let h = if keyboard { crate::keyboard::for_language(s, lang) } else { 0 };
+    put_guid(s, class, (0, 0))?;
+    put_guid(s, profile, (h, 0))?;
+    Ok(if h == 0 { S_FALSE } else { S_OK })
+}
+pub fn MastTf_GetLanguageList<S: Sys>(s: &S, _p: u64, to: u64, count: u64) -> Answer {
+    if to == 0 || count == 0 { return Ok(E_INVALIDARG); }
+    s.w64(to, 0)?;
+    s.w32(count, 0)?;
+    let n = crate::keyboard::list(s, 0, 0)?;
+    if n == 0 { return Ok(S_OK); }
+    let list = room(s, n * 8);
+    if list == 0 { return Ok(E_OUTOFMEMORY); }
+    // Replace the handles with the distinct language IDs in their low words.
+    let n = crate::keyboard::list(s, n, list)?;
+    let mut used = 0u64;
+    for i in 0..n {
+        let id = s.r16(list + i * 8)?;
+        let mut j = 0u64;
+        while j < used && s.r16(list + j * 2)? != id { j += 1; }
+        if j == used { s.w16(list + used * 2, id)?; used += 1; }
+    }
+    s.w64(to, list)?;
+    s.w32(count, used)?;
+    Ok(S_OK)
+}
+pub fn MastTf_GetActiveLanguageProfile<S: Sys>(s: &S, _p: u64, _class: u64, lang: u64, profile: u64) -> Answer {
+    if lang == 0 || profile == 0 { return Ok(E_INVALIDARG); }
+    s.w16(lang, 0)?;
+    put_guid(s, profile, (0, 0))?;
+    Ok(S_FALSE)
+}
+// Text services put Clone first, unlike IEnumGUID and the other enumerators of ole32.
+pub const IENUM_PROFILES: (u64, u64) = (0x42C8AC5F3D61BF11, 0x44C728CC1B93CBA4);
+pub const IENUM_UI: (u64, u64) = (0x4931ACBA887AA91E, 0x3F54CF08523CDA84);
+pub const ENUM_METHODS: [&[u8]; 4] = [b"MastEnum_Clone", b"MastEnum_Next", b"MastEnum_Reset", b"MastEnum_Skip"];
+fn empty<S: Sys>(s: &S, iid: (u64, u64), each: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let e = crate::enumerate::new_enum(s, iid, crate::enumerate::PLAIN, each, 0, 0);
+    s.w64(to, e)?;
+    Ok(if e == 0 { E_OUTOFMEMORY } else { S_OK })
+}
+pub fn MastTf_EnumInputProcessorInfo<S: Sys>(s: &S, _p: u64, to: u64) -> Answer { empty(s, (0x2E000, C0), 16, to) }
+pub fn MastTf_EnumLanguageProfiles<S: Sys>(s: &S, _p: u64, _lang: u64, to: u64) -> Answer {
+    empty(s, IENUM_PROFILES, 56, to)
+}
+
+// ITfUIElementMgr. There is no text service to show a panel, so the list is empty and no ID is valid.
+pub const UI_METHODS: [&[u8]; 5] = [
+    b"MastTf_BeginUIElement", b"MastTf_UpdateUIElement", b"MastTf_EndUIElement", b"MastTf_GetUIElement", b"MastTf_EnumUIElements",
+];
+pub fn MastTf_UpdateUIElement<S: Sys>(_s: &S, _p: u64, _id: u64) -> Answer { Ok(E_INVALIDARG) }
+pub fn MastTf_EndUIElement<S: Sys>(_s: &S, _p: u64, _id: u64) -> Answer { Ok(E_INVALIDARG) }
+pub fn MastTf_GetUIElement<S: Sys>(_s: &S, _p: u64, _id: u64, _to: u64) -> Answer { Ok(E_INVALIDARG) }
+pub fn MastTf_EnumUIElements<S: Sys>(s: &S, _p: u64, to: u64) -> Answer {
+    empty(s, IENUM_UI, 8, to)
+}

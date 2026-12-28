@@ -110,6 +110,12 @@ static void ipv6(void) {
     closesocket(s);
 }
 
+static DWORD WINAPI withdraw(void *set) {
+    DWORD old;
+    Sleep(50);
+    return !VirtualProtect(set, sizeof(fd_set), PAGE_NOACCESS, &old);
+}
+
 static void nonblocking(void) {
     struct sockaddr_storage a;
     int n = sizeof a;
@@ -134,6 +140,18 @@ static void nonblocking(void) {
     FD_ZERO(&rd); FD_SET(c, &rd);
     struct timeval quick = {0, 20000};
     CHECK(select(0, &rd, NULL, NULL, &quick) == 0 && rd.fd_count == 0);
+    // The program gave the set back before the wait ended.
+    fd_set *set = VirtualAlloc(NULL, sizeof *set, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    CHECK(set);
+    FD_ZERO(set); FD_SET(c, set);
+    HANDLE worker = CreateThread(NULL, 0, withdraw, set, 0, NULL);
+    CHECK(worker);
+    struct timeval limit = {0, 500000};
+    CHECK(select(0, set, NULL, NULL, &limit) == SOCKET_ERROR && WSAGetLastError() == WSAEFAULT);
+    DWORD code;
+    CHECK(WaitForSingleObject(worker, 2000) == WAIT_OBJECT_0 && GetExitCodeThread(worker, &code) && !code);
+    CloseHandle(worker);
+    CHECK(VirtualFree(set, 0, MEM_RELEASE));
     // Nor does an error end the wait that doesn't come: the socket can send all the time, and nobody asked for that.
     struct timeval while_ = {0, 200000};
     FD_ZERO(&rd); FD_SET(c, &rd); FD_ZERO(&e); FD_SET(c, &e);

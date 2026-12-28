@@ -1,8 +1,8 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! COM's enumerators, IEnumXXXX: all have the methods Next, Skip, Reset and Clone, and differ in what an element
-//! is. One class of Mast's is all of them. Its elements are a list that it has from the start, a snapshot, which
+//! COM's enumerators, IEnumXXXX: all have the methods Next, Skip, Reset and Clone, in two orders, and differ
+//! in what an element is. The elements are a list that the enumerator has from the start, a snapshot, which
 //! its clones share; each element that Next gives is a copy of the caller's own.
 
 use crate::comobj::*;
@@ -55,7 +55,8 @@ pub fn new_enum<S: Sys>(s: &S, iid: (u64, u64), kind: u64, each: u64, count: u64
     over(s, iid, l, 0)
 }
 fn over<S: Sys>(s: &S, iid: (u64, u64), l: u64, at: u64) -> u64 {
-    let e = new(s, ENUM, E_SIZE);
+    let class = if iid == crate::tsf::IENUM_UI || iid == crate::tsf::IENUM_PROFILES { TF_ENUM } else { ENUM };
+    let e = new(s, class, E_SIZE);
     if e == 0 { return 0; }
     poke(e + E_IID, iid.0);
     poke(e + E_IID + 8, iid.1);
