@@ -183,6 +183,8 @@ pub fn mast_cannot_start(a: u64, b: u64) -> u64 { 0 }
 /// Whether MAST_TRACE_LATER holds the trace back, see `mast_ui_main` in host/ui.m.
 pub fn mast_trace_held(a: u64) -> u64 { 0 }
 pub fn mast_own_key(key: u64) -> u64 { 0 }
+pub fn mast_keychain_quiet(on: u64) -> u64 { 0 }
+pub fn mast_own_code() -> u64 { 0 }
 pub fn mast_confine(container: u64, resources: u64, program: u64, work: u64) -> u64 { 0 }
 pub fn mast_offline() -> u64 { 0 }
 pub fn mast_interfaces(a: u64) -> u64 { 0 }
@@ -234,7 +236,7 @@ pub fn mast_taped() -> u64 { 0 }
 pub fn mast_tape_to(path: u64, replay: u64) -> u64 { 0 }
 /// Wakes who sleeps at this address, once the lock is let go, see `host/share.c`.
 pub fn mast_wake(a: u64) -> u64 { 0 }
-pub fn sched_yield() -> u64 { 0 }
+pub fn mast_yield() -> u64 { 0 }
 /// The runtime's lock, see `host/threads.s`.
 pub fn mast_runtime_lock() -> u64 { 0 }
 pub fn mast_runtime_unlock() -> u64 { 0 }

@@ -168,6 +168,22 @@ pub fn call_part<S: Sys>(s: &S, function: u64, arguments: &[u64]) -> Answer {
     begins(s, function);
     s.call(function, arguments)
 }
+/// Asks a handler about an exception, whose CONTEXT is that of x86-64 for ARM64EC code too, as Microsoft's page on its ABI has it.
+/// A handler that was written for ARM64 looks for the program counter where ARM64's CONTEXT has it, and changes it there: the one around
+/// the first question that a program built with Visual C++ asks the processor does, metalsharp/mast#70. Where x86-64 has that place there
+/// is what x87 says of its last error, which ARM64EC code hasn't got. So such a handler finds the program counter in both places.
+pub fn ask<S: Sys>(s: &S, handler: u64, record: u64, frame: u64, context: u64, own: u64) -> Answer {
+    let pc = exception::pc_of(s, context);
+    if !s.mixed() || !vm::is_ec(s, handler) || !vm::is_ec(s, pc) { return call_part(s, handler, &[record, frame, context, own]); }
+    let at = context + arm::C_PC;
+    let was = peek(at);
+    poke(at, pc);
+    let answer = call_part(s, handler, &[record, frame, context, own]);
+    let now = peek(at);
+    poke(at, was);
+    if let Ok(0) = answer { if now != pc && exception::pc_of(s, context) == pc && vm::is_ec(s, now) { exception::set_pc(s, context, now); } }
+    answer
+}
 /// The next function that `call_framed` runs may be such a part.
 pub fn begins<S: Sys>(s: &S, function: u64) { if vm::is_ec(s, function) { s.set_t(E_BEGINS, PART); } }
 

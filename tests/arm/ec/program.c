@@ -86,6 +86,27 @@ static LONG page_filter(EXCEPTION_POINTERS *p, char *page) {
         || p->ExceptionRecord->ExceptionInformation[1] != (ULONG_PTR)page + 16 || p->ExceptionRecord->ExceptionAddress != (void *)p->ContextRecord->Rip) return EXCEPTION_EXECUTE_HANDLER;
     return VirtualProtect(page, 4096, PAGE_READWRITE, &old) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_EXECUTE_HANDLER;
 }
+#ifdef __arm64ec__
+// A question that the processor doesn't answer to a program, and a handler for it that looks for the program counter where ARM64's
+// CONTEXT has it, at 0x108, and goes on behind the instruction. Visual C++ puts such a pair into programs.
+__attribute__((used)) EXCEPTION_DISPOSITION asked(EXCEPTION_RECORD *r, void *frame, char *context, void *own) {
+    (void)frame; (void)own;
+    DWORD64 *pc = (DWORD64 *)(context + 0x108);
+    if (r->ExceptionCode != STATUS_ILLEGAL_INSTRUCTION || *pc != (DWORD64)r->ExceptionAddress || ((CONTEXT *)context)->Rip != *pc) return ExceptionContinueSearch;
+    if ((*(DWORD *)*pc & 0xFFFFFFE0) != 0xD5384240) return ExceptionContinueSearch;
+    *pc += 4;
+    return ExceptionContinueExecution;
+}
+static __declspec(noinline) void nothing(void) { __asm__ volatile(""); }
+static __declspec(noinline) int ask_level(void) {
+    int n;
+    __asm__ volatile(".seh_handler \"#asked\", @except");
+    nothing();
+    __asm__ volatile("mov w9, #7\n mrs x16, CurrentEL\n add %w0, w9, #1" : "=r"(n) : : "x9", "x16");
+    nothing();
+    return n;
+}
+#endif
 static __declspec(noinline) void write_at(volatile int *p, int v) { *p = v; }
 static int exceptions(void) {
     order = 0;
@@ -115,6 +136,9 @@ static int exceptions(void) {
     caught = 0;
     __try { write_at((int *)(page + 16), 88); } __except (page_filter(GetExceptionInformation(), page)) { caught = 1; }
     CHECK("an access that goes on after a filter", !caught && *(int *)(page + 16) == 88);
+#ifdef __arm64ec__
+    CHECK("a handler that knows ARM64's CONTEXT", ask_level() == 8);
+#endif
     return 0;
 }
 

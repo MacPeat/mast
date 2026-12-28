@@ -21,6 +21,34 @@ static double used(HANDLE p) {
 static double cycles(HANDLE p) { ULONG64 c = 0; return QueryProcessCycleTime(p, &c) ? c / 1e6 : -1; }
 static void busy(DWORD ms) { DWORD t = GetTickCount(); volatile int n = 0; while (GetTickCount() - t < ms) for (int i = 0; i < 100000; i++) n = n + i; }
 
+// A thread that waits by giving way over and over, as games do between frames, doesn't keep a processor busy with it.
+static void giving_way(void) {
+    for (int kind = 0; kind < 2; kind++) {
+        FILETIME a, b, k0, u0, k1, u1;
+        GetThreadTimes(GetCurrentThread(), &a, &b, &k0, &u0);
+        DWORD begun = GetTickCount();
+        while (GetTickCount() - begun < 500) if (kind) SwitchToThread(); else Sleep(0);
+        GetThreadTimes(GetCurrentThread(), &a, &b, &k1, &u1);
+        double ms = ((k1.dwLowDateTime - k0.dwLowDateTime) + (double)(u1.dwLowDateTime - u0.dwLowDateTime)) / 1e4;
+        if (ms > 250) printf("%.0f of 500 ms\n", ms);
+        IS(kind ? "SwitchToThread over and over" : "Sleep(0) over and over", ms <= 250);
+    }
+}
+// Two threads that hand a word to each other so still do it quickly.
+static volatile LONG ball;
+static DWORD WINAPI other_side(void *n) { for (LONG i = 0; i < (LONG)(INT_PTR)n; i++) { while (ball != 2 * i + 1) Sleep(0); ball = 2 * i + 2; } return 0; }
+static void to_and_fro(void) {
+    LONG rounds = 20000;
+    HANDLE t = CreateThread(NULL, 0, other_side, (void *)(INT_PTR)rounds, 0, NULL);
+    DWORD begun = GetTickCount();
+    for (LONG i = 0; i < rounds; i++) { ball = 2 * i + 1; while (ball != 2 * i + 2) Sleep(0); }
+    DWORD took = GetTickCount() - begun;
+    WaitForSingleObject(t, 5000);
+    CloseHandle(t);
+    if (took > 2000) printf("%lu ms\n", took);
+    IS("a word to and fro", took <= 2000);
+}
+
 typedef LONG (NTAPI *ProcessFn)(HANDLE, ULONG, void *, ULONG, ULONG *);
 typedef LONG (NTAPI *SystemFn)(ULONG, void *, ULONG, ULONG *);
 static char room[4 << 20];
@@ -102,6 +130,8 @@ int main(int count, char **given) {
     printf("itself in 500 ms: %.0f ms, %.0f million cycles\n", mine, own);
     IS("its own time", mine > 250 && mine < 750);
     IS("its own cycles", own > 250 && own < 5000);
+    giving_way();
+    to_and_fro();
 
     HANDLE done = CreateEventA(NULL, FALSE, FALSE, "MastSpentDone"), end = CreateEventA(NULL, TRUE, FALSE, "MastSpentEnd");
     char line[MAX_PATH + 16], path[MAX_PATH];

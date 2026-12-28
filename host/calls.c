@@ -78,6 +78,7 @@ static uint32_t turn;               // goes on with each call that may change so
 static int stale;                   // the record has to be emptied before it counts again
 static int pending;                 // a call that changes something began and hasn't ended
 static uint32_t generation = 1;     // goes on when a context may be a new one at an old address
+static uint32_t owners = 1;         // goes on when the record gets another context: who isn't the one may be the other by a second address
 static uint16_t most[18];           // how many places of each array were ever in use
 // A kind of setter whose calls hardly ever repeat isn't kept in the record for a while, and costs next to nothing then: `calls_sleep` is
 // how many of its calls go by before it is looked at again.
@@ -346,16 +347,18 @@ static int one_thread(void) {
 
 // Whether the record is of this context. Another one that is immediate gets it if it goes on alone.
 static int mine(uint64_t context, const Native *n, int sets) {
-    static __thread struct { uint64_t context; uint32_t generation; int immediate; } last;
+    static __thread struct { uint64_t context; uint32_t generation, owners; int immediate; } last;
     if (context == __atomic_load_n(&owner, __ATOMIC_ACQUIRE)) { streak = 0; return 1; }
     int windows = n->types->windows;
-    if (last.context != context || last.generation != __atomic_load_n(&generation, __ATOMIC_ACQUIRE)) {
+    uint32_t whose = __atomic_load_n(&owners, __ATOMIC_ACQUIRE);
+    if (last.context != context || last.owners != whose || last.generation != __atomic_load_n(&generation, __ATOMIC_ACQUIRE)) {
         uint64_t object = native_of(context);
         if (!object || !find_getters()) return 0;
         // The same context by another address would change what the record says unseen.
         if (owner && identity(object, windows) == owner_identity) { __atomic_store_n(&off, 1, __ATOMIC_RELEASE); drop(); return 0; }
         last.context = context;
         last.generation = generation;
+        last.owners = whose;
         last.immediate = ASKS(windows, uint32_t, (uint64_t), bridge_method(object, type_slot), object) == 0;
     }
     if (!sets || !last.immediate || (owner && ++streak < 16)) return 0;
@@ -369,6 +372,7 @@ static int mine(uint64_t context, const Native *n, int sets) {
     owner_windows = windows;
     if (grouping && !one_thread()) take_ring(context); else no_ring();
     __atomic_store_n(&calls_on, 1, __ATOMIC_SEQ_CST);
+    __atomic_add_fetch(&owners, 1, __ATOMIC_SEQ_CST);
     __atomic_store_n(&owner, context, __ATOMIC_SEQ_CST);
     return 1;
 }

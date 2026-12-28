@@ -455,7 +455,7 @@ Lpure:
     je Llocked
     movups [rbx + XMM0], xmm0
     jmp Lfreed
-2:  call _sched_yield
+2:  call _mast_yield
     mov qword ptr [rbx + RAX], 1
     jmp Lfreed
 // What the heaps do with a lock of their own. Who asks for the thread's registers waits for the result: 2, see host/dispatch.s.

@@ -87,7 +87,10 @@ static void urls(void) {
     say(" %s\n", t);
     PARSEDURLA p = { sizeof p };
     say("parsed: %lx", ParseURLA("https://a/b", &p));
-    say(" %u %s %u %u\n", p.cchProtocol, p.pszSuffix, p.cchSuffix, p.nScheme);
+    say(" %u %s %u %u", p.cchProtocol, p.pszSuffix, p.cchSuffix, p.nScheme);
+    // Programs import these two by number, as shlwapi's import library has them.
+    HMODULE m = GetModuleHandleA("shlwapi.dll");
+    say(" %d %d\n", GetProcAddress(m, MAKEINTRESOURCEA(1)) == GetProcAddress(m, "ParseURLA"), GetProcAddress(m, MAKEINTRESOURCEA(2)) == GetProcAddress(m, "ParseURLW"));
 }
 static void texts(void) {
     say("spans: %d %d %d", StrSpnA("aabbc", "ab"), StrCSpnA("aabbc", "cb"), StrCSpnIA("aaBBc", "b"));

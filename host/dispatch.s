@@ -603,7 +603,7 @@ Lpure:
     b.eq Llocked
     str q0, [x19, #XMM0]
     b Lfreed
-2:  bl _sched_yield
+2:  bl _mast_yield
     mov x9, #1
     str x9, [x19, #RAX]
     b Lfreed

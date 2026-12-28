@@ -615,7 +615,7 @@ fn ask<S: Sys>(s: &S, r: u64, c: u64) -> Answer {
             if frame < s.t(STACK_LOW) || frame >= s.t(STACK_HIGH) { break; }
             dispatcher(own, pc, base, entry, frame, 0, context, handler, data, 0);
             poke32(own + 0x4C, called);
-            let answer = crate::ec::call_part(s, handler, &[record, frame, context, own])? & 0xFFFFFFFF;
+            let answer = crate::ec::ask(s, handler, record, frame, context, own)? & 0xFFFFFFFF;
             poke(own + 0x28, 0);
             if nested == frame { poke32(record + R_FLAGS, peek32(record + R_FLAGS) & !NESTED); nested = 0; }
             match answer {

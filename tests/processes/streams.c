@@ -50,6 +50,33 @@ static DWORD WINAPI reads_until(void *p) {
     it->error = GetLastError();
     return 0;
 }
+// All instances of a pipe carry what the first one said, whatever the others ask for: both ends have to read the same.
+static void one_type(void) {
+    static const struct { DWORD first, second, server, client; } kinds[] = {
+        { PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE, PIPE_SERVER_END | PIPE_TYPE_MESSAGE, PIPE_TYPE_MESSAGE },
+        { PIPE_TYPE_BYTE, PIPE_TYPE_MESSAGE, PIPE_SERVER_END, 0 } };
+    for (int i = 0; i < 2; i++) {
+        char name[64], b[64];
+        sprintf(name, "\\\\.\\pipe\\streams-%lu-%d", GetCurrentProcessId(), i);
+        HANDLE one = CreateNamedPipeA(name, PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE, kinds[i].first, PIPE_UNLIMITED_INSTANCES, 0, 0, 0, NULL);
+        HANDLE two = CreateNamedPipeA(name, PIPE_ACCESS_DUPLEX, kinds[i].second, PIPE_UNLIMITED_INSTANCES, 0, 0, 0, NULL);
+        HANDLE ends[2] = { one, two }, clients[2];
+        CHECK(one != INVALID_HANDLE_VALUE && two != INVALID_HANDLE_VALUE);
+        for (int k = 0; k < 2; k++) {
+            DWORD flags = 9, n = 0;
+            CHECK(GetNamedPipeInfo(ends[k], &flags, NULL, NULL, NULL) && flags == kinds[i].server);
+            clients[k] = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+            CHECK(clients[k] != INVALID_HANDLE_VALUE && GetNamedPipeInfo(clients[k], &flags, NULL, NULL, NULL) && flags == kinds[i].client);
+            CHECK(ConnectNamedPipe(ends[k], NULL) || GetLastError() == ERROR_PIPE_CONNECTED);
+            CHECK(WriteFile(clients[k], "\xEA\xDC\1\0\0", 6, &n, NULL) && n == 6);
+            CHECK(ReadFile(ends[k], b, sizeof b, &n, NULL) && n == 6 && !memcmp(b, "\xEA\xDC\1\0\0", 6));
+            CHECK(WriteFile(ends[k], "back", 4, &n, NULL) && n == 4);
+            CHECK(ReadFile(clients[k], b, sizeof b, &n, NULL) && n == 4 && !memcmp(b, "back", 4));
+        }
+        for (int k = 0; k < 2; k++) CloseHandle(clients[k]), CloseHandle(ends[k]);
+    }
+}
+
 int main(void) {
     query = (void *)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationFile");
     HANDLE r, w, file;
@@ -99,6 +126,7 @@ int main(void) {
         CloseHandle(waits); CloseHandle(r); CloseHandle(w);
     }
     CHECK(!CancelSynchronousIo(GetCurrentThread()) && GetLastError() == ERROR_NOT_FOUND);
+    one_type();
     // A file is no pipe.
     char path[MAX_PATH];
     GetModuleFileNameA(NULL, path, sizeof path);
