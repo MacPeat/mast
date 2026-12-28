@@ -169,7 +169,7 @@
 "updates.failed" = "The update wasn’t installed";
 "updates.auto" = "Update automatically";
 "updates.auto.text" = "Looks for a new version when Mast starts, downloads it and puts it in place at the next start.";
-"updates.new" = "New in {0}";
+"updates.notes" = "Release Notes";
 "updates.current" = "Mast {0} is installed";
 "updates.uptodate" = "Mast {0} is up to date";
 "updates.found.text" = "{0} to download. Your games, settings and saved games stay as they are.";

@@ -169,7 +169,7 @@
 "updates.failed" = "アップデートはインストールされませんでした";
 "updates.auto" = "自動的にアップデート";
 "updates.auto.text" = "Mastの起動時に新しいバージョンを探してダウンロードし、次の起動時にインストールします。";
-"updates.new" = "{0}の新機能";
+"updates.notes" = "リリースノート";
 "updates.current" = "Mast {0}がインストールされています";
 "updates.uptodate" = "Mast {0}は最新です";
 "updates.found.text" = "ダウンロードは{0}です。ゲーム、設定、セーブデータはそのまま残ります。";

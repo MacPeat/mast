@@ -169,7 +169,7 @@
 "updates.failed" = "La actualización no se ha instalado";
 "updates.auto" = "Actualizar automáticamente";
 "updates.auto.text" = "Busca una versión nueva al abrir Mast, la descarga y la instala la próxima vez que se abra.";
-"updates.new" = "Novedades de {0}";
+"updates.notes" = "Notas de la versión";
 "updates.current" = "Mast {0} está instalado";
 "updates.uptodate" = "Mast {0} está al día";
 "updates.found.text" = "{0} por descargar. Tus juegos, ajustes y partidas guardadas quedan como están.";
