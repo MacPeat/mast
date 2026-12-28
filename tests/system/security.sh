@@ -50,6 +50,8 @@ sleep 1
 failed=0
 run() { echo "$1"; if timeout 100 "$mast" run "$out/security.exe" "$@" | tee "$out/$1.txt" && grep -q "^$1: done, 0 failed" "$out/$1.txt"; then echo "  ok"; else echo "  FAILED"; failed=$((failed + 1)); fi; }
 run keys
+# Making a key in memory also works without access to the Mac's Keychain.
+MAST_SANDBOX=on run keys
 run tls $port
 run both
 run chains
