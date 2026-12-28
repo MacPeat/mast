@@ -32,7 +32,8 @@ core() {
     from=$out/plain.a
   fi
   # The runtime names these itself, without host/tape.c between.
-  "$LLVM/llvm-objcopy" --redefine-sym _mprotect=_mast_ios_mprotect --redefine-sym _mincore=_mast_ios_mincore "$from" "$out/runtime.a"
+  "$LLVM/llvm-objcopy" --redefine-sym _mprotect=_mast_ios_mprotect --redefine-sym _mincore=_mast_ios_mincore --redefine-sym _signal=_mast_ios_signal "$from" "$out/runtime.a"
+  python3 ios/tools/state.py "$out/runtime.a"
 }
 # The readers in Blood, as readers/build.sh makes them for the Mac. Its compiler wants a folder as Apple's SDK is, and /usr/bin/libtool.
 readers() {
@@ -44,20 +45,25 @@ readers() {
     --emit-header "$here/build/readers/readers.h" -o "$here/$out/libreaders.a")
 }
 host() {
-  local part own=() mac=()
-  for part in dispatch shims threads launch keychain narrow; do compile -DMAST_IOS -D__exit=_mast_ios_exit -I . -x assembler-with-cpp -c "host/$part.s" -o "$out/$part.o"; done
+  local part own=() mac=() held=()
+  # What a program gets from the system is given back at its end, see ios/held.c, and its threads are stopped.
+  for part in open openat fcntl mmap munmap; do held+=("-D_$part=_mast_ios_$part"); done
+  held+=(-D_pthread_create=_mast_ios_thread -D__exit=_mast_ios_exit)
+  for part in dispatch shims threads launch keychain narrow; do compile -DMAST_IOS "${held[@]}" -I . -x assembler-with-cpp -c "host/$part.s" -o "$out/$part.o"; done
   compile -I . -x assembler-with-cpp -c build/thunks.s -o "$out/thunks.o"
   for part in tables text; do compile -c "build/$part.s" -o "$out/$part.o"; done
   # ios/ has its own of these, which are about memory.
   for part in jit_memory writable copy flush renew table ends; do mac+=("-D_x86_host_$part=_mast_mac_$part"); done
-  compile "${mac[@]}" -x assembler-with-cpp -c cpu/host.s -o "$out/cpu-host.o"
+  compile "${held[@]}" "${mac[@]}" -x assembler-with-cpp -c cpu/host.s -o "$out/cpu-host.o"
   # The runtime asks the system through this file, and where iOS wants another way it asks ios/.
   for part in mmap mprotect msync; do own+=("-D$part=mast_ios_$part"); done
-  c "${own[@]}" -D_exit=mast_ios_exit -Dposix_spawn=mast_ios_spawn -Dx86_host_clock_page=mast_mac_clock_page -c host/tape.c -o "$out/tape.o"
-  for part in lock priority logs share readers; do c -c "host/$part.c" -o "$out/$part.o"; done
-  for part in memory entry jit stubs; do c -c "ios/$part.c" -o "$out/ios-$part.o"; done
+  c "${own[@]}" -include ios/tape.h -Dpthread_create=mast_ios_thread -D_exit=mast_ios_exit -Dposix_spawn=mast_ios_spawn -Dx86_host_clock_page=mast_mac_clock_page -c host/tape.c -o "$out/tape.o"
+  for part in lock priority logs share; do c -c "host/$part.c" -o "$out/$part.o"; done
+  c -Dcalloc=mast_ios_calloc -Dfree=mast_ios_free -c host/readers.c -o "$out/readers.o"
+  python3 ios/tools/state.py "$out"/{cpu-host,threads}.o
+  for part in memory entry jit stubs held threads; do c -c "ios/$part.c" -o "$out/ios-$part.o"; done
   rm -f "$out/libmast.a"
-  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,ios-memory,ios-entry,ios-jit,ios-stubs,cpu}.o
+  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,ios-memory,ios-entry,ios-jit,ios-stubs,ios-held,ios-threads,cpu}.o
 }
 resources() {
   rm -rf "$out/resources"
@@ -91,19 +97,24 @@ link() { # link PROGRAM MAIN.o
   "$LLVM/ld64.lld" -arch arm64 -platform_version ios 17.4 26.0 -adhoc_codesign -dead_strip -no_fixup_chains -o "$1" \
     "${parts[@]}" "$out"/stubs/{libSystem,libcompression,CoreFoundation,Security}.tbd
 }
-# ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated.
+# ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Four programs run in one
+# process, one after another, and two of them end with much going on.
 test() {
   local how run=() container
   c -c ios/test/main.c -o "$out/test-main.o"
   link "$out/mast-test" "$out/test-main.o"
   aarch64-linux-gnu-gcc -O1 -w -rdynamic ios/test/run.c -o "$out/run" -Wl,--no-as-needed -lm -ldl
   x86_64-w64-mingw32-gcc -O1 -s tests/exit/hello.c -o "$out/hello.exe"
+  x86_64-w64-mingw32-gcc -O1 -s ios/test/leaves.c -o "$out/leaves.exe"
   [ "$(uname -sm)" = "Linux aarch64" ] || run=(qemu-aarch64 -L /usr/aarch64-linux-gnu)
+  { local hello='Hello from Windows, with 0 arguments.\r\n' leaves='Clean memory, 6 handles, 10 bytes.\r\nIt ends.\r\n'
+    printf "$hello$leaves$leaves$hello"; } > "$out/expected.txt"
   for how in interpreted translated; do
     container=$(mktemp -d)
-    env $([ $how = interpreted ] || echo RUN_DEBUGGER=there) "${run[@]}" "$out/run" "$out/mast-test" "$container" "$out/resources" "$out/hello.exe" > "$out/$how.txt" && code=0 || code=$?
+    env $([ $how = interpreted ] || echo RUN_DEBUGGER=there) "${run[@]}" "$out/run" "$out/mast-test" "$container" "$out/resources" \
+      "$out/hello.exe" + "$out/leaves.exe" 7 + "$out/leaves.exe" 8 + "$out/hello.exe" > "$out/$how.txt" && code=0 || code=$?
     rm -rf "$container"
-    printf 'Hello from Windows, with 0 arguments.\r\n' | cmp - "$out/$how.txt" && [ $code = 42 ] || { echo "error: $how, exit code $code" >&2; return 1; }
+    cmp "$out/expected.txt" "$out/$how.txt" && [ $code = 42 ] || { echo "error: $how, exit code $code" >&2; return 1; }
     echo "$how: ok"
   done
 }
