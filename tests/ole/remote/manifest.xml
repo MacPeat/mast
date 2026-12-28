@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <file name="remote_ps.dll">
+    <comInterfaceProxyStub name="IProgress" iid="{7A1D0C01-52B4-4E19-8E11-3B600C5A7701}" proxyStubClsid32="{7A1D0C09-52B4-4E19-8E11-3B600C5A7701}"/>
+    <comInterfaceProxyStub name="IWorker" iid="{7A1D0C02-52B4-4E19-8E11-3B600C5A7701}" proxyStubClsid32="{7A1D0C09-52B4-4E19-8E11-3B600C5A7701}"/>
+  </file>
+  <comInterfaceExternalProxyStub name="IMoreWorker" iid="{7A1D0C03-52B4-4E19-8E11-3B600C5A7701}" proxyStubClsid32="{7A1D0C09-52B4-4E19-8E11-3B600C5A7701}"/>
+</assembly>
