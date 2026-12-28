@@ -712,6 +712,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastLangConvert_Initialize` | mlang.dll | implemented | `runtime/src/mlang.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/aa741059(v=vs.85)) | – | Waits | Waits |
 | `MastLangFactory_CreateInstance` | mlang.dll | implemented | `runtime/src/mlang.rt` | no page of its own | – | Waits | Waits |
 | `MastLangFactory_LockServer` | mlang.dll | implemented | `runtime/src/mlang.rt` | no page of its own | – | Waits | Waits |
+| `MastLdap117` | wldap32.dll | stub | `runtime/src/urls.rt` | no page of its own | – | Waits | Waits |
 | `MastLdap118` | wldap32.dll | stub | `runtime/src/urls.rt` | no page of its own | – | Waits | Waits |
 | `MastLdap127` | wldap32.dll | stub | `runtime/src/urls.rt` | no page of its own | – | Waits | Waits |
 | `MastLdap133` | wldap32.dll | stub | `runtime/src/urls.rt` | no page of its own | – | Waits | Waits |

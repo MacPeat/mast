@@ -1719,6 +1719,7 @@ mast_crt__configthreadlocale runtime::api::crt__configthreadlocale ii>i
 mast_crt____lc_codepage_func runtime::api::crt____lc_codepage_func i>i
 mast_crt____lc_collate_cp_func runtime::api::crt____lc_collate_cp_func i>i
 mast_crt____mb_cur_max_func runtime::api::crt____mb_cur_max_func i>i
+mast_crt____mb_cur_max_l_func runtime::api::crt____mb_cur_max_l_func ii>i
 mast_crt___pctype_func runtime::api::crt___pctype_func i>i
 mast_crt____lc_locale_name_func runtime::api::crt____lc_locale_name_func i>i
 mast_crt__control87 runtime::api::crt__control87 iii>i
