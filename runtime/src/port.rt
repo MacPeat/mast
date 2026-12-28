@@ -236,9 +236,22 @@ pub fn PostQueuedCompletionStatus<S: Sys>(s: &S, h: u64, count: u64, key: u64, o
     }
 }
 
+/// FILE_IO_COMPLETION_NOTIFICATION_INFORMATION's flags, which SetFileCompletionNotificationModes has as well.
+pub fn modes(file: u64) -> u64 { peek(file + FILE_MODES) }
+pub fn set_modes(file: u64, modes: u64) { poke(file + FILE_MODES, modes); }
+/// FILE_COMPLETION_INFORMATION: the port that a file joins, or with `anew` the one that it has from now on instead, 0 for none.
+pub fn set_port<S: Sys>(s: &S, file: u64, port: u64, key: u64, anew: bool) -> Result<(), u64> {
+    let o = if port == 0 && anew { 0 } else { object::get(s, port, PORT)? };
+    if peek(file + FILE_PORT) != 0 && !anew { return Err(INVALID_PARAMETER); }
+    if o != 0 { poke(o + COUNT, peek(o + COUNT) + 1); }
+    file_closed(s, file);
+    poke(file + FILE_PORT, o);
+    poke(file + FILE_KEY, key);
+    Ok(())
+}
 pub fn SetFileCompletionNotificationModes<S: Sys>(s: &S, h: u64, modes: u64) -> Answer {
     match object::get(s, h, object::FILE) {
-        Ok(f) => { poke(f + FILE_MODES, modes & 0xFF); Ok(1) }
+        Ok(f) => { set_modes(f, modes & 0xFF); Ok(1) }
         Err(e) => refuse(s, e),
     }
 }
