@@ -250,7 +250,7 @@ class Foreign final : public media::Feed {
         e->GetStatus({ &status });
         PropValue v{};
         object = {};
-        if (!failed(e->GetValue({ &v })) && v.vt == VT_UNKNOWN) object = Ref<IUnknown>(v.object);
+        if (!failed(e->GetValue({ &v })) && v.vt == VT_UNKNOWN) object = Ref<IUnknown>(given(v.object));
         return failed(status) || type == MEError ? (failed(status) ? status : E_FAIL) : S_OK;
     }
     bool start() {

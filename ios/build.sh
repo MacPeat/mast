@@ -8,7 +8,7 @@
 # programs that others start, see ios/shared.h: an app has as many of these as it wants programs beside the first one. A bridge's
 # library is there too, once for each program that uses it at a time, see ios/bridges.c, and its bridge.conf is among the resources.
 # The parts are core, readers, host, resources, copies and test, and without any it is all of them. And there are mullion, and
-# input, which is Mast's own bridge for controllers, see below.
+# Mast's own bridges: input for controllers, audio, net and media, see below.
 #
 # LLVM is the folder of clang, lld and LLVM's tools, 18 or newer. DARWIN is one with the headers any-darwin-any and with
 # libSystem.tbd, as Zig ships them in lib/libc/include and lib/libc/darwin. CORE names a library to take for runtime/ in
@@ -78,9 +78,11 @@ host() {
   python3 ios/tools/state.py "$out"/{cpu-host,threads,bridge,bridge-narrow}.o
   # Drawing is the Mac's. The headers of Apple's for it are ios/include's, which have the types that it uses in fewer kinds than Apple's.
   c -Dmast_gdi=mast_mac_gdi -Dopen=mast_ios_open -Dmkstemp=mast_ios_mkstemp -fblocks -Wno-incompatible-pointer-types -Wno-four-char-constants -Wno-multichar -c host/draw.c -o "$out/draw.o"
+  # iOS doesn't tell which roots it trusts, so mast_trusted is one of ios/stubs.c's.
+  c -Dmast_trusted=mast_mac_trusted -fblocks -c host/secure.c -o "$out/secure.o"
   for part in memory entry jit stubs held threads processes broker sockets bridges faces desktop layers drawing; do c -fblocks -c "ios/$part.c" -o "$out/ios-$part.o"; done
   rm -f "$out/libmast.a"
-  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,native,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,bridge,bridge-structures,bridge-narrow,ios-memory,ios-entry,ios-jit,ios-stubs,ios-held,ios-threads,ios-processes,ios-broker,ios-sockets,ios-bridges,ios-faces,ios-desktop,ios-layers,ios-drawing,draw,cpu}.o
+  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,native,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,bridge,bridge-structures,bridge-narrow,ios-memory,ios-entry,ios-jit,ios-stubs,ios-held,ios-threads,ios-processes,ios-broker,ios-sockets,ios-bridges,ios-faces,ios-desktop,ios-layers,ios-drawing,draw,secure,cpu}.o
 }
 resources() {
   rm -rf "$out/resources"
@@ -125,29 +127,23 @@ copies() {
   mkdir -p "$out/Frameworks"
   for n in {1..7}; do link "$out/Frameworks/libmast-copy$n.dylib" -dylib -install_name "@rpath/libmast-copy$n.dylib" -exported_symbol _mast_ios_join; done
 }
-# A bridge's library, as often as programs use it at a time, of objects and archives that have mbi_bridge_entry. ios/ends.c comes first,
-# see there. What it asks of Apple is looked for in the libraries and frameworks that have it, and in no other.
-bridge() { # bridge NAME TIMES CONF FILE [OPTION OF THE LINKER]...
-  local name=$1 times=$2 conf=$3 log=$out/bridge-$1 f=System/Library/Frameworks n file how part any=() with=("$out/stubs/libSystem.tbd")
-  shift 3
-  local lld=("$LLVM/ld64.lld" -arch arm64 -platform_version ios 17.4 26.0 -dead_strip -no_fixup_chains -dylib -x -S -exported_symbol _mbi_bridge_entry
-    -exported_symbol _mast_engine_begin -exported_symbol _mast_engine_leave -exported_symbol _mast_engine_end)
-  mkdir -p "$log" "$out/Frameworks" "$out/resources/bridges/$name"
-  c -fblocks -fvisibility=hidden -c ios/ends.c -o "$out/ends.o"
-  "${lld[@]}" -undefined dynamic_lookup -o "$log/first" "$out/ends.o" "$@"
+# What the library LOG/first asks of Apple, which is linked with nothing: `with` gets the libraries and frameworks that have it, and `any`
+# what more than one could have. In no other is anything looked for.
+apples() { # apples LOG
+  local log=$1 f=System/Library/Frameworks part how names
+  with=("$out/stubs/libSystem.tbd") any=()
   "$LLVM/llvm-nm" -u "$log/first" | awk '{print $NF}' | sort -u > "$log/all"
   tr -s " ,[]'" '\n' < "$DARWIN/libSystem.tbd" | sort -u > "$out/apple"
   comm -23 "$log/all" "$out/apple" > "$log/other"
   # Which of Foundation and CoreFoundation has a class differs between systems: dyld looks in both.
-  local flat='^_NS|^___NS|^_OBJC_CLASS_\$_(NS[^O]|CA)'
-  { grep -E "$flat" "$log/other" || true; } | grep -vx _NSLog > "$log/any" || true
+  { grep -E '^_NS|^___NS|^_OBJC_CLASS_\$_(NS[^O]|CA)' "$log/other" || true; } | grep -vx _NSLog > "$log/any" || true
   while read -r part; do any+=(-U "$part"); done < "$log/any"
-  { comm -23 "$log/other" "$log/any"; echo _NSLog; } | sort -u > "$log/left"
+  { comm -23 "$log/other" "$log/any"; [ ! -s "$log/any" ] || echo _NSLog; } | sort -u > "$log/left"
   stub libSystem /usr/lib/libSystem.B.dylib "$(comm -12 "$log/all" "$out/apple") dyld_stub_binder"
   # The first line whose expression fits a name says where it is. What an older system has not is weak.
-  while read -r part how file; do
-    grep -E "$file" "$log/left" > "$log/here" || continue
-    grep -vE "$file" "$log/left" > "$log/rest" || true
+  while read -r part how names; do
+    grep -E "$names" "$log/left" > "$log/here" || continue
+    grep -vE "$names" "$log/left" > "$log/rest" || true
     mv "$log/rest" "$log/left"
     case $part in lib*) stub "$part" "/usr/lib/$part.dylib" "$(cat "$log/here")";; *) stub "$part" "/$f/$part.framework/$part" "$(cat "$log/here")";; esac
     [ "$how" = weak ] && with+=(-weak_library)
@@ -171,7 +167,19 @@ CoreHaptics strong ^_(OBJC_CLASS_._)?CH
 Network strong ^__?nw_
 Security strong ^_k?Sec|^_sec_
 END
-  [ ! -s "$log/left" ] || { echo "error: $name wants what isn't Apple's: $(cat "$log/left")" >&2; return 1; }
+  [ ! -s "$log/left" ] || { echo "error: $log/first wants what isn't Apple's: $(cat "$log/left")" >&2; return 1; }
+}
+# A bridge's library, as often as programs use it at a time, of objects and archives that have mbi_bridge_entry. ios/ends.c comes first,
+# see there.
+dynamic=("$LLVM/ld64.lld" -arch arm64 -platform_version ios 17.4 26.0 -dead_strip -no_fixup_chains -dylib -x -S)
+bridge() { # bridge NAME TIMES CONF FILE [OPTION OF THE LINKER]...
+  local name=$1 times=$2 conf=$3 log=$out/bridge-$1 n file any with
+  shift 3
+  local lld=("${dynamic[@]}" -exported_symbol _mbi_bridge_entry -exported_symbol _mast_engine_begin -exported_symbol _mast_engine_leave -exported_symbol _mast_engine_end)
+  mkdir -p "$log" "$out/Frameworks" "$out/resources/bridges/$name"
+  c -fblocks -fvisibility=hidden -c ios/ends.c -o "$out/ends.o"
+  "${lld[@]}" -undefined dynamic_lookup -o "$log/first" "$out/ends.o" "$@"
+  apples "$log"
   for ((n = 1; n <= times; n++)); do
     file=$(sed -n 's/^library \(.*\)\.dylib$/\1/p' "$conf")$([ $n = 1 ] || echo "-$n").dylib
     "${lld[@]}" -adhoc_codesign -install_name "@rpath/$file" -o "$out/Frameworks/$file" "$out/ends.o" "$@" "${any[@]}" "${with[@]}"
@@ -212,7 +220,24 @@ native() { # native NAME TIMES [OPTION OF THE COMPILER]...
       -Wno-objc-root-class -Wno-objc-property-no-attribute -I "ios/$name/include" "$@"
   bridge "$name" "$times" "bridges/$name/bridge.conf" "$log"/*.o "$out/mullion/libcxx.a"
 }
+audio() { native audio "${ENGINES:-8}" -I ios/include; }
 input() { native input "${ENGINES:-8}" -I ios/mullion/include -I "$out/mullion/headers"; }
+net() { native net "${ENGINES:-8}" -I ios/mullion/include; }
+# Videos, by FFmpeg, which is a library of its own, as its LGPL wants that it can be exchanged. FFMPEG_BUILT is what ios/media/ffmpeg.sh
+# made. The app has to show the licences.
+media() {
+  local ffmpeg=${FFMPEG_BUILT:?} log=$out/ffmpeg name keep=() any with
+  mkdir -p "$log" "$out/Frameworks" "$out/licences/media"
+  for name in $(sed -n '/^#define FF_FUNCTIONS/,/^struct Library/p' bridges/media/core.hpp | grep -o 'X([a-z]*, [A-Za-z_0-9]*)' | sed 's/.*, \(.*\))/\1/' | sort -u) av_log_set_level; do
+    keep+=(-u "_$name" -exported_symbol "_$name")
+  done
+  keep+=(-install_name @rpath/libffmpeg.dylib "$ffmpeg"/lib/lib{avformat,avcodec,swresample,swscale,avutil,dav1d}.a)
+  "${dynamic[@]}" -undefined dynamic_lookup -o "$log/first" "${keep[@]}"
+  apples "$log"
+  "${dynamic[@]}" -adhoc_codesign -o "$out/Frameworks/libffmpeg.dylib" "${keep[@]}" "${any[@]}" "${with[@]}"
+  cp "$ffmpeg"/licences/*.txt "$out/licences/media/"
+  native media "${ENGINES:-4}" -I "$ffmpeg/include" -I ios/audio/include -I ios/include
+}
 # ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Ten programs run in one
 # process, one after another, and four of them end with much going on.
 test() {

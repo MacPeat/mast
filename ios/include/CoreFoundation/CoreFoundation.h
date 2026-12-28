@@ -90,6 +90,15 @@ enum { CFNotificationSuspensionBehaviorDeliverImmediately = 4 };
 CFNotificationCenterRef CFNotificationCenterGetLocalCenter(void);
 void CFNotificationCenterAddObserver(CFNotificationCenterRef, const void *, CFNotificationCallback, CFStringRef, const void *, CFIndex);
 void CFNotificationCenterPostNotification(CFNotificationCenterRef, CFNotificationName, const void *, CFDictionaryRef, Boolean);
+typedef int32_t SInt32;
+typedef const struct __CFBoolean *CFBooleanRef;
+extern const CFBooleanRef kCFBooleanTrue, kCFBooleanFalse;
+CFTypeID CFGetTypeID(CFTypeRef);
+CFTypeID CFArrayGetTypeID(void);
+CFTypeID CFDictionaryGetTypeID(void);
+CFIndex CFDictionaryGetCount(CFDictionaryRef);
+Boolean CFDictionaryContainsKey(CFDictionaryRef, const void *);
+Boolean CFArrayContainsValue(CFArrayRef, CFRange, const void *);
 #ifdef __cplusplus
 }
 #endif

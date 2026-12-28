@@ -274,10 +274,15 @@ HRESULT VoiceBase::make_effects(const XAUDIO2_EFFECT_CHAIN *chain, std::vector<E
         const auto &d = chain->pEffectDescriptors[i];
         if (!d.pEffect || !d.OutputChannels || d.OutputChannels > MOST_CHANNELS) return E_INVALIDARG;
         if (!host->narrow) host->expose_object(d.pEffect, &mbi::interface<IUnknown>);
+        IUnknown *effect = d.pEffect;
+#ifdef MAST_IOS
+        // In a structure it is the one that native code can't call there.
+        if (!host->narrow) effect = static_cast<IUnknown *>(host->object_from_program(reinterpret_cast<mbi_addr>(effect), &mbi::interface<IUnknown>));
+#endif
         Effect e{};
         void *at = nullptr;
         // An effect that was made for 2.7 or before knows only the older IIDs.
-        auto as = [&](const GUID &older, const GUID &iid) { at = nullptr; return (engine.version <= 7 && d.pEffect->QueryInterface(older, { &at }) >= 0 && at) || (d.pEffect->QueryInterface(iid, { &at }) >= 0 && at); };
+        auto as = [&](const GUID &older, const GUID &iid) { at = nullptr; return (engine.version <= 7 && effect->QueryInterface(older, { &at }) >= 0 && at) || (effect->QueryInterface(iid, { &at }) >= 0 && at); };
         if (!as(IID_IXAPO27, mbi::iid<IXAPO>)) return XAUDIO2_E_XAPO_CREATION_FAILED;
         e.apo = Ref<IXAPO>(static_cast<IXAPO *>(at));
         if (as(IID_IXAPOParameters27, mbi::iid<IXAPOParameters>)) e.parameters = Ref<IXAPOParameters>(static_cast<IXAPOParameters *>(at));

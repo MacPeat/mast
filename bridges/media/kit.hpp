@@ -51,6 +51,13 @@ template <class T, class U> Ref<T> query(const Ref<U> &of) { return query<T>(of.
 // Tells the host what an object of the bridge's is, before it goes to an object of the program's or of the runtime's that is
 // called without types.
 template <class T> T *shown(T *object) { if (object) host->expose_object(object, &mbi::interface<T>); return object; }
+// An object out of a structure. In one iOS has it as the program does, and native code can call one of the program's only as this.
+template <class T> T *given(T *object) {
+#ifdef MAST_IOS
+    if (object && !host->narrow) return static_cast<T *>(host->object_from_program(reinterpret_cast<mbi_addr>(object), &mbi::interface<T>));
+#endif
+    return object;
+}
 
 // mfplat's objects.
 Ref<IMFAttributes> new_attributes();
