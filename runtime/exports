@@ -47,6 +47,7 @@ mast_nt_NtWriteFile runtime::api::nt_NtWriteFile iiiiiiiiii>i
 mast_nt_NtQueryInformationFile runtime::api::nt_NtQueryInformationFile iiiiii>i
 mast_nt_NtSetInformationFile runtime::api::nt_NtSetInformationFile iiiiii>i
 mast_nt_NtQueryDirectoryFile runtime::api::nt_NtQueryDirectoryFile iiiiiiiiiiii>i
+mast_changes_NtNotifyChangeDirectoryFile runtime::api::changes_NtNotifyChangeDirectoryFile iiiiiiiiii>i
 mast_nt_NtFlushBuffersFile runtime::api::nt_NtFlushBuffersFile iii>i
 mast_nt_NtCancelIoFileEx runtime::api::nt_NtCancelIoFileEx iiii>i
 mast_nt_NtQueryVolumeInformationFile runtime::api::nt_NtQueryVolumeInformationFile iiiiii>i

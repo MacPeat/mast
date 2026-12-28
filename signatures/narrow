@@ -30,6 +30,7 @@ NtCreateNamedPipeFile status(out:handle,u32,in:OBJECT_ATTRIBUTES,out:IO_STATUS_B
 NtReadFile = shared
 NtWriteFile = shared
 NtQueryDirectoryFile = shared
+NtNotifyChangeDirectoryFile = shared
 NtDeviceIoControlFile = shared
 NtFsControlFile = shared
 NtFlushBuffersFile status(handle,out:IO_STATUS_BLOCK)
