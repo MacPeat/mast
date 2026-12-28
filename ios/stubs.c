@@ -1,7 +1,7 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// What the runtime can ask of the Mac's host and iOS has no answer to yet, such as windows, bridges or a network. Each says no, so that a program is told of an error.
+// What the runtime can ask of the Mac's host and iOS has no answer to yet, such as windows or a network. Each says no, so that a program is told of an error.
 
 #include "ios/held.h"
 
@@ -16,9 +16,9 @@
 
 #define NO(name) uint64_t name(void) { return 0; }
 #define FAILS(name) uint64_t name(void) { errno = ENOTSUP; return ~0ull; }
-NO(mast_ui) NO(mast_gdi) NO(mast_bridge) NO(mast_native) NO(mast_native_free) NO(mast_native_invoke)
+NO(mast_ui) NO(mast_gdi)
 NO(mast_secure) NO(mast_changes) NO(mast_sockets) NO(mast_locale) NO(mast_signer)
-NO(mast_translations_room) NO(mast_translations_pack)
+NO(mast_translations_room) NO(mast_translations_pack) NO(mast_own_code) NO(mast_keychain_quiet)
 FAILS(mast_own_key) FAILS(mast_events_start) FAILS(mast_embed_start)
 // The apps that the Mac gets for programs, and its Dock.
 NO(mast_apps_update) NO(mast_apps_tell) NO(mast_app_add) NO(mast_out_of_dock)
@@ -47,12 +47,12 @@ uint64_t mast_network(void *to, uint64_t most, char *domain, uint64_t room) {
     return 0;
 }
 
-// host/ui.m has these for MAST_TRACE_LATER, and host/bridge.c has the text.
+// host/ui.m has these for MAST_TRACE_LATER.
 volatile int mast_trace_waits;
 int64_t mast_trace_held(int64_t unused) { return 0; }
-char bridge_unknown[1024];
 // See host/bridge-parts.h: there are no 32-bit programs yet.
 uint64_t mast_ios_low;
+void mast_ios_shown(uint64_t at, uint64_t size) {}
 
 // There is no screen of the Mac's kind, and none of its lists of certificates.
 NO(CGMainDisplayID) NO(CGDisplayPixelsWide) NO(CGDisplayPixelsHigh)
@@ -68,6 +68,12 @@ int posix_spawnattr_set_4k_page_size_np(void *attributes) { return ENOTSUP; }
 #define HIDDEN __attribute__((visibility("hidden")))
 HIDDEN void pthread_jit_write_protect_np(int on) {}
 HIDDEN kern_return_t mach_vm_deallocate(vm_map_t task, mach_vm_address_t at, mach_vm_size_t size) { return vm_deallocate(task, at, size); }
+HIDDEN kern_return_t mach_vm_read_overwrite(vm_map_read_t task, mach_vm_address_t at, mach_vm_size_t size, mach_vm_address_t to, mach_vm_size_t *done) {
+    vm_size_t n = 0;
+    kern_return_t r = vm_read_overwrite(task, at, size, to, &n);
+    *done = n;
+    return r;
+}
 static void *systems(const char *name) {
     void *library = dlopen("/usr/lib/libSystem.B.dylib", RTLD_LAZY | RTLD_NOLOAD);
     return library ? dlsym(library, name) : 0;
@@ -77,6 +83,12 @@ HIDDEN int openpty(int *main, int *other, char *name, void *settings, void *size
     if (real) return real(main, other, name, settings, size);
     errno = ENOTSUP;
     return -1;
+}
+HIDDEN int proc_pidinfo(int process, int what, uint64_t of, void *to, int size) {
+    int (*real)(int, int, uint64_t, void *, int) = systems("proc_pidinfo");
+    if (real) return real(process, what, of, to, size);
+    errno = ENOTSUP;
+    return 0;
 }
 // Each program is told what the whole app used, and nothing of another program.
 HIDDEN int proc_pid_rusage(int process, int kind, void *to) {

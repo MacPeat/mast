@@ -67,6 +67,7 @@ int mast_ios_open(const char *path, int flags, ...) {
     char room[PATH_MAX];
     return HOLD(open(mast_ios_session_path(path, room), flags, mode));
 }
+int mast_ios_mkstemp(char *path) { return HOLD(mkstemp(path)); }
 int mast_ios_openat(int folder, const char *path, int flags, ...) {
     va_list rest;
     va_start(rest, flags);

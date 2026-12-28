@@ -107,6 +107,8 @@ static va_list from_stack(void *at) {
 }
 int d_snprintf(char *to, size_t room, const char *format, long a, long b, long c, long d, long e, long first) { return vsnprintf(to, room, format, from_stack(&first)); }
 int d_fprintf(FILE *to, const char *format, long a, long b, long c, long d, long e, long f, long first) { return vfprintf(to, format, from_stack(&first)); }
+int d_asprintf(char **to, const char *format, long a, long b, long c, long d, long e, long f, long first) { return vasprintf(to, format, from_stack(&first)); }
+int d_sscanf(const char *from, const char *format, long a, long b, long c, long d, long e, long f, long first) { return vsscanf(from, format, from_stack(&first)); }
 FILE *d___stdinp, *d___stdoutp, *d___stderrp;
 
 struct stat_darwin {
@@ -431,6 +433,8 @@ int d_mincore(char *at, size_t size, char *to) {
     return 0;
 }
 
+int d_swtch(void) { return sched_yield(); }
+int d_mach_wait_until(uint64_t until) { int64_t left = until - d_mach_absolute_time(); if (left > 0) usleep(left / 1000 + 1); return 0; }
 int d_pthread_cpu_number_np(size_t *to) { *to = (size_t)sched_getcpu(); return 0; }
 // Only when a file was made is set by it, which Linux has no word for.
 int d_fsetattrlist(int fd, void *list, void *from, size_t size, unsigned how) { return 0; }
@@ -569,6 +573,7 @@ static Image *load(const char *path) {
     const uint32_t *info = 0;
     const uint8_t *c = f + 32;
     uint64_t *variables = 0, *last_variable = 0;
+    void (**makers)(int, char **) = 0, (**last_maker)(int, char **) = 0;
     int n = 0;
     for (uint32_t i = 0; i < commands; i++, c += *(uint32_t *)(c + 4)) {
         uint32_t what = *(uint32_t *)c;
@@ -582,6 +587,7 @@ static Image *load(const char *path) {
                 uint8_t kind = section[64];
                 uint64_t from = *(uint64_t *)(section + 32) + slide, till = from + *(uint64_t *)(section + 40);
                 if (kind == 19) { variables = (uint64_t *)from; last_variable = (uint64_t *)till; }
+                if (kind == 9) { makers = (void *)from; last_maker = (void *)till; }
                 if (kind != 17 && kind != 18) continue;
                 if (!own[loaded].first) own[loaded].first = (uint8_t *)from;
                 own[loaded].size = till - (uint64_t)own[loaded].first;
@@ -604,6 +610,7 @@ static Image *load(const char *path) {
     }
     for (; variables < last_variable; variables += 3) variables[1] = loaded;
     loaded++;
+    for (; makers < last_maker; makers++) (*makers)(0, 0);
     return image;
 }
 // Only what is beside the program, and only what a library shows.
@@ -615,6 +622,12 @@ void *d_dlopen(const char *path, int how) {
 }
 void *d_dlsym(void *from, const char *name) {
     Image *image = from;
+    // What ios/ends.c stands before: the system's own, by RTLD_DEFAULT.
+    if ((int64_t)from == -2 && (!strncmp(name, "pthread_", 8) || !strcmp(name, "nanosleep"))) {
+        char own[100];
+        snprintf(own, sizeof own, "_%s", name);
+        return find(own);
+    }
     if ((int64_t)from <= 0 || !image->names) return 0;
     // Each has its name's place, a kind, whose lowest bit says that it is seen from outside, and its own.
     for (const uint32_t *s = image->symbols; (const uint8_t *)s < image->names; s += 4)

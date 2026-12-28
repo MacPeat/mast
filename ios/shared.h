@@ -37,6 +37,11 @@ typedef struct MastShared {
     int (*reach)(int id, int fd, const char *path, int connects);
     void (*meets)(int fd, int id);
     void (*accepted)(int fd);
+    // The library of an engine that this program has for as long as it runs, or 0. As it ends, its threads that wait in an engine are woken
+    // and call `end`, which ends them, and then its engines are the next program's: see ios/bridges.c.
+    void *(*engine)(int copy, const char *name);
+    void (*engines_leave)(int copy, void (*end)(void));
+    void (*engines_back)(int copy);
     int (*peer)(int fd);
 } MastShared;
 
