@@ -1,0 +1,104 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+// What Mullion's helper shaders use of Metal's library, for clang (shaders.py). The functions that Metal itself has are
+// called by their names in AIR, as Mullion's converter calls them.
+#define thread
+#ifdef ONE_SPACE // shaders.py gives the finished code its address spaces
+#define constant
+#define device
+#define threadgroup
+#define object_data
+#else
+#define constant __attribute__((address_space(2)))
+#define device __attribute__((address_space(1)))
+#define threadgroup __attribute__((address_space(3)))
+#endif
+#define __METAL_VERSION__ 310
+typedef unsigned char uchar;
+typedef unsigned short ushort;
+typedef unsigned int uint;
+typedef unsigned long ulong;
+#define VECTORS(type) \
+    typedef type type##2 __attribute__((ext_vector_type(2))); typedef type type##3 __attribute__((ext_vector_type(3))); \
+    typedef type type##4 __attribute__((ext_vector_type(4)));
+VECTORS(int) VECTORS(uint) VECTORS(float) VECTORS(long) VECTORS(short) VECTORS(bool)
+#undef VECTORS
+namespace metal {}
+template <typename To, typename From> inline To as_type(From from) { return __builtin_bit_cast(To, from); }
+// a vector's constructor: of each part, of one for all of them, or of another vector converted
+template <typename V> struct made {
+    template <typename A> static V of(A a) {
+        if constexpr (__is_convertible(A, int) || __is_same(A, float)) return (V)a;
+        else return __builtin_convertvector(a, V);
+    }
+    template <typename A, typename B> static V of(A a, B b) { V v; v.x = a; v.y = b; return v; }
+    template <typename A, typename B, typename C> static V of(A a, B b, C c) { V v; v.x = a; v.y = b; v.z = c; return v; }
+    template <typename A, typename B, typename C, typename D> static V of(A a, B b, C c, D d) { V v; v.x = a; v.y = b; v.z = c; v.w = d; return v; }
+};
+#define float2(...) made<float2>::of(__VA_ARGS__)
+#define uint2(...) made<uint2>::of(__VA_ARGS__)
+#define long2(...) made<long2>::of(__VA_ARGS__)
+#define short3(...) made<short3>::of(__VA_ARGS__)
+#define int4(...) made<int4>::of(__VA_ARGS__)
+extern "C++" {
+int air_clz(int, bool) asm("air.clz.i32");
+long air_clz(long, bool) asm("air.clz.i64");
+}
+inline int clz(int x) { return air_clz(x, false); }
+inline uint clz(uint x) { return air_clz(int(x), false); }
+inline long clz(long x) { return air_clz(x, false); }
+inline ulong clz(ulong x) { return air_clz(long(x), false); }
+template <typename T> inline T max(T a, T b) { return a > b ? a : b; }
+template <typename T> inline T min(T a, T b) { return a < b ? a : b; }
+template <typename T> inline T absdiff(T a, T b) { return a > b ? a - b : b - a; }
+inline uint absdiff(uint a, uint b) { return a > b ? a - b : b - a; }
+inline uint select(uint a, uint b, bool c) { return c ? b : a; }
+template <typename V, typename C> inline V select(uint a, V b, C c) { return c ? b : (V)a; }
+template <typename V> inline bool any(V v) { return v.x || v.y; }
+inline float fabs(float x) { return __builtin_fabsf(x); }
+inline float2 rint(float2 v) { return __builtin_elementwise_rint(v); }
+inline float2 floor(float2 v) { return __builtin_elementwise_floor(v); }
+#ifdef ONE_SPACE
+// What the tessellator's functions use besides: a mesh, which is a pointer here, and what a SIMD group's threads do together.
+struct _mesh_t;
+extern "C++" {
+int air_ctz(int, bool) asm("air.ctz.i32");
+int air_popcount(int) asm("air.popcount.i32");
+float air_ceil(float) asm("air.ceil.f32");
+float air_rint(float) asm("air.rint.f32");
+void air_set_index(_mesh_t *, int, uchar) asm("air.set_index_mesh");
+void air_set_culled(_mesh_t *, int, bool) asm("air.set_primitive_culled_mesh");
+void air_set_count(_mesh_t *, int) asm("air.set_primitive_count_mesh");
+__attribute__((convergent)) void air_simdgroup_barrier(int, int) asm("air.simdgroup.barrier");
+__attribute__((convergent)) bool air_simd_all(bool) asm("air.simd_all");
+__attribute__((convergent)) long air_simd_ballot(bool) asm("air.simd_ballot.i64");
+__attribute__((convergent)) int air_simd_shuffle(int, short) asm("air.simd_shuffle.s.i32");
+__attribute__((convergent)) int air_simd_sum_before(int) asm("air.simd_prefix_exclusive_sum.s.i32");
+}
+struct _mesh_t {
+    void set_index(int at, int vertex) { air_set_index(this, at, vertex); }
+    template <typename P> void set_primitive(int at, P primitive) { air_set_culled(this, at, primitive.culled); }
+    void set_primitive_count(int count) { air_set_count(this, count); }
+};
+namespace metal {
+enum class topology { point, line, triangle };
+template <typename V, typename P, int vertices, int primitives, topology t> using mesh = _mesh_t *;
+}
+using metal::topology;
+enum class mem_flags { mem_none };
+inline void simdgroup_barrier(mem_flags flags) { air_simdgroup_barrier(int(flags), 1); }
+inline bool simd_all(bool b) { return air_simd_all(b); }
+struct simd_vote { typedef ulong vote_t; vote_t votes; explicit operator vote_t() const { return votes; } };
+inline simd_vote simd_ballot(bool b) { return {ulong(air_simd_ballot(b))}; }
+inline int simd_prefix_exclusive_sum(int v) { return air_simd_sum_before(v); }
+inline int4 simd_shuffle(int4 v, ushort lane) {
+    int4 r;
+    r.x = air_simd_shuffle(v.x, lane); r.y = air_simd_shuffle(v.y, lane); r.z = air_simd_shuffle(v.z, lane); r.w = air_simd_shuffle(v.w, lane);
+    return r;
+}
+inline int ctz(int x) { return air_ctz(x, false); }
+inline int popcount(uint x) { return air_popcount(x); }
+inline float ceil(float x) { return air_ceil(x); }
+inline float rint(float x) { return air_rint(x); }
+#endif
