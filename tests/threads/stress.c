@@ -601,6 +601,37 @@ static int port_wait(void) {
     CloseHandle(h); CloseHandle(waiting_on_port); CloseHandle(port);
     return 1;
 }
+// While one waiter is suspended, the packets and the mutex are the others'. The one that came last is asked first otherwise.
+static DWORD WINAPI wait_on_mutex(void *mutex) {
+    SetEvent(waiting_on_port);
+    DWORD r = WaitForSingleObject(mutex, 5000);
+    if (r == WAIT_OBJECT_0) ReleaseMutex(mutex);
+    return r;
+}
+static int suspended_waiter(void) {
+    ULONG_PTR keys[2] = { 0 };
+    HANDLE h[2], mutex = CreateMutexW(NULL, TRUE, NULL);
+    port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+    waiting_on_port = CreateEventW(NULL, FALSE, FALSE, NULL);
+    CHECK(port && waiting_on_port && mutex, "setup");
+    OVERLAPPED o = { 0 };
+    for (int i = 0; i < 2; i++) { h[i] = start(wait_on_port, &keys[i]); CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no waiter"); Sleep(50); }
+    CHECK(SuspendThread(h[1]) == 0, "suspend the last waiter");
+    Sleep(50);
+    CHECK(PostQueuedCompletionStatus(port, 1, 21, &o), "post");
+    CHECK(WaitForSingleObject(h[0], 2000) == 0 && keys[0] == 21 && keys[1] == 0, "the packet went to the suspended one");
+    CHECK(ResumeThread(h[1]) == 1 && PostQueuedCompletionStatus(port, 1, 22, &o), "post again");
+    CHECK(WaitForSingleObject(h[1], 2000) == 0 && keys[1] == 22, "the one that went on got nothing");
+    CloseHandle(h[0]); CloseHandle(h[1]);
+    for (int i = 0; i < 2; i++) { h[i] = start(wait_on_mutex, mutex); CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no waiter"); Sleep(50); }
+    CHECK(SuspendThread(h[0]) == 0, "suspend the first waiter");
+    Sleep(50);
+    CHECK(ReleaseMutex(mutex), "release the mutex");
+    CHECK(WaitForSingleObject(h[1], 2000) == 0, "the mutex went to the suspended one");
+    CHECK(ResumeThread(h[0]) == 1 && WaitForSingleObject(h[0], 2000) == 0, "it never got the mutex");
+    CloseHandle(h[0]); CloseHandle(h[1]); CloseHandle(mutex); CloseHandle(waiting_on_port); CloseHandle(port);
+    return 1;
+}
 static DWORD WINAPI port_worker(void *arg) {
     for (;;) {
         DWORD bytes; ULONG_PTR key; OVERLAPPED *ov;
@@ -880,7 +911,7 @@ static const struct { const char *name; int (*run)(void); } checks[] = {
     { "crt_threads", crt_threads }, { "code_under_threads", code_under_threads }, { "many_threads", many_threads },
     { "waitable_timers", waitable_timers }, { "completion_ports", completion_ports }, { "vista_pool", vista_pool },
     { "legacy_pool", legacy_pool }, { "fiber_switches", fiber_switches }, { "contexts", contexts },
-    { "thread_details", thread_details }, { "port_wait", port_wait },
+    { "thread_details", thread_details }, { "port_wait", port_wait }, { "suspended_waiter", suspended_waiter },
 };
 
 int main(int argc, char **argv) {
