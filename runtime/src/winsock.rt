@@ -635,7 +635,7 @@ fn free_request(q: u64) {
 
 /// Copies `count` WSABUFs of the guest's: a length and a pointer, of 8 bytes in all in the 32-bit layout.
 fn copy_buffers<S: Sys>(s: &S, at: u64, count: u64) -> Result<u64, u64> {
-    if count == 0 || count > 1024 { return Err(WSAEINVAL); }
+    if count == 0 { return Err(WSAEINVAL); }
     let Ok(p) = s.span(at, count * 2 * s.word(at), READ) else { return Err(WSAEFAULT); };
     let b = keep(count * 16);
     if s.small(at) {
@@ -674,6 +674,9 @@ fn finish_request<S: Sys>(s: &S, o: u64, overlapped: u64, routine: u64, thread: 
     // The flags that WSAGetOverlappedResult gives, where sockets don't use the offset.
     let _ = crate::layout::set_flags(s, overlapped, flags);
     let _ = crate::layout::set_result(s, overlapped, status, count);
+    // Microsoft's page on WSARecvFrom: any other error than WSA_IO_PENDING says that no completion indication will occur, and a
+    // datagram that was cut at once is one.
+    if !later && status != SUCCESS { return; }
     let event = crate::layout::event(s, overlapped).unwrap_or(0);
     if later { crate::port::completed(s, o, overlapped, status, count, event); }
     else { crate::port::finished(s, o, overlapped, status, count, event); }
@@ -994,9 +997,12 @@ fn waiting_bytes<S: Sys>(s: &S, o: u64) -> u64 {
 /// the rest the runtime does itself or has no use for.
 fn host_flags(flags: u64) -> u64 { flags & 7 }
 
-/// A msghdr for WSABUFs, copied, past the first `skip` bytes, with an address of the host's form or room for one.
-fn message<S: Sys>(s: &S, buffers: u64, count: u64, skip: u64, name: u64, name_size: u64, sending: bool) -> Result<u64, u64> {
-    let m = scratch(s, 48 + 16 * count);
+/// As many buffers as the host's sendmsg and recvmsg take.
+const HOST_BUFFERS: u64 = 1024;
+/// A msghdr for WSABUFs, copied, past the first `skip` bytes, with an address of the host's form or room for one. A stream has the
+/// rest of more buffers than the host takes in its next one. Partial: a datagram can't, and fails.
+fn message<S: Sys>(s: &S, stream: bool, buffers: u64, count: u64, skip: u64, name: u64, name_size: u64, sending: bool) -> Result<u64, u64> {
+    let m = scratch(s, 48 + 16 * least(count, HOST_BUFFERS));
     fill(m, 0, 48);
     let iov = m + 48;
     let (mut n, mut skip, mut i) = (0u64, skip, 0u64);
@@ -1004,12 +1010,15 @@ fn message<S: Sys>(s: &S, buffers: u64, count: u64, skip: u64, name: u64, name_s
         let (length, at) = (peek32(buffers + 16 * i), peek(buffers + 16 * i + 8));
         i += 1;
         if skip >= length { skip -= length; continue; }
+        if n == HOST_BUFFERS { if stream { break; } return Err(22); }
         let Ok(p) = s.span(at + skip, length - skip, if sending { READ } else { WRITE }) else { return Err(14); };
         poke(iov + 16 * n, p);
         poke(iov + 16 * n + 8, length - skip);
         skip = 0;
         n += 1;
     }
+    // A datagram of nothing: the host refuses a message without buffers.
+    if n == 0 { poke(iov, 0); poke(iov + 8, 0); n = 1; }
     poke(m, name);
     poke32(m + 8, name_size);
     poke(m + 16, iov);
@@ -1027,7 +1036,7 @@ fn receive<S: Sys>(s: &S, o: u64, buffers: u64, count: u64, flags: u64, want_fro
         return if ready == 0 { Err(EAGAIN) } else { Ok((0, false, 0)) };
     }
     let from = if want_from { let a = scratch(s, 128); fill(a, 0, 128); a } else { 0 };
-    let m = message(s, buffers, count, 0, from, if want_from { 128 } else { 0 }, false)?;
+    let m = message(s, stream, buffers, count, 0, from, if want_from { 128 } else { 0 }, false)?;
     let n = s.net(NET_RECEIVE_MESSAGE, fd(o), m, host_flags(flags), 0, 0, 0)?;
     let truncated = !stream && peek32(m + 44) & MSG_TRUNC != 0;
     Ok((n, truncated, if want_from && peek32(m + 8) != 0 { from } else { 0 }))
@@ -1047,7 +1056,7 @@ fn receive_into<S: Sys>(s: &S, o: u64, to: u64, size: u64) -> Result<u64, u64> {
 fn send_some<S: Sys>(s: &S, o: u64, buffers: u64, count: u64, skip: u64, flags: u64, to: (u64, u64), control: (u64, u64)) -> Result<u64, u64> {
     let datagram = peek(record(o) + SR_TYPE) != 1;
     let (to, to_size) = if datagram { to } else { (0, 0) };
-    let m = message(s, buffers, count, skip, to, to_size, true)?;
+    let m = message(s, !datagram, buffers, count, skip, to, to_size, true)?;
     if datagram && control.1 != 0 { poke(m + 32, control.0); poke32(m + 40, control.1); }
     match s.net(NET_SEND_MESSAGE, fd(o), m, host_flags(flags), 0, 0, 0) {
         Ok(n) => Ok(n),
@@ -1569,7 +1578,7 @@ fn message_of<S: Sys>(s: &S, at: u64) -> Result<Message, u64> {
 fn receive_message<S: Sys>(s: &S, o: u64, buffers: u64, count: u64, flags: u64, at: u64) -> Result<(u64, bool), u64> {
     let from = scratch(s, 128);
     fill(from, 0, 128);
-    let m = message(s, buffers, count, 0, from, 128, false)?;
+    let m = message(s, false, buffers, count, 0, from, 128, false)?;
     let control = scratch(s, CONTROL);
     poke(m + 32, control);
     poke32(m + 40, CONTROL);
@@ -3553,7 +3562,8 @@ pub fn adopted<S: Sys>(s: &S, new: u64, flags: u64) -> u64 {
     let _ = s.net(NET_OWN_NAME, new, a, n, 0, 0, 0);
     let family = if peek8(a + 1) == HOST_INET6 { AF_INET6 } else { AF_INET };
     let mut state = flags | BOUND;
-    if get_int(s, new, SOL_SOCKET, 2).unwrap_or(0) != 0 { state |= LISTENING; }
+    // The first byte of TCP_CONNECTION_INFO is the connection's state, and 1 that it listens. The Mac doesn't answer SO_ACCEPTCONN.
+    if kind == 1 && get_int(s, new, 6, 0x106).unwrap_or(0) & 0xFF == 1 { state |= LISTENING; }
     poke32(n, 128);
     if s.net(NET_PEER_NAME, new, a, n, 0, 0, 0).is_ok() { state |= CONNECTED; }
     let o = socket_object(s, new, family, kind, if kind == 1 { 6 } else if kind == 2 { 17 } else { 0 }, state);
