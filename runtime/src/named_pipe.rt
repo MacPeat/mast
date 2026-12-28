@@ -604,6 +604,8 @@ fn gather<S: Sys>(s: &S, o: u64, fd: u64, to: u64, size: u64, near: &mut u64) ->
 fn send<S: Sys>(s: &S, o: u64, from: u64, size: u64) -> Result<u64, u64> {
     let fd = peek(o + FD);
     let state = peek(o + P_STATE);
+    // One of bytes that doesn't wait takes what it has room for.
+    if state & (CONNECTED | NOWAIT | MESSAGES) == CONNECTED | NOWAIT { return if peek(o + WRITER) != 0 { Ok(0) } else { push(s, fd, scratch(s, 64), from, size) }; }
     if state & CONNECTED == 0 { return Err(if state & SERVER != 0 && fd == NONE_FD { PIPE_LISTENING } else { PIPE_CLOSING }); }
     // The size and the message at once: what another thread or process writes comes before or after both.
     let own = if state & MESSAGES != 0 { with_size(from, size) } else { 0 };
@@ -634,6 +636,11 @@ fn push<S: Sys>(s: &S, fd: u64, m: u64, at: u64, size: u64) -> Result<u64, u64> 
             Err(e) => return Err(broken(e)),
         }
     }
+}
+/// What a pipe of CreatePipe's that doesn't wait takes: as much as it has room for, which may be nothing. None for one of the Mac's own kind.
+pub fn write_now<S: Sys>(s: &S, o: u64, from: u64, size: u64) -> Option<Result<u64, u64>> {
+    let fd = peek(o + FD);
+    match s.stat_open(fd) { Ok(stat) => if stat.kind == 12 { Some(if peek(o + WRITER) != 0 { Ok(0) } else { push(s, fd, scratch(s, 64), from, size) }) } else { None }, Err(_) => None }
 }
 /// A write that may end later: SUCCESS if all of it fitted, PENDING if the rest goes on.
 fn write_later<S: Sys>(s: &S, o: u64, from: u64, size: u64, asked: Asked) -> Result<u64, Fault> {

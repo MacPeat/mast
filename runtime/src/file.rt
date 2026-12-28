@@ -864,6 +864,7 @@ pub fn write<S: Sys>(s: &S, o: u64, from: u64, count: u64, offset: Option<u64>) 
     // A stream that the process was started with is written where the host has it: at the end each time if it was opened to add to
     // a file, as a shell's `>>` does, also when another process adds to it meanwhile.
     let here = match offset { None => true, Some(x) => x == HERE };
+    if peek(o + STATE) & NOWAIT != 0 { if let Some(r) = crate::named_pipe::write_now(s, o, from, count) { return r; } }
     let hosts = here && access & WRITE_DATA != 0 && peek(o + STATE) & STANDARD_STREAM != 0;
     if hosts || peek(o + STATE) & SEEKS == 0 {
         if !hosts && crate::named_pipe::is_pair(s, o) { return crate::named_pipe::put(s, o, from, count, false).map(|_| count); }
