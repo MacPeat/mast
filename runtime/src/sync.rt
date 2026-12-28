@@ -425,19 +425,24 @@ pub fn one<S: Sys>(s: &S, o: u64) -> u64 { let list = crate::own::scratch(s, 8);
 const LISTS: u64 = 256;
 fn list_of(lists: u64, key: u64) -> u64 { lists + 16 * (key.wrapping_mul(0x9E3779B97F4A7C15) >> 56) }
 
-/// Sleeps until `wake_key` wakes it for `key`, or until `end`. It tells whether that woke it.
-pub fn wait_key<S: Sys>(s: &S, key: u64, end: u64) -> bool {
-    let me = s.thread();
+/// Puts a thread at the end of those that wait for `key`, so that the first to wait is the first to wake.
+pub fn queue_for<S: Sys>(s: &S, thread: u64, key: u64) {
     if s.p(KEYED_LISTS) == 0 { s.set_p(KEYED_LISTS, keep(16 * LISTS)); }
-    // At the end of its list, so that the first to wait is the first to wake.
     let list = list_of(s.p(KEYED_LISTS), key);
     let last = peek(list + 8);
-    poke(me + KEYED, key);
-    poke(me + KEYED_NEXT, 0);
-    poke(me + KEYED_LAST, last);
-    poke(if last == 0 { list } else { last + KEYED_NEXT }, me);
-    poke(list + 8, me);
-    poke32(me + WAKE, 0);
+    poke(thread + KEYED, key);
+    poke(thread + KEYED_NEXT, 0);
+    poke(thread + KEYED_LAST, last);
+    poke(if last == 0 { list } else { last + KEYED_NEXT }, thread);
+    poke(list + 8, thread);
+    poke32(thread + WAKE, 0);
+}
+/// Takes a thread out of the list that it waits in, if it does, and wakes it.
+pub fn unqueue<S: Sys>(s: &S, thread: u64) { if peek(thread + KEYED) != 0 { unkey(s, thread); rouse(s, thread); } }
+/// Sleeps until this thread, which `queue_for` put in a list, is taken out of it, or until `end`, or because it is to end, which is left
+/// to the caller. It tells whether it was taken out.
+pub fn wait_queued<S: Sys>(s: &S, end: u64) -> bool {
+    let me = s.thread();
     loop {
         let units = left(s, end);
         if units == 0 || peek(me + KEYED) == 0 { break; }
@@ -448,6 +453,12 @@ pub fn wait_key<S: Sys>(s: &S, key: u64, end: u64) -> bool {
     }
     let woken = peek(me + KEYED) == 0;
     if !woken { unkey(s, me); }
+    woken
+}
+/// Sleeps until `wake_key` wakes it for `key`, or until `end`. It tells whether that woke it.
+pub fn wait_key<S: Sys>(s: &S, key: u64, end: u64) -> bool {
+    queue_for(s, s.thread(), key);
+    let woken = wait_queued(s, end);
     crate::threads::check_end(s);
     woken
 }
@@ -465,6 +476,12 @@ fn next_of(from: u64, key: u64) -> u64 {
     t
 }
 fn first_of<S: Sys>(s: &S, key: u64) -> u64 { let lists = s.p(KEYED_LISTS); if lists == 0 { 0 } else { next_of(peek(list_of(lists, key)), key) } }
+/// Wakes the first thread that waits for `key`, and gives its records, or 0 if none does.
+pub fn wake_first<S: Sys>(s: &S, key: u64) -> u64 {
+    let t = first_of(s, key);
+    if t != 0 { unqueue(s, t); }
+    t
+}
 /// Wakes the first thread that waits for `key`, or all of them. It gives how many it woke.
 pub fn wake_key<S: Sys>(s: &S, key: u64, all: bool) -> u64 {
     let mut n = 0u64;

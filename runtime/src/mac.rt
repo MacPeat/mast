@@ -157,6 +157,8 @@ const BENEATH: u64 = 0x1000 | 0x1000000;
 const AT_BENEATH: u64 = 0x2000;
 const AT_FOLDER: u64 = 0x80;
 const AT_ITSELF: u64 = 0x20;
+/// The SO_SNDLOWAT that the Mac gives a local socket.
+const SEND_LOW: u64 = 2048;
 /// The kind of a link.
 const LINK_KIND: u64 = 10;
 /// What is told of a link itself: no size, and that it is one.
@@ -183,6 +185,11 @@ impl Fs for Mac {
     fn open(&self, root: u64, path: u64, flags: u64) -> Done { done32(host::openat(root, path, flags | BENEATH, 0o644)) }
     fn open_granted(&self, path: u64, flags: u64) -> Done { open_path(path, flags) }
     fn close(&self, file: u64) { host::close(file); }
+    fn close_stream(&self, stream: u64) {
+        let mut b = Buffer::new(self);
+        b.text(b"/dev/null");
+        if let Ok(nothing) = self.open_granted(b.ended(), O_BOTH) { host::dup2(nothing, stream); host::close(nothing); }
+    }
     fn read(&self, file: u64, to: u64, size: u64, offset: Option<u64>) -> Done {
         // A pipe or a terminal may make a thread wait long, and a drive some, and the others go on meanwhile. What reads a
         // little of a file at a time mostly gets it from the Mac's memory, sooner than the lock could change hands. `file::read`
@@ -836,13 +843,8 @@ impl Children for Mac {
         let b = scratch(self, 8);
         // AF_UNIX, SOCK_STREAM.
         done32(host::socketpair(1, 1, 0, b))?;
-        let one = scratch(self, 4);
-        poke32(one, 1);
-        for end in [peek32(b), peek32(b + 4)].iter() {
-            host::fcntl(*end, 2, 1);
-            // SOL_SOCKET, SO_NOSIGPIPE.
-            host::setsockopt(*end, 0xFFFF, 0x1022, one, 4);
-        }
+        prepare_socket(peek32(b));
+        prepare_socket(peek32(b + 4));
         // Each end goes one way, as with a pipe of Windows.
         host::shutdown(peek32(b), 1);
         host::shutdown(peek32(b + 4), 0);
@@ -861,6 +863,45 @@ impl Children for Mac {
         let apart = self.t(LOCKS) != 0;
         if apart { host::mast_runtime_unlock(); }
         host::poll(p, 2, 0xFFFFFFFF);
+        if apart { host::mast_runtime_lock(); }
+    }
+    fn room_for(&self, file: u64, size: u64, other: u64) {
+        let p = scratch(self, 112);
+        let apart = self.t(LOCKS) != 0;
+        if apart { host::mast_runtime_unlock(); }
+        // For poll there is room from SO_SNDLOWAT on. A smaller write goes as soon as all of it fits, and that option is one for all
+        // processes that have the socket, so a queue of this thread's hears of each read instead, and how much room there is then.
+        let kq = if size < SEND_LOW { done32(host::kqueue()) } else { Err(0) };
+        match kq {
+            Ok(kq) => {
+                let (event, time) = (p + 64, p + 96);
+                // EVFILT_WRITE, EV_ADD and EV_CLEAR, and NOTE_LOWAT with more than the socket holds, which counts as what is free.
+                poke(p, file);
+                poke(p + 8, 1 << 32 | 0x21FFFE);
+                poke(p + 16, 0x7FFFFFFF);
+                poke(p + 24, 0);
+                // EVFILT_READ and EV_ADD, or without another stream EVFILT_TIMER, EV_ADD and EV_ONESHOT: a second that news of too little
+                // room doesn't make longer, as nothing else ends the wait then.
+                let alone = other == 0xFFFFFFFFFFFFFFFF;
+                poke(p + 32, other);
+                poke(p + 40, if alone { 0x11FFF9 } else { 0x1FFFF });
+                poke(p + 48, if alone { 1000 } else { 0 });
+                poke(p + 56, 0);
+                poke(time, 1);
+                poke(time + 8, 0);
+                let mut changes = 2;
+                // Until it fits, or anything but news of room: EV_EOF and EV_ERROR are 0xC000.
+                while done32(host::kevent(kq, p, changes, event, 1, time)) == Ok(1) && peek(event) == file && peek16(event + 10) & 0xC000 == 0 && peek(event + 16) < size { changes = 0; }
+                host::close(kq);
+            }
+            Err(_) => {
+                poke32(p, file);
+                poke32(p + 4, 4); // POLLOUT
+                poke32(p + 8, other);
+                poke32(p + 12, 1);
+                host::poll(p, 2, 1000);
+            }
+        }
         if apart { host::mast_runtime_lock(); }
     }
     fn readable(&self, file: u64, units: u64) -> bool {

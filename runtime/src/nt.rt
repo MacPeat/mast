@@ -123,15 +123,19 @@ pub fn NtReadFile<S: Sys>(s: &S, handle: u64, event: u64, routine: u64, context:
     let place = s.span(to, size, WRITE)?;
     let at = offset_of(s, offset)?;
     s.span(io, 2 * s.word(io), WRITE)?;
-    if peek(o + file::DEVICE) == crate::path::PIPE_DEVICE {
-        if let Some(r) = crate::named_pipe::ask_native(s, o, true, place, size, io, event, routine, context)? { return Ok(r); }
-    }
+    object::hold(s, o, io);
+    let r = read_from(s, o, event, routine, context, io, place, size, at);
+    object::unhold(s, o);
+    r
+}
+fn read_from<S: Sys>(s: &S, o: u64, event: u64, routine: u64, context: u64, io: u64, place: u64, size: u64, at: Option<u64>) -> Answer {
     // A message longer than the buffer gives what fits, and says there is more.
-    let r = if peek(o + file::DEVICE) == crate::path::PIPE_DEVICE { crate::named_pipe::receive(s, o, place, size) } else {
+    let r = if peek(o + file::DEVICE) == crate::path::PIPE_DEVICE { crate::named_pipe::read_native(s, o, place, size, io, event, routine, context)? } else {
         match file::read(s, o, place, size, at) { Ok(n) => Ok((n, false)), Err(e) => Err(e) }
     };
     match r {
         Ok((n, more)) => io_done(s, o, event, routine, context, io, if more { BUFFER_OVERFLOW } else { SUCCESS }, n),
+        Err(PENDING) => Ok(PENDING),
         Err(e) => io_done(s, o, event, routine, context, io, e, 0),
     }
 }
@@ -140,8 +144,14 @@ pub fn NtWriteFile<S: Sys>(s: &S, handle: u64, event: u64, routine: u64, context
     let place = s.span(from, size, READ)?;
     let at = offset_of(s, offset)?;
     s.span(io, 2 * s.word(io), WRITE)?;
+    object::hold(s, o, io);
+    let r = write_to(s, o, event, routine, context, io, place, size, at);
+    object::unhold(s, o);
+    r
+}
+fn write_to<S: Sys>(s: &S, o: u64, event: u64, routine: u64, context: u64, io: u64, place: u64, size: u64, at: Option<u64>) -> Answer {
     if peek(o + file::DEVICE) == crate::path::PIPE_DEVICE {
-        if let Some(r) = crate::named_pipe::ask_native(s, o, false, place, size, io, event, routine, context)? {
+        if let Some(r) = crate::named_pipe::write_native(s, o, place, size, io, event, routine, context)? {
             return if r == PENDING { Ok(r) } else { io_done(s, o, event, routine, context, io, r, if r == SUCCESS { size } else { 0 }) };
         }
     }

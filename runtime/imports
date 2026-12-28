@@ -135,6 +135,7 @@ posix_spawnattr_setsigmask runtime::host::posix_spawnattr_setsigmask ii>i
 posix_spawnattr_set_4k_page_size_np runtime::host::posix_spawnattr_set_4k_page_size_np i>i
 posix_spawn_file_actions_init runtime::host::posix_spawn_file_actions_init i>i
 posix_spawn_file_actions_destroy runtime::host::posix_spawn_file_actions_destroy i>i
+tape_dup2 runtime::host::dup2 ii>i
 posix_spawn_file_actions_adddup2 runtime::host::posix_spawn_file_actions_adddup2 iii>i
 posix_spawn_file_actions_addinherit_np runtime::host::posix_spawn_file_actions_addinherit_np ii>i
 posix_spawn_file_actions_addopen runtime::host::posix_spawn_file_actions_addopen iiiii>i

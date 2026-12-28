@@ -97,7 +97,7 @@ fn show_fd<S: Sys>(s: &S, at: u64) {
 /// Bytes of the file as they are. At the end there are none.
 fn raw_read<S: Sys>(s: &S, fd: u64, to: u64, n: u64) -> Option<u64> {
     let Some(at) = slot(s, fd) else { set_errno(s, EBADF); return None; };
-    let r = match object::get(s, peek(at), FILE) { Ok(o) => file::read(s, o, to, n, None), Err(e) => Err(e) };
+    let r = match object::get(s, peek(at), FILE) { Ok(o) => { object::hold(s, o, 0); let r = file::read(s, o, to, n, None); object::unhold(s, o); r } Err(e) => Err(e) };
     match r {
         Ok(n) => Some(n),
         Err(END_OF_FILE) | Err(PIPE_BROKEN) => Some(0),
@@ -109,7 +109,7 @@ fn raw_write<S: Sys>(s: &S, fd: u64, from: u64, n: u64) -> Option<u64> {
     let place = if peek(at + 8) & APPEND != 0 { Some(file::END) } else { None };
     let mut done = 0u64;
     while done < n {
-        let r = match object::get(s, peek(at), FILE) { Ok(o) => file::write(s, o, from + done, n - done, place), Err(e) => Err(e) };
+        let r = match object::get(s, peek(at), FILE) { Ok(o) => { object::hold(s, o, 0); let r = file::write(s, o, from + done, n - done, place); object::unhold(s, o); r } Err(e) => Err(e) };
         match r {
             Ok(0) => break,
             Ok(m) => done += m,
