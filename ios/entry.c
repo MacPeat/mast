@@ -7,6 +7,7 @@
 // One program runs here at a time. Those that it starts run in copies of all this, see ios/shared.h.
 
 #include "ios.h"
+#include "bridges.h"
 #include "held.h"
 #include "jit.h"
 #include "shared.h"
@@ -19,7 +20,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-extern uint64_t mast_start(uint64_t count, uint64_t arguments, uint64_t environment), mast_own_places(void), mast_runtime_lock(void);
+extern uint64_t mast_start(uint64_t count, uint64_t arguments, uint64_t environment), mast_own_places(void), mast_runtime_lock(void), mast_runtime_unlock(void);
 extern void mast_tape_start(uint64_t *arguments);
 extern char **environ;
 
@@ -36,6 +37,9 @@ static int killed; // the signal that ends it, if it doesn't end itself
 static char **arguments, **surroundings;
 
 static void tidy(void) {
+    mast_ios_forget_hooks();
+    mast_ios_shared->engines_back(mast_ios_copy);
+    mast_ios_close_doors();
     mast_ios_leave_code();
     mast_ios_give_back();
     mast_ios_empty_guest();
@@ -52,6 +56,10 @@ void mast_ios_exit(int status) {
     pthread_mutex_unlock(&lock);
     if (first) {
         int gone = mast_ios_stop_threads();
+        // Those that visit may need the runtime for their way out.
+        mast_runtime_unlock();
+        gone = mast_ios_no_visitors() && gone;
+        mast_runtime_lock();
         mast_ios_shared->stopped(mast_ios_copy);
         if (gone) tidy();
         pthread_mutex_lock(&lock);
@@ -208,6 +216,9 @@ int mast_ios_run(const char *container, const char *resources, const char *progr
     for (int i = 0; i < more; i++) given[6 + i] = others[i];
     make_folders(container, resources);
     unsetenv("MAST_INTERPRET");
+    char bridges[1024];
+    snprintf(bridges, sizeof bridges, "%s/bridges", resources);
+    setenv("MAST_BRIDGE_FOLDER", bridges, 0);
     if (translating) mast_ios_get_jit();
     error = begin(id, (char *const *)given, environ, 0);
     if (!error) {

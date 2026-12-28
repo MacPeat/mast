@@ -674,6 +674,11 @@ static void add_interface(const mbi_interface *of) {
     interface_count++;
 }
 
+#ifdef MAST_IOS
+#include "ios/bridges.h"
+#include "ios/held.h"
+#endif
+
 // Whether an address is in memory that the guest got from Mast: the runtime keeps these places for it, see
 // PLACES in runtime/src/vm.rt.
 static int guests(uint64_t at) {
@@ -925,6 +930,19 @@ static void put_doors(uint64_t vtable, const mbi_interface *of, Scope *scope) {
     }
 }
 
+#ifdef MAST_IOS
+// The program has ended, and an engine's tables stay for the next one: what it put there leads nowhere now.
+void mast_ios_forget_hooks(void) {
+    for (size_t i = 0; i < known_count; i++) {
+        uint64_t vtable = known_tables[i].vtable, *before = table_find(&table_before, vtable), now;
+        for (uint32_t k = 0; before && k < known_tables[i].of->method_count && k < TABLE_MOST; k++) {
+            uint64_t was = ((uint64_t *)*before)[k];
+            if (was && peeked(vtable + 8 * k, &now) && guests(now)) __atomic_store_n((uint64_t *)vtable + k, was, __ATOMIC_RELEASE);
+        }
+    }
+}
+#endif
+
 // The object that a function gave has this interface: its methods can be called from now on. A guest's object that
 // comes back has a vtable of the guest's, which needs nothing.
 static void see_object(uint64_t object, const mbi_interface *of, Scope *scope) {
@@ -1009,7 +1027,6 @@ void bridge_see_function(uint64_t function, const char *text, const void *const 
 // On the Mac native code gets the address in the program of a function or an object, its call there is a fault, and that is where Mast goes on.
 // iOS ends an app that jumps to memory it can't run, before any handler. So native code gets an address of the app's own code: for a
 // function a door, and for an object a face, which has the object and a vtable of doors. What is behind either is the program's.
-extern uint64_t mast_ios_face_of(uint64_t object), mast_ios_behind(uint64_t at);
 #define FACE(at) mast_ios_face_of(at)
 #define BEHIND(at) mast_ios_behind(at)
 static void behind_there(uint64_t *at) { if (at && *at) { uint64_t v = BEHIND(*at); if (v != *at) *at = v; } }
@@ -1582,6 +1599,9 @@ static const void *own_image, *main_image;
 // Zeros that take no memory before they are written: calloc writes pieces of this size whole.
 static void *nothing(size_t size) {
     void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+#ifdef MAST_IOS
+    if (p != MAP_FAILED) mast_ios_keep_map(p, size);
+#endif
     return p == MAP_FAILED ? calloc(1, size) : p;
 }
 static void mark(uint64_t at, uint64_t end, uint8_t rights) {
@@ -1837,11 +1857,24 @@ static void on_big_stack(void (*function)(void *), void *argument) {
     mast_ec_back(side);
 }
 
+#ifdef MAST_IOS
+// The next program is in the same process, where a native thread may still have records of the last one's. None begins as a program ends.
+static void forget_last(void);
+int bridge_enter(void (*function)(void *), void *argument) {
+    if (!mast_ios_visit()) return 0;
+    forget_last();
+    int there = attach() != 0;
+    if (there) on_big_stack(function, argument);
+    mast_ios_leave();
+    return there;
+}
+#else
 int bridge_enter(void (*function)(void *), void *argument) {
     if (!attach()) return 0;
     on_big_stack(function, argument);
     return 1;
 }
+#endif
 
 static void begin_thread(void *unused) {
     (void)unused;
@@ -1856,7 +1889,20 @@ static void end_thread(void *unused) {
     mast_runtime_unlock();
 }
 // The key's value has both, since the thread's own variables may be gone as the thread ends.
+#ifdef MAST_IOS
+typedef struct { uint64_t t; void *stack; int program; } Attached;
+static void forget_last(void) {
+    Attached *a = big_stack ? pthread_getspecific(attached_key) : NULL;
+    if (!a || a->program == mast_ios_program()) return;
+    pthread_setspecific(attached_key, NULL);
+    munmap(a->stack, BIG_STACK);
+    free(a);
+    big_stack = NULL;
+    bridge_current = 0;
+}
+#else
 typedef struct { uint64_t t; void *stack; } Attached;
+#endif
 static void detached(void *value) {
     Attached *a = value;
     if (!a) return;
@@ -1868,7 +1914,14 @@ static void detached(void *value) {
     uint64_t here = (uint64_t)__builtin_frame_address(0);
     if (here >= (uint64_t)a->stack && here < (uint64_t)a->stack + BIG_STACK) return;
     mast_ec_back(EC_INSIDE);
+#ifdef MAST_IOS
+    if (mast_ios_visit()) {
+        if (a->program == mast_ios_program()) mast_on_stack((char *)a->stack + BIG_STACK - 64, end_thread, NULL);
+        mast_ios_leave();
+    }
+#else
     mast_on_stack((char *)a->stack + BIG_STACK - 64, end_thread, NULL);
+#endif
     munmap(a->stack, BIG_STACK);
     free(a);
     big_stack = NULL;
@@ -1891,12 +1944,15 @@ static uint64_t attach(void) {
     bridge_current = t;
     Attached *a = malloc(sizeof *a);
     *a = (Attached){ t, stack };
+#ifdef MAST_IOS
+    a->program = mast_ios_program();
+#endif
     pthread_setspecific(attached_key, a);
     on_big_stack(begin_thread, NULL);
     return t;
 }
 
-#if !defined(__x86_64__)    // host/intel/signals.c has the handlers there
+#if !defined(__x86_64__) && !defined(MAST_IOS)    // host/intel/signals.c has the handlers there, and iOS's native code never jumps to the guest's
 // Native code jumped to an address of the guest's, whose pages the Mac can't run: it goes on in mast_guest_entry. Any
 // other fault ends the process as it would without this.
 static void on_fault(int number, siginfo_t *info, void *context) {
@@ -1972,6 +2028,9 @@ static uint64_t ask(uint64_t what, uint64_t a, uint64_t b, uint64_t c, uint64_t 
     if (!stack) {
         void *new = mmap(NULL, BIG_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
         if (new != MAP_FAILED) stack = new;
+#ifdef MAST_IOS
+        if (stack) mast_ios_keep_map(stack, BIG_STACK);
+#endif
     }
     if (stack) mast_on_stack(stack + BIG_STACK - 64, asked, &q); else asked(&q);
     pthread_mutex_unlock(&borrowed);
@@ -2336,14 +2395,18 @@ static void host_log(mbi_log_level at, const char *message) {
 }
 
 static void start(void) {
+#ifdef MAST_IOS
+    attached_key = mast_ios_visitors_key(detached);
+#else
     pthread_key_create(&attached_key, detached);
+#endif
     Dl_info info;
     if (dladdr((void *)&start, &info)) own_image = info.dli_fbase;
     void *main = dlsym(RTLD_MAIN_ONLY, "_mh_execute_header");
     main_image = main;
     const char *wanted = getenv("MAST_BRIDGE_LOG");
     if (wanted && *wanted) bridge_level = atoi(wanted);
-#if !defined(__x86_64__)
+#if !defined(__x86_64__) && !defined(MAST_IOS)
     struct sigaction act = { .sa_sigaction = on_fault, .sa_flags = SA_SIGINFO | SA_ONSTACK };
     sigemptyset(&act.sa_mask);
     sigaction(SIGSEGV, &act, NULL);

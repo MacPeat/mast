@@ -49,6 +49,7 @@ void *mast_ios_realloc(void *at, size_t size);
 int mast_ios_posix_memalign(void **to, size_t whole, size_t size);
 void mast_ios_free(void *at);
 int mast_ios_open(const char *path, int flags, ...);
+int mast_ios_mkstemp(char *path);
 int mast_ios_openat(int folder, const char *path, int flags, ...);
 int mast_ios_fcntl(int fd, int what, ...);
 int mast_ios_close(int fd);

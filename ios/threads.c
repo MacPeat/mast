@@ -9,6 +9,7 @@
 // thread's record: see ios/shared.h.
 
 #include "ios/held.h"
+#include "ios/bridges.h"
 #include "ios/shared.h"
 
 #include <errno.h>
@@ -64,6 +65,13 @@ void mast_ios_threads(void) {
 
 void mast_ios_busy(void) { Thread *t = pthread_getspecific(key); if (t) t->busy++; }
 void mast_ios_free_to_stop(void) { Thread *t = pthread_getspecific(key); if (t && !--t->busy) stop(0); }
+int mast_ios_not_busy(void) {
+    Thread *t = pthread_getspecific(key);
+    int times = t ? t->busy : 0;
+    if (t) t->busy = 0;
+    return times;
+}
+void mast_ios_busy_again(int times) { Thread *t = pthread_getspecific(key); if (t) t->busy = times; }
 
 // These the runtime calls without its lock, and they have locks of their own, or the system's, which a thread stopped in them would keep.
 void mast_ios_thread_level(uint64_t level) {
@@ -115,11 +123,69 @@ int mast_ios_thread(pthread_t *to, const pthread_attr_t *how, void *(*run)(void 
     return error;
 }
 
+// Threads that aren't the program's: see ios/bridges.h. Each has its depth in the record that `visit` has.
+typedef struct { int depth; } Visitor;
+static int visitors, programs;
+static pthread_key_t visit;
+static pthread_once_t visit_made = PTHREAD_ONCE_INIT;
+static void leaves(void *visitor) {
+    if (((Visitor *)visitor)->depth) { pthread_mutex_lock(&lock); visitors--; pthread_mutex_unlock(&lock); }
+    free(visitor);
+}
+static void make_visit(void) { pthread_key_create(&visit, leaves); }
+int mast_ios_program(void) { return programs; }
+int mast_ios_visit(void) {
+    if (pthread_getspecific(key)) return 1;
+    pthread_once(&visit_made, make_visit);
+    Visitor *v = pthread_getspecific(visit);
+    if (!v && (v = calloc(1, sizeof *v))) pthread_setspecific(visit, v);
+    if (!v) return 0;
+    if (!v->depth) {
+        pthread_mutex_lock(&lock);
+        int here = alive && !stopping;
+        visitors += here;
+        pthread_mutex_unlock(&lock);
+        if (!here) return 0;
+    }
+    v->depth++;
+    return 1;
+}
+void mast_ios_leave(void) {
+    Visitor *v = pthread_getspecific(key) ? 0 : pthread_getspecific(visit);
+    if (!v || --v->depth) return;
+    pthread_mutex_lock(&lock);
+    visitors--;
+    pthread_mutex_unlock(&lock);
+}
+int mast_ios_no_visitors(void) {
+    int left = 1;
+    for (int tries = 0; left && tries < 3000; tries++) {
+        pthread_mutex_lock(&lock);
+        left = visitors;
+        if (!left) programs++;
+        pthread_mutex_unlock(&lock);
+        if (left) nanosleep(&(struct timespec){0, 1000000}, 0);
+    }
+    return !left;
+}
+pthread_key_t mast_ios_visitors_key(void (*ends)(void *)) {
+    static pthread_key_t made;
+    static int is_made;
+    if (!is_made) is_made = !pthread_key_create(&made, ends);
+    return made;
+}
+
+// One that waits in an engine is woken by that, and ends here: ios/ends.c.
+static void end_here(void) {
+    Thread *t = pthread_getspecific(key);
+    if (t && t->ready) { t->ready = 0; pthread_exit(0); }
+}
 // None of the others is in the runtime, whose lock this one has: each runs the program's code, sleeps, or waits for the lock.
 int mast_ios_stop_threads(void) {
     pthread_mutex_lock(&lock);
     stopping = 1;
     for (int tries = 0; alive > 1 && tries < 2000; tries++) {
+        mast_ios_shared->engines_leave(mast_ios_copy, end_here);
         for (Thread *t = threads; t; t = t->next) if (!pthread_equal(t->self, pthread_self())) pthread_kill(t->self, SIGUSR2);
         pthread_mutex_unlock(&lock);
         nanosleep(&(struct timespec){0, 1000000}, 0);

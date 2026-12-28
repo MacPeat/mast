@@ -5,6 +5,7 @@
 // it keeps what the system would: their numbers, how they ended, and who wants to hear of it.
 
 #include "ios/shared.h"
+#include "ios/bridges.h"
 #include "ios/held.h"
 #include "ios/ios.h"
 
@@ -157,4 +158,5 @@ int mast_ios_others(void) {
 
 MastShared mast_ios_table = {.spawn = spawn, .wait = wait_for, .kill = kill_it, .id = id_of, .tell_end = tell_end, .stopped = stopped,
     .ended = ended, .code = mast_ios_code_part, .code_back = mast_ios_code_back, .reach = mast_ios_reach, .meets = mast_ios_meets,
+    .engine = mast_ios_engine, .engines_leave = mast_ios_engines_leave, .engines_back = mast_ios_engines_back,
     .accepted = mast_ios_accepted, .peer = mast_ios_peer};
