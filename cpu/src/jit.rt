@@ -58,7 +58,7 @@ const END: u64 = 16;
 /// by `translate::check_kind`.
 const EXITS: u64 = 24;
 const EXIT_TABLE: u64 = 1024;
-const EXIT_ROOM: u64 = 8192;
+const EXIT_ROOM: u64 = 16384;
 /// In a table of exits, the ones for a block that is too far for a branch, and for a call of one.
 const FAR_PLACE: u64 = 88;
 const FAR_CALL_PLACE: u64 = 128;

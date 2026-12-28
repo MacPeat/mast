@@ -91,6 +91,8 @@ pub const EXIT_FIRST: u64 = 11;
 /// The `bl` of such a call that goes where it went first, while that has no code. The guest's address is in T3.
 pub const EXIT_AGAIN: u64 = 12;
 pub const LAST_EXIT: u64 = EXIT_AGAIN;
+/// No exit, but the stub of an instruction whose numbers aren't what its template takes, see `odd_way`.
+const ODD: u64 = 64;
 pub const PAST_SAFEPOINT: u64 = 8;
 /// Where a table of exits has that of `kind`. The first four are together, and the others after what `jit` has there.
 pub fn exit_slot(kind: u64) -> u64 { match kind { EXIT_STOP => 80, EXIT_CALL => 96, EXIT_RETURN => 104, EXIT_ONWARD => 112, EXIT_CALL_ONWARD => 120, EXIT_TAKEN => 136, EXIT_TAKEN_ONWARD => 144, EXIT_FIRST => 152, EXIT_AGAIN => 160, _ => kind << 3 } }
@@ -170,7 +172,7 @@ pub struct T {
     /// What x87 did up to there, see `float_stack::flush`.
     stacks: [u64; 160],
     lasts: [u64; 160],
-    stubs: u64,
+    pub stubs: u64,
     /// Where the block goes on to by itself: the addresses of its jumps to EXIT_BRANCH, for `jit::ahead`.
     targets: [u64; 12],
     target_count: u64,
@@ -414,8 +416,9 @@ fn offset(insn: &Insn, value: u64) -> u64 {
 pub const CHECK_KINDS: u64 = 4;
 pub const SHORT_CHECK: u64 = 2;
 pub const CHECKS: u64 = 360;
-/// The routines for x87's numbers of 80 bits, and at their end those of pext and pdep, `x86_wide` in `host.s`, are kinds after those.
-pub const WIDE_KINDS: u64 = 17;
+/// The routines for x87's numbers of 80 bits, and at their end those of pext and pdep and those for SSE's odd numbers, `x86_wide` in
+/// `host.s`, are kinds after those.
+pub const WIDE_KINDS: u64 = 36;
 pub const WIDES: u64 = CHECKS + CHECK_KINDS * 8;
 /// Two words of the state that this may use.
 const SPARE: u64 = 0xF0;
@@ -940,6 +943,17 @@ impl T {
         self.forked = forked;
         self.split = split;
     }
+    /// The checks since the stub `from`, all of one instruction, have a way of their own for what they don't let in: `what`, see
+    /// `odd_way`, of `a` and `b`, with the result in `d`. It comes back here, right after the instruction's own arithmetic.
+    pub fn odd(&mut self, from: u64, what: u64, a: u64, b: u64, d: u64) {
+        let mut i = from;
+        while i < self.stubs {
+            self.kinds[i as usize] = ODD;
+            self.backs[i as usize] = self.c.here();
+            self.values[i as usize] = what | (a << 16) | (b << 24) | (d << 40);
+            i = i.wrapping_add(1);
+        }
+    }
     pub fn slow_zero(&mut self, t: u64, nonzero: bool, rip: u64) { self.to_stub(branch_zero(0, 0, t, nonzero), rip, EXIT_INTERPRET); }
 
     /// Leaves after an instruction that stops: the next address, and the stop.
@@ -1057,7 +1071,8 @@ impl T {
             let taken = self.kinds[i as usize] == EXIT_TAKEN || self.kinds[i as usize] == EXIT_TAKEN_ONWARD;
             let again = i != 0 && !taken && self.rips[i as usize] == self.rips[j as usize] && self.kinds[i as usize] == self.kinds[j as usize]
                 && self.stacks[i as usize] == self.stacks[j as usize] && self.lasts[i as usize] == self.lasts[j as usize]
-                && self.wants[i as usize] == self.wants[j as usize] && self.backs[i as usize] == self.backs[j as usize];
+                && self.wants[i as usize] == self.wants[j as usize] && self.backs[i as usize] == self.backs[j as usize]
+                && (self.kinds[i as usize] != ODD || self.values[i as usize] == self.values[j as usize]);
             let owes = self.owes[i as usize];
             if taken && owes == 0 { self.c.put(self.c.here().wrapping_add(4).wrapping_sub(site)); }
             if !again { here = self.c.here(); }
@@ -1090,7 +1105,9 @@ impl T {
                 self.put(branch(at, to, true));
                 self.put(branch_zero(at + 4, self.backs[i as usize], T1, false));
             }
-            if self.kinds[i as usize] == EXIT_INDIRECT {
+            if self.kinds[i as usize] == ODD {
+                if !again { odd_way(self, i); }
+            } else if self.kinds[i as usize] == EXIT_INDIRECT {
                 // The first place of the table has another address. It goes on as if it had this one, with the code that looks
                 // further, unless the address is none that x86 jumps to.
                 let mut bad = 0u64;
@@ -4205,6 +4222,8 @@ fn scalar_float(t: &mut T, insn: &Insn) -> bool {
     let a = insn.v;
     let (low, high, low_b, high_b) = arithmetic_range(if op == ops::FSQRT { 6 } else { insn.sub }, double);
     let top = if double { 2047 } else { 255 };
+    let kind = LANE | if double { DOUBLE } else { 0 };
+    let from = t.stubs;
     match op {
         ops::FARITH => {
             t.put(fp_to(double, A, insn.v));
@@ -4222,14 +4241,9 @@ fn scalar_float(t: &mut T, insn: &Insn) -> bool {
                 1 => t.put(fp_arith(double, FMUL, QR, a, b)),
                 2 => t.put(fp_arith(double, FSUB, QR, a, b)),
                 4 => t.put(fp_arith(double, FDIV, QR, a, b)),
-                _ => {
-                    // The destination if it is less, or greater, else the source: so the source for a NaN or two
-                    // zeros. fcmgt raises invalid for any NaN, as x86 does.
-                    if sub == 3 { t.put(fp_mask(double, FCMGT, Q2, b, a)); } else { t.put(fp_mask(double, FCMGT, Q2, a, b)); }
-                    t.put(vlogic(VBSL, Q2, a, b));
-                    t.put(vlogic(VORR, QR, Q2, Q2));
-                }
+                _ => lesser(t, sub, double, a, b),
             }
+            t.odd(from, sub | kind, a, b, QR);
             vector_copy(t, insn.reg, insn.v);
             t.put(v_insert_low(size, insn.reg, QR));
         }
@@ -4239,6 +4253,7 @@ fn scalar_float(t: &mut T, insn: &Insn) -> bool {
             t.slow_zero(T1, true, rip);
             t.in_range(B, double, low, high, true, rip);
             t.put(fp_sqrt(double, QR, b));
+            t.odd(from, ODD_ROOT | kind, b, b, QR);
             vector_copy(t, insn.reg, insn.v);
             t.put(v_insert_low(size, insn.reg, QR));
         }
@@ -4248,6 +4263,7 @@ fn scalar_float(t: &mut T, insn: &Insn) -> bool {
             t.in_range(B, double, 1, top, true, rip);
             // comisd takes a quiet NaN for invalid, ucomisd only a signaling one, as fcmpe and fcmp do.
             t.put(fp_compare(double, a, b, insn.sub != 0));
+            t.odd(from, ODD_FLAGS | kind | if insn.sub != 0 { 1 << MORE } else { 0 }, a, b, QR);
             ordered_flags(t);
         }
         ops::FCMP => {
@@ -4255,34 +4271,16 @@ fn scalar_float(t: &mut T, insn: &Insn) -> bool {
             t.in_range(A, double, 1, top, true, rip);
             t.in_range(B, double, 1, top, true, rip);
             compare_scalar(t, relation(insn), double, a, b);
+            t.odd(from, ODD_COMPARE | kind | (relation(insn) << MORE), a, b, Q2);
             vector_copy(t, insn.reg, insn.v);
             t.put(v_insert_low(size, insn.reg, Q2));
         }
         ops::FROUND => {
             // roundsd and roundss: a NaN and its invalid are the host's too, and no denormal raises anything.
             let how = insn.imm & 15;
-            let mode = if how & 4 != 0 { 0 } else { how & 3 };
             t.in_range(B, double, 1, top, true, rip);
-            if mode == 0 && how & 8 == 0 {
-                // To the nearest as FPCR has it, with inexact.
-                t.put(fp_round(double, FRINTX, QR, b));
-            } else {
-                let op = match mode { 0 => FRINTN, 1 => FRINTM, 2 => FRINTP, _ => FRINTZ };
-                t.put(fp_round(double, op, QR, b));
-                if how & 8 == 0 {
-                    // Inexact if a number that isn't a NaN changed.
-                    t.put(fp_mask(double, FCMEQ, Q2, QR, b));
-                    t.put(fp_mask(double, FCMEQ, Q3, b, b));
-                    t.put(vlogic(VBIC, Q3, Q3, Q2));
-                    t.put(fp_to(true, T1, Q3));
-                    let skip = t.here();
-                    t.put(branch_zero(skip, skip + 20, T1, false));
-                    t.put(movz(true, false, T3, 0x20, 0));
-                    t.put(memory(3, LOAD, T2, STATE, MXCSR));
-                    t.put(logic(true, ORR, false, T2, T2, T3, LSL, 0));
-                    t.put(memory(3, STORE, T2, STATE, MXCSR));
-                }
-            }
+            whole_number(t, how, double, b);
+            t.odd(from, ODD_ROUND | kind | (how << MORE), b, b, QR);
             vector_copy(t, insn.reg, insn.v);
             t.put(v_insert_low(size, insn.reg, QR));
         }
@@ -4297,12 +4295,14 @@ fn scalar_float(t: &mut T, insn: &Insn) -> bool {
             let bias = if double { 1023 } else { 127 };
             t.in_range(B, double, 1, bias + if wide { 61 } else { 29 }, true, rip);
             t.put(fp_to_int(wide, double, insn.sub != 0, host(insn.reg), b));
+            t.odd(from, ODD_TO_GENERAL | kind | (((wide as u64) | if insn.sub != 0 { 2 } else { 0 }) << MORE), b, b, insn.reg);
         }
         _ => {
             // To the other size: from a double, one that isn't too small for a normal float; from a float, any but
             // a denormal. The host makes a NaN quiet and keeps the top of its fraction, as x86 does.
             t.in_range(B, double, if double { 1023 - 126 } else { 1 }, top, true, rip);
             t.put(fp_convert(!double, QR, b));
+            t.odd(from, if double { ODD_NARROW } else { ODD_WIDEN } | kind, b, b, QR);
             vector_copy(t, insn.reg, insn.v);
             t.put(v_insert_low(if double { 2 } else { 3 }, insn.reg, QR));
         }
@@ -4523,6 +4523,34 @@ pub fn vector_range(t: &mut T, q: u64, double: bool, low: u64, high: u64, zero: 
 fn vector_limits(t: &mut T, q: u64, double: bool, low: u64, high: u64, zero: bool, rip: u64) {
     outside(t, q, double, low, high, zero);
     any_lane(t, QX, rip);
+}
+/// `vector_range` for two operands with the same exponents, where a zero is let in, but for one in `b` if not `zero`. Neither is Q3 or Q4.
+/// For floats that is one look at both, at half the instructions: twice their bits, less 1, has 0 as the greatest number.
+pub fn both_range(t: &mut T, a: u64, b: u64, double: bool, low: u64, high: u64, zero: bool, rip: u64) {
+    if t.alternate { return; }
+    if double {
+        vector_limits(t, a, true, low, high, true, rip);
+        vector_limits(t, b, true, low, high, zero, rip);
+        return;
+    }
+    t.put(v_shift_left(2, QX, a, 1));
+    t.put(v_shift_left(2, QY, b, 1));
+    if high < 255 { t.put(v3(V_UMAX, 2, Q3, QX, QY)); }
+    t.put(v_bytes(Q4, 0xFF));
+    t.put(v3(V_ADD, 2, QX, QX, Q4));
+    if zero { t.put(v3(V_ADD, 2, QY, QY, Q4)); }
+    t.put(v3(V_UMIN, 2, QX, QX, QY));
+    // Less 1, the least that is let in is below its own exponent's: that one number goes the other way.
+    t.put(v_top_bytes(Q4, low));
+    t.put(v3(V_CMHI, 2, QX, Q4, QX));
+    if high < 255 {
+        t.put(v_top_bytes(Q4, high + 1));
+        t.put(v3(V_CMHS, 2, Q3, Q3, Q4));
+        t.put(v_logic(VORR, QX, QX, Q3));
+    }
+    t.put(v3(V_UMAXP, 2, QX, QX, QX));
+    t.put(fp_to(true, T1, QX));
+    t.slow_zero(T1, true, rip);
 }
 /// Ones in the lanes of QX whose number is outside, and zeros in the others.
 fn outside(t: &mut T, q: u64, double: bool, low: u64, high: u64, zero: bool) {
@@ -4813,49 +4841,39 @@ pub fn packed(t: &mut T, insn: &Insn) -> bool {
             let s = if double { 1 } else { 0 };
             let (low, high, low_b, high_b) = arithmetic_range(if insn.op == ops::FSQRT { 6 } else { sub }, double);
             let top = if double { 2047 } else { 255 };
+            let kind = if double { DOUBLE } else { 0 };
+            let from = t.stubs;
             match insn.op {
                 ops::FSQRT => {
                     if !t.alternate { t.put(v2(V_CMLT_ZERO, size, Q2, b)); any_lane(t, Q2, rip); }
                     vector_range(t, b, double, low, high, true, rip);
                     t.put(v2(V_FSQRT, 2 | s, d, b));
+                    t.odd(from, ODD_ROOT | kind, b, b, d);
                 }
                 ops::FCMP => {
-                    vector_range(t, a, double, 1, top, true, rip);
-                    vector_range(t, b, double, 1, top, true, rip);
-                    if how & 31 > 7 { compare_more(t, how & 31, true, double, a, b); vector_copy(t, d, Q2); return true; }
-                    match how & 3 {
-                        0 => t.put(v3(V_FCMEQ, s, Q2, a, b)),
-                        1 => t.put(v3(V_FCMGE, 2 | s, Q2, b, a)),
-                        2 => t.put(v3(V_FCMGE, s, Q2, b, a)),
-                        _ if t.alternate => { t.put(v3(V_FCMEQ, s, Q2, a, b)); numbers(t, double, a, b); }
-                        _ => {
-                            t.put(v3(V_FCMEQ, s, Q2, a, a));
-                            t.put(v3(V_FCMEQ, s, Q3, b, b));
-                            t.put(v_logic(VAND, Q2, Q2, Q3));
-                        }
-                    }
-                    // Ordered is the mask just made, and unordered its opposite.
-                    if (how & 4 != 0) != (how & 3 == 3) { t.put(v2(0x25, 0, d, Q2)); } else { vector_copy(t, d, Q2); }
+                    both_range(t, a, b, double, 1, top, true, rip);
+                    compare_all(t, how & 31, double, d, a, b);
+                    t.odd(from, ODD_COMPARE | kind | ((how & 31) << MORE), a, b, d);
                 }
                 _ => {
                     if t.alternate && (sub == 3 || sub == 5) {
                         t.put(v3(V_FMAX, if sub == 3 { 2 | s } else { s }, d, a, b));
                     } else if sub == 3 || sub == 5 {
-                        vector_range(t, a, double, 1, top, true, rip);
-                        vector_range(t, b, double, 1, top, true, rip);
-                        // As `scalar_float`: the destination where it is less, or greater, else the source.
-                        if sub == 3 { t.put(v3(V_FCMGE, 2 | s, Q2, b, a)); } else { t.put(v3(V_FCMGE, 2 | s, Q2, a, b)); }
-                        t.put(v_logic(VBSL, Q2, a, b));
-                        vector_copy(t, d, Q2);
+                        both_range(t, a, b, double, 1, top, true, rip);
+                        lesser_all(t, sub, double, d, a, b);
+                        t.odd(from, sub | kind, a, b, d);
                     } else {
-                        vector_range(t, a, double, low, high, true, rip);
-                        vector_range(t, b, double, low_b, high_b, sub != 4, rip);
+                        if double && sub == 4 {
+                            vector_range(t, a, double, low, high, true, rip);
+                            vector_range(t, b, double, low_b, high_b, false, rip);
+                        } else { both_range(t, a, b, double, low, if sub == 4 { high_b } else { high }, sub != 4, rip); }
                         match sub {
                             0 => t.put(v3(V_FADD, s, d, a, b)),
                             1 => t.put(v3(V_FMUL, s, d, a, b)),
                             2 => t.put(v3(V_FADD, 2 | s, d, a, b)),
                             _ => t.put(v3(V_FDIV, s, d, a, b)),
                         }
+                        t.odd(from, sub | kind, a, b, d);
                     }
                 }
             }
@@ -4881,6 +4899,272 @@ fn lane_mask(t: &mut T, q: u64, chosen: u64, size: u64) {
     while i < 16 { if (chosen >> ((i >> (size as u32)) as u32)) & 1 != 0 { bytes[i as usize] = 0xFF; } i += 1; }
     let (low, high) = pack_bytes(&bytes);
     vector_constant(t, q, low, high);
+}
+
+/// The number in the low lane of `b` made a whole one as roundsd's constant says, in QR.
+fn whole_number(t: &mut T, how: u64, double: bool, b: u64) {
+    let mode = if how & 4 != 0 { 0 } else { how & 3 };
+    if mode == 0 && how & 8 == 0 {
+        // To the nearest as FPCR has it, with inexact.
+        t.put(fp_round(double, FRINTX, QR, b));
+    } else {
+        let op = match mode { 0 => FRINTN, 1 => FRINTM, 2 => FRINTP, _ => FRINTZ };
+        t.put(fp_round(double, op, QR, b));
+        if how & 8 == 0 {
+            // Inexact if a number that isn't a NaN changed.
+            t.put(fp_mask(double, FCMEQ, Q2, QR, b));
+            t.put(fp_mask(double, FCMEQ, Q3, b, b));
+            t.put(vlogic(VBIC, Q3, Q3, Q2));
+            t.put(fp_to(true, T1, Q3));
+            let skip = t.here();
+            t.put(branch_zero(skip, skip + 20, T1, false));
+            t.put(movz(true, false, T3, 0x20, 0));
+            t.put(memory(3, LOAD, T2, STATE, MXCSR));
+            t.put(logic(true, ORR, false, T2, T2, T3, LSL, 0));
+            t.put(memory(3, STORE, T2, STATE, MXCSR));
+        }
+    }
+}
+
+/// min or max of the low lanes, in QR: the destination if it is less, or greater, else the source, so the source for a NaN or two zeros.
+/// fcmgt raises invalid for any NaN, as x86 does.
+fn lesser(t: &mut T, sub: u64, double: bool, a: u64, b: u64) {
+    if sub == 3 { t.put(fp_mask(double, FCMGT, Q2, b, a)); } else { t.put(fp_mask(double, FCMGT, Q2, a, b)); }
+    t.put(vlogic(VBSL, Q2, a, b));
+    t.put(vlogic(VORR, QR, Q2, Q2));
+}
+
+/// The masks of cmpps' predicate `how` in `d`.
+fn compare_all(t: &mut T, how: u64, double: bool, d: u64, a: u64, b: u64) {
+    let s = if double { 1 } else { 0 };
+    if how > 7 { compare_more(t, how, true, double, a, b); vector_copy(t, d, Q2); return; }
+    match how & 3 {
+        0 => t.put(v3(V_FCMEQ, s, Q2, a, b)),
+        1 => t.put(v3(V_FCMGE, 2 | s, Q2, b, a)),
+        2 => t.put(v3(V_FCMGE, s, Q2, b, a)),
+        _ if t.alternate => { t.put(v3(V_FCMEQ, s, Q2, a, b)); numbers(t, double, a, b); }
+        _ => {
+            t.put(v3(V_FCMEQ, s, Q2, a, a));
+            t.put(v3(V_FCMEQ, s, Q3, b, b));
+            t.put(v_logic(VAND, Q2, Q2, Q3));
+        }
+    }
+    // Ordered is the mask just made, and unordered its opposite.
+    if (how & 4 != 0) != (how & 3 == 3) { t.put(v2(0x25, 0, d, Q2)); } else { vector_copy(t, d, Q2); }
+}
+/// minps for 3, or maxps, in `d`. As `lesser`: the destination where it is less, or greater, else the source.
+fn lesser_all(t: &mut T, sub: u64, double: bool, d: u64, a: u64, b: u64) {
+    let s = if double { 1 } else { 0 };
+    if sub == 3 { t.put(v3(V_FCMGE, 2 | s, Q2, b, a)); } else { t.put(v3(V_FCMGE, 2 | s, Q2, a, b)); }
+    t.put(v_logic(VBSL, Q2, a, b));
+    vector_copy(t, d, Q2);
+}
+
+/// The packed floats of `b` as whole numbers, in `d`, as cvtps2dq has them or cvttps2dq if `cut`.
+fn whole_numbers(t: &mut T, cut: bool, d: u64, b: u64) {
+    t.put(if cut { v2(V_FCVTZS, 2, QR, b) } else { v2(V_FCVTNS, 0, QR, b) });
+    // The host raises invalid where x86 does, but gives 0 for a NaN and the greatest number for one that is too great, which no float
+    // is. x86 has the least for both.
+    t.put(v3(V_FCMEQ, 0, Q2, b, b));
+    t.put(v_greatest_words(Q3));
+    t.put(v3(V_CMEQ, 2, Q3, QR, Q3));
+    t.put(v3(V_SUB, 2, QR, QR, Q3));
+    t.put(v_least_words(Q3));
+    t.put(v_logic(VBSL, Q2, QR, Q3));
+    vector_copy(t, d, Q2);
+}
+/// roundps and roundpd by their constant.
+fn whole_all(t: &mut T, how: u64, double: bool, d: u64, b: u64) {
+    let s = if double { 1 } else { 0 };
+    let mode = if how & 4 != 0 { 0 } else { how & 3 };
+    // frintx raises inexact for a number that isn't whole, whichever way the result then goes.
+    if how & 8 == 0 { t.put(v2(V_FRINTX, s, QR, b)); }
+    t.put(match mode {
+        0 => v2(V_FRINTN, s, d, b), 1 => v2(V_FRINTM, s, d, b),
+        2 => v2(V_FRINTN, 2 | s, d, b), _ => v2(V_FRINTM, 2 | s, d, b),
+    });
+}
+/// `z`, or its opposite where FMA of `kind` subtracts it, in `d`. Q3 and Q4 change for the kinds that do both.
+pub fn addend(t: &mut T, kind: u64, double: bool, d: u64, z: u64) {
+    let s = if double { 1 } else { 0 };
+    match kind {
+        0 | 2 => vector_copy(t, d, z),
+        // With FPCR.AH this leaves a NaN its sign.
+        1 | 3 => t.put(v2(V_FNEG, 2 | s, d, z)),
+        _ => {
+            // Ones where it subtracts: in the even lanes for 4, in the odd ones for 5.
+            if double {
+                t.put(v_ones_low(Q4));
+                if kind == 5 { t.put(v_extract(Q4, Q4, Q4, 8)); }
+            } else {
+                t.constant(T1, if kind == 4 { 0xFFFFFFFF } else { 0xFFFFFFFF00000000 });
+                t.put(v_dup(3, Q4, T1));
+            }
+            t.put(v2(V_FNEG, 2 | s, Q3, z));
+            t.put(v_logic(VBSL, Q4, Q3, z));
+            vector_copy(t, d, Q4);
+        }
+    }
+}
+
+// The odd numbers. Without FEAT_AFP the templates compute only with operands for which the host does as x86. The others were the
+// interpreter's, at 150 ns each, and they aren't rare: a direction along an axis has parts that are almost 0, whose products are
+// denormal, and with FTZ games have such results made 0. So where a template's checks fail, the code goes to a stub of its own, which
+// has routines of `x86_wide` in `host.s` do what x86 does for any number, and then back to right after the template's arithmetic.
+// Only what they leave out is the interpreter's still.
+/// What the instruction computes: `FARITH`'s `sub`, or one of these. A sum's or product's operands are registers of the SIMD unit.
+const ODD_ROOT: u64 = 6;
+const ODD_COMPARE: u64 = 7;
+const ODD_FLAGS: u64 = 8;
+/// From a float to a double, and back.
+pub const ODD_WIDEN: u64 = 9;
+const ODD_NARROW: u64 = 10;
+const ODD_ROUND: u64 = 11;
+const ODD_TO_GENERAL: u64 = 12;
+const ODD_WHOLE: u64 = 13;
+const ODD_BOTH: u64 = 14;
+const ODD_DOT: u64 = 15;
+const ODD_ESTIMATE: u64 = 16;
+pub const ODD_FUSED: u64 = 17;
+/// With them: doubles, one lane alone, and from bit MORE on what else the operation has to know.
+pub const DOUBLE: u64 = 0x100;
+pub const LANE: u64 = 0x200;
+pub const MORE: u32 = 48;
+/// Where the routines are among those of `x86_wide`. Those that say so have one for floats and then one for doubles.
+const ROUTINE_ADD: u64 = 17;
+const ROUTINE_SUBTRACT: u64 = 19;
+const ROUTINE_MULTIPLY: u64 = 21;
+const ROUTINE_DIVIDE: u64 = 23;
+const ROUTINE_ROOT: u64 = 25;
+/// For what only reads its operands: with a denormal told of, or without.
+const ROUTINE_READ: u64 = 27;
+const ROUTINE_ZERO: u64 = 29;
+const ROUTINE_NARROW: u64 = 31;
+const ROUTINE_ESTIMATE: u64 = 32;
+const ROUTINE_FUSED: u64 = 34;
+
+fn odd_routine(t: &mut T, which: u64) {
+    let at = t.here();
+    let to = unsafe { core::operations::load(t.exits.wrapping_add(WIDES).wrapping_add(which << 3) as usize as *const u64) };
+    t.put(branch(at, to, true));
+}
+/// The same for one that may leave the instruction to the interpreter. It gives where that jump is to be, or 0 if there is one already.
+fn odd_try(t: &mut T, which: u64, fails: &mut [u64; 4]) {
+    odd_routine(t, which);
+    let mut i = 0u64;
+    while i < 3 && fails[i as usize] != 0 { i = i.wrapping_add(1); }
+    fails[i as usize] = t.here();
+    t.put(0);
+}
+/// The stub `i` for odd numbers.
+fn odd_way(t: &mut T, i: u64) {
+    let n = i as usize;
+    let v = t.values[n];
+    let (what, double, one, more) = (v & 0xFF, v & DOUBLE != 0, v & LANE != 0, v >> MORE);
+    let (a, b, c, d) = ((v >> 16) & 0xFF, (v >> 24) & 0xFF, (v >> 32) & 0xFF, (v >> 40) & 0xFF);
+    let (size, s) = if double { (3, 1) } else { (2, 0) };
+    let mut fails = [0u64; 4];
+    if what == ODD_FUSED {
+        // The product's opposite is that of one factor's. NaNs go to the interpreter as they were.
+        addend(t, more, double, Q4, c);
+        if one { t.put(v_dup_lane(size, Q4, Q4, 0)); }
+    }
+    // `b` is never QR.
+    if one { t.put(v_dup_lane(size, QR, a, 0)); t.put(v_dup_lane(size, QS, b, 0)); }
+    else { vector_copy(t, QR, a); vector_copy(t, QS, b); }
+    match what {
+        0 | 1 | 2 | 4 | ODD_ROOT => {
+            let which = match what { 0 => ROUTINE_ADD, 1 => ROUTINE_MULTIPLY, 2 => ROUTINE_SUBTRACT, 4 => ROUTINE_DIVIDE, _ => ROUTINE_ROOT };
+            odd_try(t, which + s, &mut fails);
+            vector_copy(t, d, QR);
+        }
+        3 | 5 => {
+            odd_routine(t, ROUTINE_READ + s);
+            if one { lesser(t, what, double, QR, QS); } else { lesser_all(t, what, double, d, QR, QS); }
+        }
+        ODD_COMPARE => {
+            odd_routine(t, ROUTINE_READ + s);
+            if one { compare_scalar(t, more, double, QR, QS); } else { compare_all(t, more, double, d, QR, QS); }
+        }
+        ODD_FLAGS => {
+            odd_routine(t, ROUTINE_READ + s);
+            t.put(fp_compare(double, QR, QS, more != 0));
+        }
+        ODD_WIDEN => {
+            odd_routine(t, ROUTINE_READ);
+            if one { t.put(fp_convert(true, QR, QS)); } else {
+                // Four of them, whose upper two go to `more`.
+                if more != 0 { t.put(v_narrow(V_FCVTL, true, 1, more, QS)); }
+                t.put(v_narrow(V_FCVTL, false, 1, d, QS));
+            }
+        }
+        ODD_NARROW => {
+            odd_try(t, ROUTINE_NARROW, &mut fails);
+            vector_copy(t, d, QR);
+        }
+        ODD_ROUND => {
+            odd_routine(t, ROUTINE_ZERO + s);
+            if one { whole_number(t, more, double, QS); } else { whole_all(t, more, double, d, QS); }
+        }
+        ODD_TO_GENERAL => {
+            odd_routine(t, ROUTINE_ZERO + s);
+            // One that is too great is the interpreter's.
+            let wide = more & 1 != 0;
+            t.put(fp_to(double, T1, QS));
+            t.put(extract(true, false, T1, T1, if double { 52 } else { 23 }, if double { 11 } else { 8 }));
+            t.put(add_sub_imm(true, true, false, T1, T1, if double { 1023 } else { 127 } + if wide { 62 } else { 30 }, false));
+            t.put(logic(true, ORR, true, T1, ZR, T1, LSL, 0));
+            t.put(lsr_imm(true, T1, T1, 63));
+            fails[0] = t.here();
+            t.put(0);
+            t.put(fp_to_int(wide, double, more & 2 != 0, host(d), QS));
+        }
+        ODD_WHOLE => {
+            odd_routine(t, ROUTINE_ZERO);
+            whole_numbers(t, more != 0, d, QS);
+        }
+        ODD_BOTH => {
+            // The second one's signs are turned in some lanes, which isn't so for a NaN that x86 gives as the result.
+            t.put(v3(V_FCMEQ, s, QX, QS, QS));
+            t.put(v2(0x25, 0, QX, QX));
+            t.put(v3(V_UMAXP, 2, QX, QX, QX));
+            t.put(fp_to(true, T1, QX));
+            fails[3] = t.here();
+            t.put(0);
+            odd_try(t, ROUTINE_ADD + s, &mut fails);
+            vector_copy(t, d, QR);
+        }
+        ODD_DOT => {
+            odd_try(t, ROUTINE_MULTIPLY + s, &mut fails);
+            let mut sums: u64 = if double { 1 } else { 2 };
+            while sums != 0 {
+                t.put(v_permute(V_UZP2, size, QS, QR, QR));
+                t.put(v_permute(V_UZP1, size, QR, QR, QR));
+                odd_try(t, ROUTINE_ADD + s, &mut fails);
+                sums = sums.wrapping_sub(1);
+            }
+        }
+        ODD_ESTIMATE => odd_routine(t, ROUTINE_ESTIMATE + more),
+        _ => {
+            if more == 2 || more == 3 { t.put(v2(V_FNEG, 2 | s, QR, QR)); }
+            odd_try(t, ROUTINE_FUSED + s, &mut fails);
+            vector_copy(t, d, QR);
+        }
+    }
+    let at = t.here();
+    t.put(branch(at, t.backs[n], false));
+    let mut k = 0u64;
+    let mut any = false;
+    while k < 4 {
+        let at = fails[k as usize];
+        if at != 0 { patch(at, branch_zero(at, t.here(), T1, true)); any = true; }
+        k = k.wrapping_add(1);
+    }
+    if any {
+        let (packed, last) = (t.stacks[n], t.lasts[n]);
+        float_stack::flush(t, packed, last);
+        t.leave(t.rips[n], EXIT_INTERPRET);
+    }
 }
 
 /// The flags of ptest: ZF if no bit of Q2 is set, CF if none of Q3 is, the others clear.
@@ -5064,6 +5348,7 @@ fn estimate(t: &mut T, insn: &Insn) -> bool {
         t.put(logic(true, ORR, false, T1, T1, T2, LSL, 0));
     }
     let special = t.here();
+    let from = t.stubs;
     if t.alternate { t.put(0); } else { t.slow_zero(T1, true, rip); }
     t.put(read_raised(T3));
     reciprocal(t, b, root);
@@ -5094,6 +5379,7 @@ fn estimate(t: &mut T, insn: &Insn) -> bool {
         patch(over, branch(over, t.c.here(), false));
     }
     t.put(write_raised(T3));
+    if !t.alternate { t.odd(from, ODD_ESTIMATE | ((root as u64) << MORE), b, b, QR); }
     if insn.x == 0 { vector_copy(t, insn.reg, insn.v); t.put(v_insert_low(2, insn.reg, QR)); } else { vector_copy(t, insn.reg, QR); }
     true
 }
@@ -5261,6 +5547,7 @@ pub fn packed_float(t: &mut T, insn: &Insn) -> bool {
     let top = if double { 2047 } else { 255 };
     let how = insn.imm & 0xFF;
     let (d, a) = (insn.reg, insn.v);
+    let kind = if double { DOUBLE } else { 0 };
     if insn.op == ops::INT_TO_FLOATS && double {
         // Exact, so whatever MXCSR says.
         let b = low_vector_source(t, insn, 3);
@@ -5273,16 +5560,20 @@ pub fn packed_float(t: &mut T, insn: &Insn) -> bool {
         // Only the low half counts: a denormal in the high one is no matter.
         let b = low_vector_source(t, insn, 3);
         if b != QS { t.put(fp_move(QS, b)); }
+        let from = t.stubs;
         vector_range(t, QS, false, 1, top, true, rip);
         t.put(v_narrow(V_FCVTL, false, 1, d, QS));
+        t.odd(from, ODD_WIDEN, QS, QS, d);
         return true;
     }
     let b = vector_source(t, insn);
+    let from = t.stubs;
     match insn.op {
         ops::INT_TO_FLOATS => t.put(v2(V_SCVTF, 0, d, b)),
         ops::FLOAT_TO_FLOAT => {
             vector_range(t, b, true, 1023 - 126, top, true, rip);
             t.put(v_narrow(V_FCVTN, false, 1, d, b));
+            t.odd(from, ODD_NARROW, b, b, d);
         }
         ops::FLOATS_TO_INTS if t.alternate => {
             t.put(v2(if sub != 0 { V_FRINT32Z } else { V_FRINT32X }, s, QR, b));
@@ -5290,24 +5581,15 @@ pub fn packed_float(t: &mut T, insn: &Insn) -> bool {
             if double { t.put(v_narrow(V_XTN, false, 2, d, QR)); } else { vector_copy(t, d, QR); }
         }
         ops::FLOATS_TO_INTS => {
-            let op = if sub != 0 { v2(V_FCVTZS, 2 | s, QR, b) } else { v2(V_FCVTNS, s, QR, b) };
             if double {
                 // Numbers that fit even after rounding, as for a general register.
                 vector_range(t, b, true, 1, 1023 + 29, true, rip);
-                t.put(op);
+                t.put(if sub != 0 { v2(V_FCVTZS, 3, QR, b) } else { v2(V_FCVTNS, 1, QR, b) });
                 t.put(v_narrow(V_XTN, false, 2, d, QR));
             } else {
-                // The host raises invalid where x86 does, but gives 0 for a NaN and the greatest number for one that
-                // is too great, which no float is. x86 has the least for both.
                 vector_range(t, b, false, 1, top, true, rip);
-                t.put(op);
-                t.put(v3(V_FCMEQ, 0, Q2, b, b));
-                t.put(v_greatest_words(Q3));
-                t.put(v3(V_CMEQ, 2, Q3, QR, Q3));
-                t.put(v3(V_SUB, 2, QR, QR, Q3));
-                t.put(v_least_words(Q3));
-                t.put(v_logic(VBSL, Q2, QR, Q3));
-                vector_copy(t, d, Q2);
+                whole_numbers(t, sub != 0, d, b);
+                t.odd(from, ODD_WHOLE | (((sub != 0) as u64) << MORE), b, b, d);
             }
         }
         ops::FROUND => {
@@ -5317,21 +5599,16 @@ pub fn packed_float(t: &mut T, insn: &Insn) -> bool {
                 t.put(v2(V_FRINTX, if how & 8 != 0 { 2 | s } else { s }, d, b));
                 return true;
             }
-            let mode = if how & 4 != 0 { 0 } else { how & 3 };
-            // frintx raises inexact for a number that isn't whole, whichever way the result then goes.
-            if how & 8 == 0 { t.put(v2(V_FRINTX, s, QR, b)); }
-            t.put(match mode {
-                0 => v2(V_FRINTN, s, d, b), 1 => v2(V_FRINTM, s, d, b),
-                2 => v2(V_FRINTN, 2 | s, d, b), _ => v2(V_FRINTM, 2 | s, d, b),
-            });
+            whole_all(t, how, double, d, b);
+            t.odd(from, ODD_ROUND | kind | (how << MORE), b, b, d);
         }
         ops::FPAIRWISE => {
             let (low, high, _, _) = arithmetic_range(0, double);
             t.put(v_permute(V_UZP1, size, QR, a, b));
             t.put(v_permute(V_UZP2, size, Q2, a, b));
-            vector_range(t, QR, double, low, high, true, rip);
-            vector_range(t, Q2, double, low, high, true, rip);
+            both_range(t, QR, Q2, double, low, high, true, rip);
             t.put(v3(V_FADD, if sub != 0 { 2 | s } else { s }, d, QR, Q2));
+            t.odd(from, if sub != 0 { 2 } else { 0 } | kind, QR, Q2, d);
         }
         ops::FADDSUB => {
             // The sum with the even lanes of the source negated.
@@ -5344,9 +5621,9 @@ pub fn packed_float(t: &mut T, insn: &Insn) -> bool {
                 t.put(v2(V_CMLT_ZERO, size, Q2, Q2));
                 t.put(v_logic(VBSL, Q2, Q3, b));
             } else { t.put(v_logic(VEOR, Q2, b, Q2)); }
-            vector_range(t, a, double, low, high, true, rip);
-            vector_range(t, Q2, double, low, high, true, rip);
+            both_range(t, a, Q2, double, low, high, true, rip);
             t.put(v3(V_FADD, s, d, a, Q2));
+            t.odd(from, ODD_BOTH | kind, a, Q2, d);
         }
         _ => {
             // dpps and dppd: the products that the high half of the constant chooses, +0 for the others, their sum by
@@ -5362,11 +5639,14 @@ pub fn packed_float(t: &mut T, insn: &Insn) -> bool {
                 p = Q3;
                 q = Q4;
             }
-            vector_range(t, p, double, low, high, true, rip);
-            vector_range(t, q, double, low, high, true, rip);
+            if p == a { both_range(t, p, q, double, low, high, true, rip); } else {
+                vector_range(t, p, double, low, high, true, rip);
+                vector_range(t, q, double, low, high, true, rip);
+            }
             t.put(v3(V_FMUL, s, QR, p, q));
             t.put(v3(V_FADDP, s, QR, QR, QR));
             if !double { t.put(v3(V_FADDP, 0, QR, QR, QR)); }
+            t.odd(from, ODD_DOT | kind, p, q, QR);
             if how & all != all { lane_mask(t, Q2, how & all, size); t.put(v_logic(VAND, QR, QR, Q2)); }
             vector_copy(t, d, QR);
         }
