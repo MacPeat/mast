@@ -15,7 +15,7 @@
 //! as an APC. Nothing wakes the waiter while nothing waits. WSAEventSelect uses the same waiter.
 
 use crate::effects::*;
-use crate::layout::put_word;
+use crate::layout::{handle_of, put_word, set_handle_of};
 use crate::file::{ACCESS, DEVICE, FD};
 use crate::object::{self, COUNT, FILE};
 use crate::own::{give_back, keep, scratch, copy, fill, Buffer, Wide};
@@ -2276,16 +2276,26 @@ pub fn WSAPoll<S: Sys>(s: &S, list: u64, count: u64, time: u64) -> Answer {
     wsa_ok(s, n)
 }
 
+/// select reads the handles and writes them and the count back. The program may have given the memory back
+/// while poll let the lock go, or changed the count that there is room for in the lists we made.
+fn socket_set<S: Sys>(s: &S, set: u64, n: u64) -> bool {
+    let size = if n == 0 { 4 } else { s.word(set) * (n + 1) };
+    let Ok(p) = s.span(set, size, READ | WRITE) else { return false; };
+    peek32(p) == n
+}
+
 /// select: the fd_sets name sockets, each a u_int count then that many SOCKETs; those that are ready stay.
 pub fn select<S: Sys>(s: &S, _count: u64, reads: u64, writes: u64, errors: u64, time: u64) -> Answer {
     if s.p(WSA_STARTED) == 0 { return wsa_fail(s, WSANOTINITIALISED); }
     let sets = [reads, writes, errors];
+    let mut counts = [0u64; 3];
     let mut total_count = 0u64;
     let mut k = 0usize;
     while k < 3 {
         if sets[k] != 0 {
             let Ok(n) = s.r32(sets[k]) else { return wsa_fail(s, WSAEFAULT); };
-            if n > 0x10000 || s.span(sets[k] + 8, 8 * n, WRITE).is_err() { return wsa_fail(s, WSAEFAULT); }
+            if n > 0x10000 || !socket_set(s, sets[k], n) { return wsa_fail(s, WSAEFAULT); }
+            counts[k] = n;
             total_count += n;
         }
         k += 1;
@@ -2298,10 +2308,10 @@ pub fn select<S: Sys>(s: &S, _count: u64, reads: u64, writes: u64, errors: u64, 
     k = 0;
     while k < 3 {
         if sets[k] != 0 {
-            let n = peek32(sets[k]);
+            let n = counts[k];
             let mut i = 0u64;
             while i < n {
-                let h = peek(sets[k] + 8 + 8 * i);
+                let h = handle_of(s, sets[k], i + 1)?;
                 let o = match socket_of(s, h) { Ok(o) => o, Err(e) => { give_back(fds); give_back(objects); return wsa_fail(s, e); } };
                 // One pollfd for each socket: the host tells of a descriptor that is there twice only once.
                 let mut slot = 0u64;
@@ -2333,12 +2343,16 @@ pub fn select<S: Sys>(s: &S, _count: u64, reads: u64, writes: u64, errors: u64, 
         at = 0;
         k = 0;
         while k < 3 {
-            let n = if sets[k] != 0 { peek32(sets[k]) } else { 0 };
+            let n = counts[k];
+            if sets[k] != 0 && !socket_set(s, sets[k], n) {
+                give_back(chosen); give_back(fds); give_back(objects);
+                return wsa_fail(s, WSAEFAULT);
+            }
             let mut i = 0u64;
             while i < n {
                 let o = peek(objects + 8 * at) & 0xFFFFFFFFFFFF;
                 // Another thread may have closed it meanwhile.
-                if socket_of(s, peek(sets[k] + 8 + 8 * i)) != Ok(o) { give_back(chosen); give_back(fds); give_back(objects); return wsa_fail(s, WSAENOTSOCK); }
+                if socket_of(s, handle_of(s, sets[k], i + 1)?) != Ok(o) { give_back(chosen); give_back(fds); give_back(objects); return wsa_fail(s, WSAENOTSOCK); }
                 let got = peek16(fds + 8 * (peek(objects + 8 * at) >> 48) + 6);
                 let connecting = record(o) != 0 && state_of(o) & CONNECTING != 0;
                 // A connection that was underway: done for the writers, failed for the errors.
@@ -2372,11 +2386,14 @@ pub fn select<S: Sys>(s: &S, _count: u64, reads: u64, writes: u64, errors: u64, 
     k = 0;
     while k < 3 {
         if sets[k] != 0 {
-            let n = peek32(sets[k]);
+            let n = counts[k];
             let mut kept = 0u64;
             let mut i = 0u64;
             while i < n {
-                if peek8(chosen + at) != 0 { poke(sets[k] + 8 + 8 * kept, peek(sets[k] + 8 + 8 * i)); kept += 1; }
+                if peek8(chosen + at) != 0 {
+                    if kept != i { set_handle_of(s, sets[k], kept + 1, handle_of(s, sets[k], i + 1)?)?; }
+                    kept += 1;
+                }
                 at += 1;
                 i += 1;
             }

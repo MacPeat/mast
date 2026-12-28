@@ -1101,7 +1101,8 @@ ioctlsocket i32(handle,i32,ptr)
 listen i32(handle,i32)
 recv i32(handle,ptr,i32,i32)
 recvfrom i32(handle,ptr,i32,i32,ptr,ptr)
-select i32(i32,io:FD_SET,io:FD_SET,io:FD_SET,ptr)
+# The sets may change while select waits. Check the program's own memory again before writing it.
+select = shared
 __WSAFDIsSet i32(handle,in:FD_SET)
 send i32(handle,ptr,i32,i32)
 sendto i32(handle,ptr,i32,i32,ptr,i32)
