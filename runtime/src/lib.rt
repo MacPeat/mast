@@ -364,6 +364,7 @@ pub mod typelib;
 pub mod typeinfo;
 pub mod picture;
 pub mod olefont;
+pub mod tsf;
 pub mod rpc;
 pub mod ndr;
 pub mod layout;

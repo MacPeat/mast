@@ -121,7 +121,8 @@ fn class_object<S: Sys>(s: &S, class: u64, context: u64, iid: u64, to: u64) -> A
 /// Whether a class is one of ole32's: CLSID_StdGlobalInterfaceTable, the free-threaded marshaler, the standard
 /// marshaler or a moniker's; or one of oleaut32's, a font or a picture.
 fn is_own(a: u64, b: u64) -> bool {
-    b == crate::comobj::C0 && (a == 0x323 || a == 0x33A || a == 0x17 || crate::moniker::kind_of_class(a) != 0) || (a, b) == STDFONT || (a, b) == STDPICTURE
+    b == crate::comobj::C0 && (a == 0x323 || a == 0x33A || a == 0x17 || crate::moniker::kind_of_class(a) != 0)
+        || (a, b) == STDFONT || (a, b) == STDPICTURE || (a, b) == crate::tsf::MANAGER || (a, b) == crate::tsf::PROFILES
 }
 const STDFONT: (u64, u64) = (0x11CE8F910BE35203, 0x51B84B00AA00E39D);
 const STDPICTURE: (u64, u64) = (0x11CE8F910BE35204, 0x51B84B00AA00E39D);
@@ -137,6 +138,7 @@ fn create_own<S: Sys>(s: &S, class: (u64, u64), outer: u64, iid: u64, to: u64) -
         o
     } else if outer != 0 { return Ok(0x80040110); }
     else if class.0 == 0x323 { crate::marshal::global_table(s) }
+    else if class == crate::tsf::MANAGER || class == crate::tsf::PROFILES { crate::tsf::create(s, class)? }
     else if class.0 == 0x17 { let r = crate::marshal::CoGetStandardMarshal(s, 0, 0, 0, 0, 0, to)?; if failed(r) { return Ok(r); } let o = s.r64(to)?; s.w64(to, 0)?; o }
     else if class == STDFONT { crate::olefont::standard(s)? } else if class == STDPICTURE { crate::picture::empty(s) }
     else { let kind = crate::moniker::kind_of_class(class.0); if kind == 0 { return Ok(NOT_REGISTERED); } crate::moniker::blank(s, kind) };

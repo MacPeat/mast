@@ -274,6 +274,52 @@ module classes
 MastFactory_CreateInstance i32(ptr,ptr,ptr,ptr) implemented -
 MastFactory_LockServer i32(ptr,bool) implemented -
 
+module tsf
+MastTf_Activate i32(ptr,ptr) partial -
+MastTf_Deactivate i32(ptr) partial -
+MastTf_CreateDocumentMgr i32(ptr,ptr) implemented -
+MastTf_EnumDocumentMgrs i32(ptr,ptr) stub 0x80004001 -
+MastTf_GetFocus i32(ptr,ptr) implemented -
+MastTf_SetFocus i32(ptr,ptr) partial -
+MastTf_AssociateFocus i32(ptr,ptr,ptr,ptr) stub 0x80004001 -
+MastTf_IsThreadFocus i32(ptr,ptr) partial -
+MastTf_GetFunctionProvider i32(ptr,ptr,ptr) stub 0x80004001 -
+MastTf_EnumFunctionProviders i32(ptr,ptr) stub 0x80004001 -
+MastTf_GetGlobalCompartment i32(ptr,ptr) stub 0x80004001 -
+MastTf_ActivateEx i32(ptr,ptr,u32) partial -
+MastTf_GetActiveFlags i32(ptr,ptr) implemented -
+MastTf_AdviseSink i32(ptr,ptr,ptr,ptr) partial -
+MastTf_UnadviseSink i32(ptr,u32) implemented -
+MastTf_CreateContext i32(ptr,u32,u32,ptr,ptr,ptr) stub 0x80004001 -
+MastTf_Push i32(ptr,ptr) stub 0x80004001 -
+MastTf_Pop i32(ptr,u32) stub 0x80004001 -
+MastTf_GetTop i32(ptr,ptr) stub 0x80004001 -
+MastTf_GetBase i32(ptr,ptr) stub 0x80004001 -
+MastTf_EnumContexts i32(ptr,ptr) stub 0x80004001 -
+MastTf_Register i32(ptr,ptr) stub 0x80004001 -
+MastTf_Unregister i32(ptr,ptr) stub 0x80004001 -
+MastTf_AddLanguageProfile i32(ptr,ptr,u16,ptr,wstr,u32,wstr,u32,u32) stub 0x80004001 -
+MastTf_RemoveLanguageProfile i32(ptr,ptr,u16,ptr) stub 0x80004001 -
+MastTf_EnumInputProcessorInfo i32(ptr,ptr) partial -
+MastTf_GetDefaultLanguageProfile i32(ptr,u16,ptr,ptr,ptr) partial -
+MastTf_SetDefaultLanguageProfile i32(ptr,u16,ptr,ptr) stub 0x80004001 -
+MastTf_ActivateLanguageProfile i32(ptr,ptr,u16,ptr) stub 0x80004001 -
+MastTf_GetActiveLanguageProfile i32(ptr,ptr,ptr,ptr) partial -
+MastTf_GetLanguageProfileDescription i32(ptr,ptr,u16,ptr,ptr) stub 0x80004001 -
+MastTf_GetCurrentLanguage i32(ptr,ptr) implemented -
+MastTf_ChangeCurrentLanguage i32(ptr,u16) stub 0x80004001 -
+MastTf_GetLanguageList i32(ptr,ptr,ptr) partial -
+MastTf_EnumLanguageProfiles i32(ptr,u16,ptr) partial -
+MastTf_EnableLanguageProfile i32(ptr,ptr,u16,ptr,bool) stub 0x80004001 -
+MastTf_IsEnabledLanguageProfile i32(ptr,ptr,u16,ptr,ptr) stub 0x80004001 -
+MastTf_EnableLanguageProfileByDefault i32(ptr,ptr,u16,ptr,bool) stub 0x80004001 -
+MastTf_SubstituteKeyboardLayout i32(ptr,ptr,u16,ptr,handle) stub 0x80004001 -
+MastTf_BeginUIElement i32(ptr,ptr,ptr,ptr) stub 0x80004001 -
+MastTf_UpdateUIElement i32(ptr,u32) partial -
+MastTf_EndUIElement i32(ptr,u32) partial -
+MastTf_GetUIElement i32(ptr,u32,ptr) partial -
+MastTf_EnumUIElements i32(ptr,ptr) partial -
+
 module marshal
 MastMarshal_GetUnmarshalClass i32(ptr,ptr,ptr,u32,ptr,u32,ptr) implemented -
 MastMarshal_GetMarshalSizeMax i32(ptr,ptr,ptr,u32,ptr,u32,ptr) implemented -
@@ -579,7 +625,7 @@ STGMEDIUM_UserUnmarshal = oleaut32.MastWire_Refuse
 STGMEDIUM_UserUnmarshal64 = oleaut32.MastWire_Refuse
 STGMEDIUM_UserFree = oleaut32.MastWire_Free
 STGMEDIUM_UserFree64 = oleaut32.MastWire_Free
-data MastOleTables 15360
+data MastOleTables 18944
 
 module odds combaseapi
 CoAllowUnmarshalerCLSID i32(ptr) stub 0 -
