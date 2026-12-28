@@ -151,6 +151,14 @@ fn map<S: Sys>(s: &S, section: u64, process: u64, at: u64, offset: u64, size: u6
     } else { at };
     Ok(k_base::new_view(s, section, access, offset, size, at).map(|at| (at, whole)))
 }
+/// CreateFileMapping2: CreateFileMapping with the access of the handle and SEC_ flags of their own.
+pub fn CreateFileMapping2<S: Sys>(s: &S, file: u64, security: u64, access: u64, protect: u64, kind: u64, size: u64, name: u64, more: u64, count: u64) -> Answer {
+    if let Err(e) = limits(s, more, count)? { return k_base::refuse(s, e); }
+    if protect & 0xFFFFFF00 != 0 || kind & 0xFF != 0 { return k_base::refuse(s, INVALID_PARAMETER); }
+    let h = k_base::CreateFileMappingW(s, file, security, protect | kind, size >> 32, size, name)?;
+    if h != 0 { object::set_grant(s, h, k_base::section_grant(access)); }
+    Ok(h)
+}
 pub fn MapViewOfFile3<S: Sys>(s: &S, section: u64, process: u64, at: u64, offset: u64, size: u64, kind: u64, protect: u64, more: u64, count: u64) -> Answer {
     match map(s, section, if process == 0 { CURRENT } else { process }, at, offset, size, kind, protect, more, count)? { Ok((at, _)) => Ok(at), Err(e) => k_base::refuse(s, e) }
 }

@@ -1568,6 +1568,7 @@ mast_nt_QueryVirtualMemoryInformation runtime::api::nt_QueryVirtualMemoryInforma
 mast_placeholders_UnmapViewOfFileEx runtime::api::placeholders_UnmapViewOfFileEx iii>i
 mast_placeholders_VirtualAlloc2 runtime::api::placeholders_VirtualAlloc2 iiiiiiii>i
 mast_placeholders_VirtualAlloc2FromApp runtime::api::placeholders_VirtualAlloc2FromApp iiiiiiii>i
+mast_placeholders_CreateFileMapping2 runtime::api::placeholders_CreateFileMapping2 iiiiiiiiii>i
 mast_placeholders_MapViewOfFile3 runtime::api::placeholders_MapViewOfFile3 iiiiiiiiii>i
 mast_placeholders_MapViewOfFile3FromApp runtime::api::placeholders_MapViewOfFile3FromApp iiiiiiiiii>i
 mast_placeholders_UnmapViewOfFile2 runtime::api::placeholders_UnmapViewOfFile2 iiii>i
