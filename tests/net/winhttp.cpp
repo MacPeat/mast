@@ -606,8 +606,9 @@ static void cookies() {
 
 static DWORD insecure;
 static void CALLBACK on_insecure(HINTERNET, DWORD_PTR, DWORD status, void *info, DWORD) { if (status == WINHTTP_CALLBACK_STATUS_SECURE_FAILURE) insecure = *(DWORD *)info; }
-static std::string secure(const char *server, DWORD ignore) {
+static std::string secure(const char *server, DWORD ignore, bool revocation = false) {
     Request r(server, L"GET", "/plain");
+    if (revocation) CHECK(set_number(r, WINHTTP_OPTION_ENABLE_FEATURE, WINHTTP_ENABLE_SSL_REVOCATION));
     if (ignore) CHECK(set_number(r, WINHTTP_OPTION_SECURITY_FLAGS, ignore));
     insecure = 0;
     WinHttpSetStatusCallback(r, on_insecure, WINHTTP_CALLBACK_FLAG_SECURE_FAILURE, 0);
@@ -648,6 +649,17 @@ static void certificates() {
     HCERTSTORE store = CertOpenSystemStoreW(0, L"CA");
     CHECK(store && !CertFindCertificateInStore(store, X509_ASN_ENCODING, 0, CERT_FIND_SUBJECT_STR_W, L"Mast Test Middle", nullptr));
     CertCloseStore(store, 0);
+    // What was revoked, only for who asks: these certificates name their authority's list alone and no server to ask, as many do now. The list
+    // is fetched once.
+    for (const char *server : { "listed", "revoked", "unlisted" }) SAYS(secure(server, CA), "hello, world");
+    SAYS(get("/counted?list"), "200 0");
+    SAYS(secure("listed", CA, true), "hello, world");
+    SAYS(secure("revoked", CA, true), "error 12175 " + std::to_string(WINHTTP_CALLBACK_STATUS_FLAG_CERT_REVOKED));
+    SAYS(get("/counted?list"), "200 1");
+    SAYS(secure("unlisted", CA, true), "error 12175 " + std::to_string(WINHTTP_CALLBACK_STATUS_FLAG_CERT_REV_FAILED));
+    SAYS(secure("listed", 0, true), "error 12175 " + std::to_string(WINHTTP_CALLBACK_STATUS_FLAG_INVALID_CA));
+    // Of one without an authority nobody can say it.
+    SAYS(secure("lone", CA, true), "error 12175 " + std::to_string(WINHTTP_CALLBACK_STATUS_FLAG_CERT_REV_FAILED));
     // Between https and http the policy decides.
     for (DWORD policy : { (DWORD)WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP, (DWORD)WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS }) {
         Request r("good", L"GET", "/to?302," + url("http", "/plain"));

@@ -298,6 +298,12 @@ def serve(s, secure=False, proxied=False):
             count('middle')
             with open(os.path.join(folder, 'middle.der'), 'rb') as f:
                 reply(s, 200, [], f.read())
+        elif path == '/list.crl':           # where "listed" and "revoked" say that the list of revoked ones is
+            count('list')
+            with open(os.path.join(folder, 'list.crl'), 'rb') as f:
+                reply(s, 200, [], f.read())
+        elif path == '/none.crl':
+            reply(s, 404)
         elif path == '/sent':
             with lock:
                 n = counts.pop('sent', 0)
@@ -473,6 +479,9 @@ ports = [
     listen('other', lambda s: serve(s, True), 'other'),
     listen('expired', lambda s: serve(s, True), 'expired'),
     listen('lone', lambda s: serve(s, True), 'lone'),
+    listen('listed', lambda s: serve(s, True), 'listed'),
+    listen('revoked', lambda s: serve(s, True), 'revoked'),
+    listen('unlisted', lambda s: serve(s, True), 'unlisted'),
     listen('issuers', serve, port=int(sys.argv[2])),
     listen('demands', lambda s: serve(s, True), 'good', ssl.CERT_REQUIRED),
     listen('asks', lambda s: serve(s, True), 'good', ssl.CERT_OPTIONAL),
