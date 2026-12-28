@@ -243,7 +243,7 @@ const W_SIZE: u64 = 16;
 const W_DIGESTS: u64 = 24;
 
 /// Memory was allocated with MEM_WRITE_WATCH.
-pub fn watch<S: Sys>(s: &S, base: u64, size: u64) {
+pub fn watch<S: Place>(s: &S, base: u64, size: u64) {
     unwatch(s, base);
     let size = round_up(size, PAGE);
     let r = keep(32);
@@ -255,7 +255,7 @@ pub fn watch<S: Sys>(s: &S, base: u64, size: u64) {
     s.set_p(WRITE_WATCHES, r);
 }
 /// The region that starts here was freed.
-pub fn unwatch<S: Sys>(s: &S, base: u64) {
+pub fn unwatch<S: Place>(s: &S, base: u64) {
     let (mut before, mut r) = (0u64, s.p(WRITE_WATCHES));
     while r != 0 && peek(r + W_BASE) != base { before = r; r = peek(r + W_NEXT); }
     if r == 0 { return; }
@@ -264,6 +264,7 @@ pub fn unwatch<S: Sys>(s: &S, base: u64) {
     give_back(r);
 }
 fn watched<S: Sys>(s: &S, at: u64, size: u64) -> u64 {
+    if size == 0 || at.wrapping_add(size) < at { return 0; }
     let mut r = s.p(WRITE_WATCHES);
     while r != 0 && !(at >= peek(r + W_BASE) && at + size <= peek(r + W_BASE) + peek(r + W_SIZE)) { r = peek(r + W_NEXT); }
     r
@@ -291,13 +292,23 @@ fn used<S: Sys>(s: &S, r: u64, first: u64, last: u64) -> u64 {
 /// GetWriteWatch: 0 if it could, with the pages that changed, as many as there is room for, and the size of a page.
 /// WRITE_WATCH_FLAG_RESET, 1, forgets them.
 pub fn GetWriteWatch<S: Sys>(s: &S, flags: u64, at: u64, size: u64, to: u64, count: u64, unit: u64) -> Answer {
+    let status = NtGetWriteWatch(s, object::THIS_PROCESS, flags, at, size, to, count, unit)?;
+    if status == SUCCESS { return Ok(0); }
+    fail(s, ERROR_BAD_PARAMETER)?;
+    Ok(0xFFFFFFFF)
+}
+/// The same list for a native caller. Only this process's watches are kept here.
+pub fn NtGetWriteWatch<S: Sys>(s: &S, process: u64, flags: u64, at: u64, size: u64, to: u64, count: u64, unit: u64) -> Answer {
+    if flags & 0xFFFFFFFE != 0 { return Ok(INVALID_PARAMETER_2); }
+    if size == 0 { return Ok(INVALID_PARAMETER_4); }
+    match crate::door::process(s, process) { Ok(0) => {} Ok(_) => return Ok(NOT_SUPPORTED), Err(e) => return Ok(e) }
     let r = watched(s, at, size);
-    if r == 0 || size == 0 || flags & 0xFFFFFFFE != 0 { fail(s, ERROR_BAD_PARAMETER)?; return Ok(0xFFFFFFFF); }
+    if r == 0 { return Ok(INVALID_PARAMETER_1); }
     let room = s.r64(count)?;
     s.span(count, 8, WRITE)?;
     s.w32(unit, PAGE)?;
-    if room != 0 { s.span(to, 8 * room, WRITE)?; }
     let (first, last) = ((at - peek(r + W_BASE)) / PAGE, (at + size - 1 - peek(r + W_BASE)) / PAGE);
+    if room != 0 { s.span(to, 8 * least(room, last - first + 1), WRITE)?; }
     let (mut i, mut n) = (first, 0u64);
     let used = used(s, r, first, last);
     while i <= last && n < room {
@@ -313,18 +324,26 @@ pub fn GetWriteWatch<S: Sys>(s: &S, flags: u64, at: u64, size: u64, to: u64, cou
     }
     give_back(used);
     s.w64(count, n)?;
-    Ok(0)
+    Ok(SUCCESS)
 }
-pub fn ResetWriteWatch<S: Sys>(s: &S, at: u64, size: u64) -> Answer {
+/// The watch of the calling process. Resetting another process's pages isn't supported.
+pub fn NtResetWriteWatch<S: Sys>(s: &S, process: u64, at: u64, size: u64) -> Answer {
+    if size == 0 { return Ok(INVALID_PARAMETER_3); }
+    match crate::door::process(s, process) { Ok(0) => {} Ok(_) => return Ok(NOT_SUPPORTED), Err(e) => return Ok(e) }
     let r = watched(s, at, size);
-    if r == 0 || size == 0 { fail(s, ERROR_BAD_PARAMETER)?; return Ok(0xFFFFFFFF); }
+    if r == 0 { return Ok(INVALID_PARAMETER_1); }
     let first = (at - peek(r + W_BASE)) / PAGE;
     let last = (at + size - 1 - peek(r + W_BASE)) / PAGE;
     let used = used(s, r, first, last);
     let mut i = first;
     while i <= last { poke(peek(r + W_DIGESTS) + 8 * i, if peek8(used + i - first) == 0 { 0 } else { digest(s, peek(r + W_BASE) + PAGE * i) }); i += 1; }
     give_back(used);
-    Ok(0)
+    Ok(SUCCESS)
+}
+pub fn ResetWriteWatch<S: Sys>(s: &S, at: u64, size: u64) -> Answer {
+    if NtResetWriteWatch(s, object::THIS_PROCESS, at, size)? == SUCCESS { return Ok(0); }
+    fail(s, ERROR_BAD_PARAMETER)?;
+    Ok(0xFFFFFFFF)
 }
 
 /// DiscardVirtualMemory: what the pages hold goes, and they stay the program's. Browsers give back most of their memory this way.

@@ -518,6 +518,7 @@ pub fn allocate<S: Vm>(s: &S, at: u64, size: u64, kind: u64, protect: u64, below
     // the region gets one of its own.
     if base < s.p(GIVEN_BACK) { s.decommit(base, whole); }
     if kind & MEM_COMMIT != 0 && !commit(s, base, whole, value) { return Err(NO_MEMORY); }
+    if kind & MEM_WRITE_WATCH != 0 { crate::k_memory::watch(s, base, whole); }
     Ok((base, whole))
 }
 
@@ -542,6 +543,7 @@ pub fn release<S: Vm>(s: &S, at: u64, size: u64, kind: u64) -> Result<(u64, u64)
     drop_pages(s, base, length);
     mark_ec(s, base, length, false);
     let (protect, sort) = (peek(r + 16), peek(r + 24));
+    if s.p(WRITE_WATCHES) != 0 { crate::k_memory::unwatch(s, start); }
     remove(s, r);
     // Windows lets a part go, and the rest stays as regions of their own.
     if base > start { add(s, start, base - start, protect, sort); }

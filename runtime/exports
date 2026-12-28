@@ -54,6 +54,8 @@ mast_nt_NtDeviceIoControlFile runtime::api::nt_NtDeviceIoControlFile iiiiiiiiiii
 mast_nt_NtFsControlFile runtime::api::nt_NtFsControlFile iiiiiiiiiii>i
 mast_nt_NtAllocateVirtualMemory runtime::api::nt_NtAllocateVirtualMemory iiiiiii>i
 mast_nt_NtFreeVirtualMemory runtime::api::nt_NtFreeVirtualMemory iiiii>i
+mast_k_memory_NtGetWriteWatch runtime::api::k_memory_NtGetWriteWatch iiiiiiii>i
+mast_k_memory_NtResetWriteWatch runtime::api::k_memory_NtResetWriteWatch iiii>i
 mast_nt_NtQueryVirtualMemory runtime::api::nt_NtQueryVirtualMemory iiiiiii>i
 mast_nt_NtCreateEvent runtime::api::nt_NtCreateEvent iiiiii>i
 mast_nt_NtOpenEvent runtime::api::nt_NtOpenEvent iiii>i

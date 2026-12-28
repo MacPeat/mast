@@ -541,6 +541,21 @@ static void memory() {
         CHECK(n >= 2);
         IS(each, page);
         IS(ResetWriteWatch(p, 4 * page), 0);
+        // The native calls and the Win32 calls see one watch. Reset only the first of two written pages.
+        HMODULE nt = GetModuleHandleA("ntdll.dll");
+        auto get = (LONG (NTAPI *)(HANDLE, ULONG, void *, SIZE_T, void **, ULONG_PTR *, ULONG *))(void *)GetProcAddress(nt, "NtGetWriteWatch");
+        auto reset = (LONG (NTAPI *)(HANDLE, void *, SIZE_T))(void *)GetProcAddress(nt, "NtResetWriteWatch");
+        CHECK(get && reset);
+        if (get && reset) {
+            p[1] = 3; p[page + 5] = 4;
+            IS(reset(GetCurrentProcess(), p, page), 0);
+            n = 8; each = 0;
+            IS(get(GetCurrentProcess(), WRITE_WATCH_FLAG_RESET, p, 4 * page, at, &n, &each), 0);
+            IS(n, 1); IS(each, page); CHECK(at[0] == p + page);
+            n = 8;
+            IS(GetWriteWatch(0, p, 4 * page, at, &n, &each), 0);
+            IS(n, 0);
+        }
         VirtualFree(p, 0, MEM_RELEASE);
     }
     HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, 100);

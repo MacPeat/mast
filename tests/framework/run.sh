@@ -42,8 +42,8 @@ grep -q "^implemented helper.dll helper  in blocked.exe$" "$out/check/report.txt
 for kind in x86_64 i686; do
   "$kind-w64-mingw32-gcc" "$here/check/stubs.c" -lntdll -o "$out/check/stubs.exe"
   code=0; "$mast" check "$out/check/stubs.exe" > "$out/check/stubs.txt" || code=$?
-  grep -q "^stub        ntdll.dll NtResetWriteWatch  in stubs.exe$" "$out/check/stubs.txt"
-  grep -q "^stub        ntdll.dll ZwResetWriteWatch  in stubs.exe$" "$out/check/stubs.txt"
+  grep -q "^stub        ntdll.dll NtAlertThread  in stubs.exe$" "$out/check/stubs.txt"
+  grep -q "^stub        ntdll.dll ZwAlertThread  in stubs.exe$" "$out/check/stubs.txt"
   if [ "$kind" = i686 ]; then status=stub; else status=partial; fi
   grep -q "^$status  *ntdll.dll NtCreateUserProcess  in stubs.exe$" "$out/check/stubs.txt"
   [ "$code" = 1 ] || { echo "mast check: $kind stubs.exe: exit $code, not 1"; exit 1; }
