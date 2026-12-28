@@ -170,8 +170,8 @@ UrlCreateFromPathA i32(str,ptr,ptr,u32) implemented
 PathCreateFromUrlW i32(wstr,ptr,ptr,u32) implemented
 PathCreateFromUrlA i32(str,ptr,ptr,u32) implemented
 PathCreateFromUrlAlloc i32(wstr,ptr,u32) implemented
-ParseURLW i32(wstr,ptr) implemented
-ParseURLA i32(str,ptr) implemented
+ParseURLW i32(wstr,ptr) @2 implemented
+ParseURLA i32(str,ptr) @1 implemented
 
 module shl_more shlwapi
 StrSpnA i32(ptr,ptr) implemented
