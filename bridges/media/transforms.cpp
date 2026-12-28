@@ -147,7 +147,19 @@ public:
         to->status = 0;
         to->events = nullptr;
         if (!in || !out) return MF_E_TRANSFORM_TYPE_NOT_SET;
-        return ready() ? give(*to.to) : MF_E_TRANSFORM_NEED_MORE_INPUT;
+        if (!ready()) return MF_E_TRANSFORM_NEED_MORE_INPUT;
+#ifdef MAST_IOS
+        // The program gets back what it gave, not what native code calls.
+        if (!host->narrow) {
+            TransformOutput mine = *to.to;
+            mine.sample = given(mine.sample);
+            HRESULT r = give(mine);
+            if (mine.sample) mine.sample = reinterpret_cast<IMFSample *>(host->object_for_program(mine.sample, &mbi::interface<IMFSample>));
+            *to.to = mine;
+            return r;
+        }
+#endif
+        return give(*to.to);
     }
 };
 

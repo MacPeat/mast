@@ -27,7 +27,7 @@ std::vector<Ref<IPin>> pins_of(IBaseFilter *f, bool out) {
         if (is_out(p) == out) all.push_back(pin);
     }
 }
-Ref<IBaseFilter> filter_of(IPin *p) { PinInfo i{}; return !failed(p->QueryPinInfo({ &i })) ? Ref<IBaseFilter>(i.filter) : Ref<IBaseFilter>(); }
+Ref<IBaseFilter> filter_of(IPin *p) { PinInfo i{}; return !failed(p->QueryPinInfo({ &i })) ? Ref<IBaseFilter>(given(i.filter)) : Ref<IBaseFilter>(); }
 
 namespace {
 constexpr HRESULT E_ABORT = hr(0x80004004), VFW_S_DUPLICATE_NAME = 0x0004022D, VFW_S_VIDEO_NOT_RENDERED = 0x00040257, VFW_S_AUDIO_NOT_RENDERED = 0x00040258, VFW_E_NO_TIME_FORMAT = hr(0x8004022C);
