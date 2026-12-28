@@ -1026,6 +1026,24 @@ static void registry() {
     IS(RegSetValueExA(k, "one", 0, REG_SZ, (const BYTE *)"first", 6), 0);
     DWORD two = 2;
     IS(RegSetValueExA(k, "two", 0, REG_DWORD, (const BYTE *)&two, 4), 0);
+    struct U { USHORT length, room; const WCHAR *text; } name = { 6, 8, L"two" };
+    FROM("ntdll.dll", LONG, NtQueryValueKey, (HANDLE, U *, ULONG, void *, ULONG, ULONG *)) {
+        alignas(8) DWORD info[12] = {};
+        ULONG used = 0;
+        // PartialInformationAlign64 starts with the type, FullInformationAlign64 aligns the data after the name.
+        IS((DWORD)pNtQueryValueKey(k, &name, 4, NULL, 0, &used), 0xC0000023); IS(used, 12);
+        IS((DWORD)pNtQueryValueKey(k, &name, 4, info, 8, &used), 0x80000005); IS(used, 12);
+        IS(info[0], REG_DWORD); IS(info[1], 4); IS(info[2], 0);
+        IS(pNtQueryValueKey(k, &name, 4, info, 12, &used), 0); IS(info[2], two);
+        IS(pNtQueryValueKey(k, &name, 3, info, sizeof info, &used), 0);
+        IS(used, 36); IS(info[1], REG_DWORD); IS(info[2], 32); IS(info[4], 6); IS(info[8], two);
+    }
+    FROM("ntdll.dll", LONG, NtEnumerateValueKey, (HANDLE, ULONG, ULONG, void *, ULONG, ULONG *)) {
+        alignas(8) DWORD info[12] = {};
+        ULONG used = 0;
+        IS((DWORD)pNtEnumerateValueKey(k, 0, 3, info, sizeof info, &used), 0xC000000D);
+        IS((DWORD)pNtEnumerateValueKey(k, 0, 4, info, sizeof info, &used), 0xC000000D);
+    }
     VALENTA v[2] = {};
     v[0].ve_valuename = (LPSTR)"one"; v[1].ve_valuename = (LPSTR)"two";
     char b[64]; DWORD n = sizeof b;
