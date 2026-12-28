@@ -150,23 +150,47 @@ pub fn CreateIoCompletionPort<S: Sys>(s: &S, file: u64, existing: u64, key: u64,
     Ok(port)
 }
 
+/// The byte count and the OVERLAPPED are written in user mode. If an exception handler makes the page writable,
+/// the store must run again without taking another packet. Let the guest do that store in this case.
+fn output<S: Sys>(s: &S, at: u64, value: u64, size: u64) -> Result<(), Fault> {
+    let bad = match s.span(at, size, WRITE) {
+        Ok(p) => { if size == 4 { poke32(p, value); } else { poke(p, value); } return Ok(()); }
+        Err(e) => e,
+    };
+    if s.arm() || s.span(s.t(RSP), 4, READ).is_err() { return Err(bad); }
+    let Some(nt) = crate::module::loaded(s, crate::own::ascii(s, b"ntdll.dll")) else { return Err(bad); };
+    let copy = crate::module::own(s, nt, b"RtlMoveMemory");
+    if copy == 0 { return Err(bad); }
+    let from = crate::process::guest_keep(s, 8);
+    if from == 0 { return Err(bad); }
+    let r = match s.w64(from, value) { Ok(()) => s.call(copy, &[at, from, size]), Err(e) => Err(e) };
+    crate::k_memory::free_guest(s, from);
+    r.map(|_| ())
+}
+
 /// GetQueuedCompletionStatus. Without a packet: FALSE, and a null OVERLAPPED. With a packet of an operation that
 /// failed: FALSE, its OVERLAPPED, and the error.
 pub fn GetQueuedCompletionStatus<S: Sys>(s: &S, h: u64, count: u64, key: u64, overlapped: u64, time: u64) -> Answer {
     let o = match object::get(s, h, PORT) { Ok(o) => o, Err(e) => return refuse(s, e) };
-    s.span(count, 4, WRITE)?;
-    s.span(key, s.word(key), WRITE)?;
-    s.span(overlapped, s.word(overlapped), WRITE)?;
+    // The key goes through the system service. A bad address before the wait leaves the packet on the port.
+    let word = s.word(overlapped);
+    if s.span(key, s.word(key), WRITE).is_err() {
+        output(s, overlapped, 0, word)?;
+        return refuse(s, ACCESS_VIOLATION);
+    }
     let r = await_packet(s, o, sync::milliseconds(time), false)?;
     let packet = if r == 0 { take(o) } else { None };
     object::release(s, o);
     let Some((k, ov, status, n)) = packet else {
-        s.wp(overlapped, 0)?;
+        output(s, overlapped, 0, word)?;
         return fail(s, if r == TIMEOUT { 258 } else { 735 });
     };
-    s.w32(count, n)?;
-    s.wp(key, k)?;
-    s.wp(overlapped, ov)?;
+    if s.wp(key, k).is_err() {
+        output(s, overlapped, 0, word)?;
+        return refuse(s, ACCESS_VIOLATION);
+    }
+    output(s, count, n, 4)?;
+    output(s, overlapped, ov, word)?;
     if status != SUCCESS { return refuse(s, status); }
     Ok(1)
 }
@@ -186,21 +210,22 @@ pub fn GetQueuedCompletionStatusEx<S: Sys>(s: &S, h: u64, entries: u64, most: u6
     let o = match object::get(s, h, PORT) { Ok(o) => o, Err(e) => return refuse(s, e) };
     let most = most & 0xFFFFFFFF;
     if most == 0 { return fail(s, 87); }
-    s.span(entries, 4 * s.word(entries) * most, WRITE)?;
-    s.span(removed, 4, WRITE)?;
+    // A 32-bit program gets the number before its entries are copied from the wide records.
+    let narrow = s.small(entries);
+    if s.span(removed, 4, WRITE).is_err() || !narrow && s.span(entries, 4 * s.word(entries) * most, WRITE).is_err() { return refuse(s, ACCESS_VIOLATION); }
     let r = await_packet(s, o, sync::milliseconds(time), alertable & 0xFF != 0)?;
-    s.w32(removed, 0)?;
-    if r != 0 { object::release(s, o); }
-    if r == USER_APC { return fail(s, 192); }
-    if r != 0 { return fail(s, if r == TIMEOUT { 258 } else { 735 }); }
+    let count = if r == 0 { least(most, peek(o + SIGNAL)) } else { 0 };
+    let mut bad = narrow && s.w32(removed, count).is_err();
     let mut n = 0u64;
-    while n < most {
-        let Some((k, ov, status, count)) = take(o) else { break };
-        put_entry(s, entries, n, (k, ov, status, count & 0xFFFFFFFF))?;
+    while n < count {
+        let Some((k, ov, status, bytes)) = take(o) else { break };
+        if !bad && put_entry(s, entries, n, (k, ov, status, bytes & 0xFFFFFFFF)).is_err() { bad = true; }
         n += 1;
     }
     object::release(s, o);
-    s.w32(removed, n)?;
+    if bad || !narrow && s.w32(removed, n).is_err() { return refuse(s, ACCESS_VIOLATION); }
+    if r == USER_APC { return fail(s, 192); }
+    if r != 0 { return fail(s, if r == TIMEOUT { 258 } else { 735 }); }
     Ok(1)
 }
 

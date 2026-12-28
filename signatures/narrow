@@ -282,9 +282,8 @@ ConnectNamedPipe = shared
 TransactNamedPipe = shared
 ReadDirectoryChangesW = shared
 WaitCommEvent = shared
-GetQueuedCompletionStatus bool(handle,ptr,out:size,out:ptr,u32)
+# The port writes the program's own layout after the wait, when the addresses may have changed.
 GetQueuedCompletionStatus = shared
-GetQueuedCompletionStatusEx bool(handle,io:OVERLAPPED_ENTRY*2,u32,ptr,u32,bool)
 GetQueuedCompletionStatusEx = shared
 PostQueuedCompletionStatus bool(handle,u32,size,ptr)
 PostQueuedCompletionStatus = shared
