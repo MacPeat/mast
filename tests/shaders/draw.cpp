@@ -89,6 +89,12 @@ static const Case cases[] = {
   {"a texture in its perspective", 20, "return tex2Dproj(s, float4(t * 2, 0, 2));", [](double x, double y) { return texel(int(x * 4), int(y * 4)); }},
   {"a texture at a level", 30, "return tex2Dlod(s, float4(t, 0, 0)) + tex2Dgrad(s, t, 0, 0) * k.z;",
    [](double x, double y) { Four a = texel(int(x * 4), int(y * 4)); return four(a.v[0] * 3, a.v[1] * 3, a.v[2] * 3, 3); }},
+  {"a texture in a structure", 20, "return at(kept, t) + at(same(kept), t.yx) * 2;",
+   [](double x, double y) { Four a = texel(int(x * 4), int(y * 4)), b = texel(int(y * 4), int(x * 4)); return four(a.v[0] + 2 * b.v[0], a.v[1] + 2 * b.v[1], a.v[2] + 2 * b.v[2], 3); }},
+  {"structures with textures in an array", 20, "Kept q[2] = {kept, kept}; touch(q[1]); float4 r = 0; for (int i = 0; i < 2; i++) r += at(q[i], t) * (i + 1); return r;",
+   [](double x, double y) { Four a = texel(int(x * 4), int(y * 4)); return four(3 * a.v[0], 3 * a.v[1], 3 * a.v[2], 3); }},
+  {"a texture's structure in a loop that is left", 30, "return summed(kept, t, 9) + summed(kept, t.yx, -1) * k.z;",
+   [](double x, double y) { Four a = texel(int(x * 4), int(y * 4)); return four(3 * a.v[0] - 2, 3 * a.v[1] - 2, 3 * a.v[2] - 2, 1); }},
   {"slopes", 30, "return float4(ddx(t.x * 8), ddy(t.y * 16), fwidth(t.x * 24), 1);", [](double, double) { return four(1, 2, 3, 1); }},
   {"nothing drawn", 20, "clip(t.x - .5); return 1;", [](double x, double) { return x < .5 ? four(-9, -9, -9, -9) : four(1, 1, 1, 1); }},
   {"whole numbers", 20, "int i = t.x * 9; int j = 7 - i; return float4(i, j, i * j, (int)(t.y * -5));",
@@ -107,6 +113,13 @@ static const char *before =
   "#if MODEL >= 40\ncbuffer C : register(b0) { float4 k; row_major float4x4 m; float4 a[4]; int n; float3 z; }\n"
   "#else\nfloat4 k : register(c0); row_major float4x4 m : register(c1); float4 a[4] : register(c5); int n : register(c9); float3 z : register(c10);\n#endif\n"
   "sampler2D s : register(s0);\n"
+  // As ReShade writes its effects: a texture and its sampler go through the shader in a structure.
+  "#if MODEL >= 40\nTexture2D<float4> T0 : register(t0); SamplerState S0 : register(s0);\nstruct Kept { Texture2D<float4> t; SamplerState s; }; static const Kept kept = {T0, S0};\n"
+  "#define LOD(q, c) q.t.SampleLevel(q.s, c, 0)\n"
+  "#else\nstruct Kept { sampler2D s; }; static const Kept kept = {s};\n#define LOD(q, c) tex2Dlod(q.s, float4(c, 0, 0))\n#endif\n"
+  "#if MODEL >= 40\nfloat4 at(Kept q, float2 c) { return LOD(q, c); }\n#else\nfloat4 at(Kept q, float2 c) { return tex2D(q.s, c); }\n#endif\n"
+  "Kept same(Kept q) { Kept r = q; return r; }\nvoid touch(inout Kept q) { q.s = q.s; }\n"
+  "#if MODEL >= 30\nfloat4 summed(Kept q, float2 c, float end) { float4 r = 0; if (end < 0) return -1; for (int i = 0; i < n; i++) { r += LOD(q, c); if (r.w > end) break; } return r; }\n#endif\n"
   "#define JOINED(x, y) x##y\n#define P JOINED(half_, way)\n"
   "static const float2 half_way = {0.5, 0.75};\n"
   "static const float4 table[4] = {{1, 0, 0, 0}, {0, 2, 0, 0}, {0, 0, 3, 0}, {4, 4, 4, 4}};\n"
@@ -308,6 +321,16 @@ static void words() {
     HRESULT hr = go(std::string("#if ") + c.first + "\nfloat4 main() : SV_Target { return 1; }\n#else\nfloat4 main() : SV_Target { return no; }\n#endif\n", "ps_4_0");
     is(c.first, c.second < 0 ? hr == E_FAIL && t.find("X3004") == t.npos : c.second ? hr == S_OK : hr == E_FAIL && t.find("X3004") != t.npos, t); taken(code);
   }
+  // Which texture it is has to be known by now: picked by a number of the draw, or never given, it is an error at the call.
+  const std::string things = "Texture2D<float4> A, B; SamplerState S; int n; struct Q { Texture2D<float4> t; SamplerState s; }; static const Q a = {A, S}, b = {B, S}; static const Texture2D<float4> c = B;\n"
+    "float4 at(Q q) { return q.t.SampleLevel(q.s, .5, 0); }\nQ pick(int i) { if (i == 1) return a; return b; }\nfloat4 main() : SV_Target {\n";
+  for (auto &c : std::vector<std::pair<const char *, bool>>{ { "return at(pick(1)) + at(pick(0)) + c.Load(0);", true }, { "Q q = a; q = b; return at(q);", true }, { "Q q[2] = {a, b}; return at(q[1]);", true },
+      { "return at(pick(n));", false }, { "Q q; return at(q);", false }, { "Q q = a; if (n) q = b; return at(q);", false }, { "Q q[2] = {a, b}; return at(q[n]);", false },
+      { "Q q = a; float4 r = 0; for (int i = 0; i < n; i++) { r += at(q); q = b; } return r;", false }, { "Q q = a; switch (n) { case 1: q = b; break; default: break; } return at(q);", false } })
+    for (const char *target : {"ps_4_0", "ps_5_0"}) {
+      HRESULT hr = go(things + c.first + " }\n", target);
+      is(c.first, c.second ? hr == S_OK && t.empty() : hr == E_FAIL && !code && ends((std::string("): error X4532: cannot map expression to ") + target + " instruction set\n").c_str()), t); taken(code);
+    }
   const std::string uses = "#include \"one\"\nfloat4 main() : SV_Target { return f(); }\n";
   is("included files", go(uses, "ps_4_0", 0, &files) == S_OK && files.opened == 2 && files.closed == 2, t); taken(code);
   is("no handler", go(uses, "ps_4_0") == E_FAIL && t.find("(1,10-14): error X1505: ") != t.npos, t);
