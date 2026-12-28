@@ -154,8 +154,10 @@ static void kinds(void) {
 }
 
 static short (__cdecl *kind_of_float)(float);
-static int (__cdecl *sign_of_float)(float);
+static int (__cdecl *sign_of_float)(float), (__cdecl *finite_float)(float), (__cdecl *nan_float)(float);
+static int (__cdecl *kind_of_double)(double);
 static int __cdecl classify(int i) { float x = (float)(i - 'P'); return kind_of_float(x) + (sign_of_float(x) != 0); }
+static int __cdecl special(int i) { float x = (float)(i - 'P'); return finite_float(x) + nan_float(x) + (kind_of_double(x) != 0); }
 static Kind one; static volatile LONG begun, ended; static volatile LONG64 done;
 static DWORD WINAPI caller(void *x) {
     LONG64 n = 0; int sum = 0; (void)x;
@@ -171,6 +173,13 @@ static double at_once(int threads) {
     for (int i = 0; i < threads; i++) { WaitForSingleObject(h[i], INFINITE); CloseHandle(h[i]); }
     QueryPerformanceCounter(&y);
     return (double)(y.QuadPart - x.QuadPart) * 1e9 * threads / (double)f.QuadPart / (double)done;
+}
+
+static void together(Kind call, const char *name) {
+    one = call;
+    double alone = at_once(1), eight = at_once(8);
+    printf("%s in eight threads %.1f, in one %.1f  ", name, eight, alone);
+    check(eight < 10 * alone + 100, name, (int)alone, (int)eight, 0);
 }
 
 int main(void) {
@@ -193,14 +202,11 @@ int main(void) {
     BEST("isalpha", 200000, sink += alpha('a' + (i & 31))) BEST("tolower", 200000, sink += lower('A' + (i & 31))) BEST("_stricmp", 100000, sink += compare(name, other)) BEST("_strnicmp", 100000, sink += part(name, other, 27))
     BEST("_wcsicmp", 100000, sink += wide_compare(wide, wide_other)) BEST("strstr", 100000, sink += (size_t)find(name, "so")) BEST("strrchr", 100000, sink += (size_t)last(name, 'n')) BEST("strcpy and strcat", 100000, (copy(place, name), append(place, other)))
     BEST("strncpy", 100000, some(place, name, 40)) BEST("memchr", 100000, sink += (size_t)memory(name, 's', 27)) BEST("floor", 200000, real += down(i * 0.7)) BEST("modf", 200000, real += split(i * 0.7, &whole)) BEST("sqrt", 200000, real += root(i * 0.7))
-    one = lower;
-    double alone = at_once(1), eight = at_once(8);
-    printf("tolower in eight threads %.1f, in one %.1f", eight, alone);
-    check(eight < 10 * alone + 100, "eight that ask at once", (int)alone, (int)eight, 0);
-    kind_of_float = of("_fdclass"); sign_of_float = of("_fdsign"); one = classify;
-    alone = at_once(1); eight = at_once(8);
-    printf(", _fdclass and _fdsign in eight threads %.1f, in one %.1f", eight, alone);
-    check(eight < 10 * alone + 100, "eight that classify at once", (int)alone, (int)eight, 0);
+    kind_of_float = of("_fdclass"); sign_of_float = of("_fdsign");
+    finite_float = of("_finitef"); nan_float = of("_isnanf"); kind_of_double = of("_fpclass");
+    together(lower, "tolower");
+    together(classify, "_fdclass and _fdsign");
+    together(special, "_finitef, _isnanf and _fpclass");
     (void)sink; (void)real;
     printf("\nletters: %d checks, %d failed\n", checks, failures);
     return failures != 0;

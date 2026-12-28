@@ -1370,52 +1370,15 @@ QUICK memcmp
     pop edi
     pop esi
     ret
-// As in crt_math.rt. The exponent in ecx decides, except at either end where the fraction counts too.
-.macro FP_CLASS reg, last
-    mov eax, -1
-    test ecx, ecx
-    jz 1f
-    cmp ecx, \last
-    jne 2f
-    xor eax, eax
-    test \reg, \reg
-    setne al
-    inc eax
-    ret
-1:  mov eax, -2
-    test \reg, \reg
-    cmovz eax, ecx
-2:  ret
-.endm
-QUICK _fdclass
+// As in guest.s, with the argument on the stack.
+.macro FLOAT_BITS
     mov edx, [esp + 4]
-    mov ecx, edx
-    shr ecx, 23
-    and ecx, 0xFF
-    shl edx, 9
-    FP_CLASS edx, 0xFF
-.irp name, _dclass, _ldclass
-QUICK \name
+.endm
+.macro DOUBLE_BITS
     mov edx, [esp + 8]
-    mov ecx, edx
-    shr ecx, 20
-    and ecx, 0x7FF
-    shl edx, 12
-    or edx, [esp + 4]
-    FP_CLASS edx, 0x7FF
-.endr
-QUICK _fdsign
-    mov eax, [esp + 4]
-    shr eax, 16
-    and eax, 0x8000
-    ret
-.irp name, _dsign, _ldsign
-QUICK \name
-    mov eax, [esp + 8]
-    shr eax, 16
-    and eax, 0x8000
-    ret
-.endr
+    mov ecx, [esp + 4]
+.endm
+.include "numbers.inc"
 QUICK _finite
     mov eax, [esp + 8]
     and eax, 0x7FF00000
