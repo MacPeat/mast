@@ -97,11 +97,15 @@ __attribute__((used)) EXCEPTION_DISPOSITION asked(EXCEPTION_RECORD *r, void *fra
     *pc += 4;
     return ExceptionContinueExecution;
 }
-int ask_level(void);
-__asm__(".text\n .p2align 2\n .globl \"#ask_level\"\n .def \"#ask_level\"; .scl 2; .type 32; .endef\n .seh_proc \"#ask_level\"\n\"#ask_level\":\n"
-    " stp x29, x30, [sp, #-16]!\n .seh_save_fplr_x 16\n mov x29, sp\n .seh_set_fp\n .seh_endprologue\n .seh_handler \"#asked\", @except\n"
-    " mov w0, #7\n mrs x16, CurrentEL\n add w0, w0, #1\n"
-    " .seh_startepilogue\n ldp x29, x30, [sp], #16\n .seh_save_fplr_x 16\n .seh_endepilogue\n ret\n .seh_endproc\n");
+static __declspec(noinline) void nothing(void) { __asm__ volatile(""); }
+static __declspec(noinline) int ask_level(void) {
+    int n;
+    __asm__ volatile(".seh_handler \"#asked\", @except");
+    nothing();
+    __asm__ volatile("mov w9, #7\n mrs x16, CurrentEL\n add %w0, w9, #1" : "=r"(n) : : "x9", "x16");
+    nothing();
+    return n;
+}
 #endif
 static __declspec(noinline) void write_at(volatile int *p, int v) { *p = v; }
 static int exceptions(void) {

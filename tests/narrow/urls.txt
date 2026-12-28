@@ -19,7 +19,7 @@ small: 80004003 20
 parts: 0 http 0 Example.com 0 me 0 secret 0 8080 0 c=d 0 http:Example.com
 is: 1 0 1 1 1 1 0 -1 #here
 files: 0 file:///C:/a%20b/c%23.txt 25 0 C:\a b\c#.txt 13 0 \\server\share\x 16 80070057 0 http://www.example.com
-parsed: 0 5 //a/b 5 11
+parsed: 0 5 //a/b 5 11 1 1
 spans: 4 2 2 llo BCd def ABxx
 compared: 1 1 0 1 0 1
 times: 1 min 14 sec, 1 min 10 sec, 1 min, 34 sec, 1 hr 1 min

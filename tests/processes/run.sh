@@ -77,7 +77,7 @@ if [ $# = 0 ]; then
     (cd "$out" && "$mast" run "odbc-$c.exe") || failed=$((failed + 1))
     # What pipes without a name say of themselves.
     $c-w64-mingw32-gcc -O2 -Wall -static tests/processes/streams.c -o "$out/streams-$c.exe"
-    said=$(cd "$out" && printf in | "$mast" run "streams-$c.exe" | cat) || true
+    said=$(cd "$out" && printf in | perl -e 'alarm 60; exec @ARGV' "$mast" run "streams-$c.exe" | cat) || true
     case $said in *"streams: 0 wrong"*) echo "pipes without a name, $c: passed";; *) echo "pipes without a name, $c: FAILED: $said"; failed=$((failed + 1));; esac
     $c-w64-mingw32-gcc -O2 -Wall -static tests/processes/native.c -o "$out/native-$c.exe"
     (cd "$out" && "$mast" run "native-$c.exe") || failed=$((failed + 1))

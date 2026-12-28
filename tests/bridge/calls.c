@@ -176,6 +176,7 @@ static void draws(void) {
     same_draws("and the order of these", 0);
 }
 
+static DWORD WINAPI goes_on(void *none) { wake(0); for (int i = 0; i < 4; i++) set(c, 0, 0); return (DWORD)(ULONG_PTR)none; }
 int main(int count, char **given) {
     all = count > 1 && !strcmp(given[1], "all");
     each = count > 1;
@@ -289,12 +290,14 @@ int main(int count, char **given) {
     for (int i = 0; i < 100; i++) set(c, 0, 0);
     few(Arrived(), "calls when that is over");
     draws();
-    // The same context by another address, which was seen while no context had the record: what is set there counts too.
+    // The same context by another address, which this thread saw while no context had the record, and another thread went on with the first:
+    // what is set there counts too.
     Nothing();
     Context *other = TheContext(2);
     other->v->OMSetRenderTargets(other, 0, NULL, NULL);
-    wake(0);
-    for (int i = 0; i < 4; i++) set(c, 0, 0);
+    HANDLE thread = CreateThread(NULL, 0, goes_on, NULL, 0, NULL);
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
     set(other, 0, 1);
     set(c, 0, 0);
     check(is(c, 0, 0), "what is set after the same context's other address was used", 0, 0);
