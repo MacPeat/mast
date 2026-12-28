@@ -14,8 +14,9 @@
 ## Three rules
 
 1. **Clean room.** Read [CLEANROOM.md](CLEANROOM.md) before you write code of the core (`runtime/`, `cpu/`, `signatures/`, `host/`, `bridges/`). It comes from
-   Microsoft's public documentation, public standards, and what programs do when they run. If you have worked on Wine, ReactOS or a project
-   based on them, or read Microsoft's source, you are welcome in everything else: the app, tests, docs, tools and the graphics engines.
+   Microsoft's public documentation, public standards, and what programs do when they run, never from Wine or ReactOS. **If you have worked on
+   Wine, Proton or ReactOS, you are welcome:** say on what, and leave Windows' functions of the same part to others.
+   [Who may write what](CLEANROOM.md#who-may-write-what) has it in a table.
 2. **Programs stay whole.** Mast runs them as they are. A change that patches a program or gets around a protection can't be taken.
 3. **Your work, under Mast's licence.** What you send is yours to give, and comes under [AGPL-3.0 only](LICENSE), as the rest is. Code by others keeps
    its licence and gets a row in [Third-party licensing](third_party_licensing.md).
@@ -65,8 +66,8 @@ More of `tools/dev`: [Building and testing by command](docs/agents.md).
 ## The pull request
 
 Open it against `main`. The owner, [@aaf2tbz](https://github.com/aaf2tbz), reviews every one, and it is merged after their approval. A new push needs
-a new look. The first time you write code of the core, add a signed file to `attestations/` with
-[this text](CLEANROOM.md#the-attestation).
+a new look. The first time you write Windows' functions (`runtime/`, `signatures/`, `bridges/`), add a signed file to `attestations/` with
+[this text](CLEANROOM.md#the-attestation). For the translator, the Mac's side and all else there is nothing to sign.
 
 ---
 

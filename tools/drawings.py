@@ -495,18 +495,18 @@ def signatures_row(p):
 
 # CLEANROOM.md
 
-@picture('Two groups and the fence between them')
+@picture('Two kinds of work and the fence between them')
 def cleanroom_fence(p):
     half = (p.right - p.left - 120) / 2
     top = p.y
-    p.cells([('Core group', 'writes the loader, the translator, the runtime and the Windows API. Has not worked on Wine or ReactOS, and signs that.')], x=p.left, room=half, stroke='path', size=14)
+    p.cells([('Windows\u2019 functions', 'runtime/, signatures/, bridges/. Whoever writes them signs, and leaves the parts that they worked on in Wine or ReactOS to others.')], x=p.left, room=half, stroke='path', size=14)
     h = p.y - top
     p.y = top
-    p.cells([('Bridge group', 'ports the graphics engines, whose code faces Wine. Writes no core API code.')], x=p.right - half, room=half, size=14)
+    p.cells([('Open to everyone', 'the translator, the Mac\u2019s side, the app, tests, docs, tools and the graphics engines')], x=p.right - half, room=half, size=14)
     h = max(h, p.y - top)
     p.line([(WIDTH / 2, top - 6), (WIDTH / 2, top + h + 36)], 'ink', dash=True, thick=1.5)
     p.y = top + h + 54
-    p.text(WIDTH / 2, p.y - 2, 'only mbi.h, which is Mast\u2019s own, crosses the fence', 13, 'soft', anchor='middle')
+    p.text(WIDTH / 2, p.y - 2, 'the same sources are permitted on both sides', 13, 'soft', anchor='middle')
     p.gap(16)
     p.cells([('May be used', 'Microsoft\u2019s public pages and open specifications; standards such as PE, RFCs, Unicode, Arm\u2019s and Intel\u2019s manuals; what programs do when they run'),
              ('May not', 'Wine, Proton, CrossOver, ReactOS; Microsoft\u2019s source or disassembled programs; text of the SDK\u2019s headers; answers and patches made from these')], False, state=(2, 0), size=14)
