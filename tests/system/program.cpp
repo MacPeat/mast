@@ -545,7 +545,34 @@ static void memory() {
     room = sizeof value; IS(RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, NULL, value, &room), 0); CHECK(room > 4);
 }
 
+// An inheritable handle has OBJ_INHERIT in SystemHandleInformation.
+static void system_handles() {
+    FROM("ntdll.dll", LONG, NtQuerySystemInformation, (ULONG, void *, ULONG, ULONG *)) {
+        HANDLE h = CreateEventW(NULL, TRUE, FALSE, NULL);
+        CHECK(h != NULL); if (!h) return;
+        CHECK(SetHandleInformation(h, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT));
+        struct Entry { USHORT pid, trace; BYTE type, flags; USHORT handle; void *object; ULONG access; };
+        struct List { ULONG count; Entry entries[1]; } small = {};
+        ULONG used = 0;
+        IS((DWORD)pNtQuerySystemInformation(16, NULL, 0, &used), 0xC0000004); IS(used, sizeof small);
+        IS((DWORD)pNtQuerySystemInformation(16, &small, sizeof small, &used), 0xC0000004);
+        CHECK(used > sizeof small);
+        std::vector<BYTE> room(used + 65536);
+        IS(pNtQuerySystemInformation(16, room.data(), room.size(), &used), 0);
+        auto list = (List *)room.data();
+        bool found = false;
+        for (ULONG i = 0; i < list->count && sizeof(List) + i * sizeof(Entry) <= room.size(); i++) {
+            Entry &e = list->entries[i];
+            if (e.pid == (USHORT)GetCurrentProcessId() && e.handle == (USHORT)(ULONG_PTR)h) {
+                CHECK(e.flags & 2); CHECK(e.access & EVENT_MODIFY_STATE); found = true; break;
+            }
+        }
+        CHECK(found);
+        CloseHandle(h);
+    }
+}
 static void process() {
+    system_handles();
     {   // ntdll's variables with counted strings, a process by its number, and names from the system's root.
         struct U { USHORT length, room; WCHAR *text; };
         struct A { ULONG size; HANDLE root; U *name; ULONG flags; void *a, *b; };
