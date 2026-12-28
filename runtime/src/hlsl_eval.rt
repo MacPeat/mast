@@ -551,7 +551,8 @@ impl Hl {
         let mut inner = y;
         while g(inner, Y_KIND) == ARRAY { inner = g(inner, Y_ELEMENT); }
         let v;
-        if g(inner, Y_KIND) == OBJECT {
+        // A static one that is given another is a name for it.
+        if g(inner, Y_KIND) == OBJECT && !(modes & STATIC != 0 && init != 0) {
             if g(inner, Y_OBJECT) == O_CONSTANTS { v = self.constant_buffer(d, y, inner)?; }
             else {
                 let refs = self.resource(name, inner, g(y, Y_FLAT), if y == inner { 0 } else { 1 }, g(d, D_PLACES));
@@ -853,7 +854,13 @@ impl Hl {
         let each = g(e, Y_FLAT);
         // Objects in an array.
         if g(e, Y_KIND) == OBJECT {
-            let r = g(v.list, 0);
+            let p = self.load(v, n)?;
+            let r = g(p, 0);
+            // One of an array's, if they are that array's from its first on.
+            let mut whole = self.x.op(r) == THING;
+            let mut i = 1u64;
+            while whole && i < count { let s = g(p, i); if self.x.op(s) != THING || g(self.x.at(s), I_X) != g(self.x.at(r), I_X) || g(self.x.at(s), I_Y) != g(self.x.at(r), I_Y) + i { whole = false; } i += 1; }
+            if !whole { return self.bad(n, 3512, &[said(b"sampler array index must be a literal expression")]); }
             let q = g(self.x.at(r), I_X);
             if self.model < 51 && !is_written(g(e, Y_OBJECT)) && self.model < 50 { return self.bad(n, 3512, &[said(b"sampler array index must be a literal expression")]); }
             let i = self.x.make(&mut self.a, THING, 1);
