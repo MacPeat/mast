@@ -973,6 +973,9 @@ gives; Negotiate is NTLM, as there is no Kerberos. FTP is WinINet's (`ftp.cpp`);
 side. `tests/net/run.sh` has all of it against servers that it starts on localhost, in both widths, and the specifications' own
 examples of NTLMv2 and HPACK.
 
+If a program asks WinHTTP whether a server's certificate was revoked, Mast asks as it does for crypt32's chains (`host/issuers.h`): the
+authority's list first, then the Mac. The Mac alone knows no such lists, and many authorities have nothing else now.
+
 > [!NOTE]
 > **Not there**: HTTP/3, FTPS, automatic chunking, WinINet's WebSocket functions, which have no public
 > documentation, and a cache.

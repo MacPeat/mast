@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // The certificates that a chain lacks between a server's and its root: they are fetched from where the certificates say that their issuers
-// are, RFC 5280, 4.2.2.1, as Windows does for servers that forget to send them. And what that needs, the reading of DER and of an http address.
+// are, RFC 5280, 4.2.2.1, as Windows does for servers that forget to send them. Whether one of a chain was revoked. And what both need, the
+// reading of DER and of an http address.
 // For host/secure.c, and for bridges/net/wire.mm, which has it in a namespace of its own and in C++.
 #pragma once
 #include <Security/Security.h>
@@ -206,4 +207,136 @@ static void complete(SecTrustRef *trust, CFMutableArrayRef list, CFTypeRef polic
         CFRelease(*trust);
         *trust = t;
     }
+}
+
+// Revocation. The Mac asks with OCSP and has a list of its own, but many authorities have only the lists of RFC 5280
+// now, whose places the certificates name. Those are fetched here by plain HTTP, as they are signed themselves.
+
+// The first http address of the list's places: DistributionPoint, its name, fullName, a URI.
+static int place(der points, char *to, size_t room) {
+    der point, name, full, uri;
+    for (const uint8_t *p = points.at; next(p, points.end, &point); p = point.end) {
+        if (!next(point.at, point.end, &name) || name.tag != 0xA0 || !next(name.at, name.end, &full) || full.tag != 0xA0) continue;
+        for (const uint8_t *q = full.at; next(q, full.end, &uri); q = uri.end) {
+            size_t n = (size_t)(uri.end - uri.at);
+            if (uri.tag == 0x86 && n > 7 && n < room && !memcmp(uri.at, "http://", 7)) { memcpy(to, uri.at, n); to[n] = 0; return 1; }
+        }
+    }
+    return 0;
+}
+static SecKeyAlgorithm message(der oid) {
+    static const struct { const char *oid; size_t n; const SecKeyAlgorithm *how; } known[] = {
+        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x05", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA1 },
+        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x0B", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256 },
+        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x0C", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA384 },
+        { "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x0D", 9, &kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA512 },
+        { "\x2A\x86\x48\xCE\x3D\x04\x03\x02", 8, &kSecKeyAlgorithmECDSASignatureMessageX962SHA256 },
+        { "\x2A\x86\x48\xCE\x3D\x04\x03\x03", 8, &kSecKeyAlgorithmECDSASignatureMessageX962SHA384 },
+        { "\x2A\x86\x48\xCE\x3D\x04\x03\x04", 8, &kSecKeyAlgorithmECDSASignatureMessageX962SHA512 },
+    };
+    for (size_t i = 0; i < sizeof known / sizeof *known; i++) if (is(oid, known[i].oid, known[i].n)) return *known[i].how;
+    return NULL;
+}
+static time_t when(der d) {
+    struct tm t;
+    memset(&t, 0, sizeof t);
+    char s[20] = { 0 };
+    size_t n = (size_t)(d.end - d.at);
+    if (n < 13 || n > 15) return 0;
+    memcpy(s, d.at, n);
+    return strptime(s, d.tag == 0x18 ? "%Y%m%d%H%M%SZ" : "%y%m%d%H%M%SZ", &t) ? timegm(&t) : 0;
+}
+// What a list says of a certificate's number: 0 good, 1 revoked, 2 if the list doesn't count: another's, too old, not
+// signed by `issuer`, or with a critical extension that this doesn't know.
+static uint64_t listed(const uint8_t *p, size_t size, const char *address, SecKeyRef issuer, der number, int authority) {
+    der whole, list, how, signature, d, revoked = { 0, NULL, NULL, NULL }, oid, e;
+    if (!next(p, p + size, &whole) || !next(whole.at, whole.end, &list) || !next(list.end, whole.end, &how) || !next(how.at, how.end, &oid)
+        || !next(how.end, whole.end, &signature) || signature.tag != 3 || signature.end - signature.at < 2) return 2;
+    SecKeyAlgorithm algorithm = message(oid);
+    if (!algorithm) return 2;
+    CFDataRef text = CFDataCreateWithBytesNoCopy(NULL, list.start, list.end - list.start, kCFAllocatorNull);
+    CFDataRef sign = CFDataCreateWithBytesNoCopy(NULL, signature.at + 1, signature.end - signature.at - 1, kCFAllocatorNull);
+    int good = SecKeyVerifySignature(issuer, algorithm, text, sign, NULL);
+    CFRelease(text);
+    CFRelease(sign);
+    if (!good || !next(list.at, list.end, &d)) return 2;
+    if (d.tag == 2 && !next(d.end, list.end, &d)) return 2;                                   // the version, then the algorithm
+    if (!next(d.end, list.end, &d) || !next(d.end, list.end, &d)) return 2;                   // the issuer, and when it was made
+    if (!next(d.end, list.end, &d) || (d.tag != 0x17 && d.tag != 0x18) || when(d) < time(NULL)) return 2;
+    const uint8_t *at = d.end;
+    if (next(at, list.end, &d) && d.tag == 0x30) { revoked = d; at = d.end; }
+    if (next(at, list.end, &d) && d.tag == 0xA0) {
+        if (!next(d.at, d.end, &d)) return 2;
+        for (at = d.at; next(at, d.end, &e); at = e.end) {
+            der critical;
+            if (!next(e.at, e.end, &oid) || !next(oid.end, e.end, &critical) || critical.tag != 1 || !*critical.at) continue;
+            // issuingDistributionPoint: the list is a part: of one place, or only for authorities or for the others.
+            der whom, f;
+            if (!is(oid, "\x55\x1D\x1C", 3) || !next(critical.end, e.end, &whom) || !next(whom.at, whom.end, &whom)) return 2;
+            for (const uint8_t *q = whom.at; next(q, whom.end, &f); q = f.end) {
+                int yes = f.at < f.end && *f.at;
+                if (f.tag == 0xA0 ? !memmem(f.at, (size_t)(f.end - f.at), address, strlen(address)) : f.tag == 0x81 ? yes && authority
+                    : f.tag == 0x82 ? yes && !authority : f.tag != 0x84 || yes) return 2;
+            }
+        }
+    }
+    size_t n = (size_t)(number.end - number.at);
+    if (revoked.tag) for (at = revoked.at; next(at, revoked.end, &e); at = e.end)
+        if (next(e.at, e.end, &d) && (size_t)(d.end - d.at) == n && !memcmp(d.at, number.at, n)) return 1;
+    return 0;
+}
+// Whether a certificate was revoked by its issuer: 0 no, 1 yes, 2 that can't be found out.
+static uint64_t revoked(SecCertificateRef c, SecCertificateRef by) {
+    char address[1024];
+    der number, extensions, points;
+    CFDataRef d = SecCertificateCopyData(c);
+    const uint8_t *p = CFDataGetBytePtr(d);
+    uint64_t r = 2;
+    SecKeyRef issuer = SecCertificateCopyKey(by);
+    if (issuer && parts(p, p + CFDataGetLength(d), &number, &extensions) && extension(extensions, "\x55\x1D\x1F", 3, &points) && place(points, address, sizeof address)) {
+        // basicConstraints says whether the certificate is an authority's.
+        der basic, flag;
+        int authority = extension(extensions, "\x55\x1D\x13", 3, &basic) && next(basic.at, basic.end, &flag) && flag.tag == 1 && *flag.at;
+        pthread_mutex_lock(&lists);
+        for (int i = 0; i < 16 && r == 2; i++) if (kept[i].address && !strcmp(kept[i].address, address)) r = listed(kept[i].body, kept[i].size, address, issuer, number, authority);
+        pthread_mutex_unlock(&lists);
+        size_t size;
+        uint8_t *body = r == 2 ? fetch(address, &size) : NULL;
+        if (body) {
+            r = listed(body, size, address, issuer, number, authority);
+            keep(address, body, size);
+        }
+    }
+    if (issuer) CFRelease(issuer);
+    CFRelease(d);
+    return r;
+}
+// Asks for the certificate `i` of a chain: the authority's list first, then the Mac. 3 if no one is above it.
+static uint64_t asked(SecTrustRef trust, uint64_t i) {
+    CFArrayRef chain = trust ? SecTrustCopyCertificateChain(trust) : NULL;
+    if (!chain) return 2;
+    uint64_t r = 3;
+    if ((CFIndex)i + 1 < CFArrayGetCount(chain)) {
+        SecCertificateRef c = (SecCertificateRef)CFArrayGetValueAtIndex(chain, (CFIndex)i), by = (SecCertificateRef)CFArrayGetValueAtIndex(chain, (CFIndex)i + 1);
+        r = revoked(c, by);
+        if (r == 2) {
+            const void *two[2] = { c, by };
+            CFArrayRef pair = CFArrayCreate(NULL, two, 2, &kCFTypeArrayCallBacks), top = CFArrayCreate(NULL, two + 1, 1, &kCFTypeArrayCallBacks);
+            SecPolicyRef policy = SecPolicyCreateRevocation(kSecRevocationUseAnyAvailableMethod | kSecRevocationRequirePositiveResponse);
+            SecTrustRef t = NULL;
+            CFErrorRef why = NULL;
+            if (!SecTrustCreateWithCertificates(pair, policy, &t)) {
+                SecTrustSetAnchorCertificates(t, top);
+                if (SecTrustEvaluateWithError(t, &why)) r = 0;
+                else if (why && CFErrorGetCode(why) == errSecCertificateRevoked) r = 1;
+            }
+            if (why) CFRelease(why);
+            if (t) CFRelease(t);
+            CFRelease(policy);
+            CFRelease(pair);
+            CFRelease(top);
+        }
+    }
+    CFRelease(chain);
+    return r;
 }
