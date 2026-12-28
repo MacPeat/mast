@@ -15,6 +15,10 @@
 #define MAST_COPIES 8    // with the app's own; ios/build.sh makes the other seven
 #define MAST_HANDED 256  // the descriptors that a program can be started with have numbers below this, see ios/held.c
 
+struct MastEvent;      // ios/desktop.h
+struct MastLayerPlace; // ios/layers.h, and the next
+struct MastLayerKind;
+
 typedef struct MastShared {
     pthread_key_t key; // of a program's threads
     // posix_spawn, waitpid, kill and getpid among the programs. descriptors[i] is what the new one has as i, or -1.
@@ -43,6 +47,9 @@ typedef struct MastShared {
     void (*engines_leave)(int copy, void (*end)(void));
     void (*engines_back)(int copy);
     int (*peer)(int fd);
+    // The screen, ios/desktop.c, for host/ui.m's mast_ui, and how the app makes layers, ios/layers.h, or 0.
+    uint64_t (*ui)(int copy, uint64_t what, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
+    const struct MastLayerKind *kind;
 } MastShared;
 
 // What the app calls in a copy.
@@ -51,12 +58,19 @@ typedef struct {
     int (*begin)(int id, char *const *arguments, char *const *environment, const int *descriptors);
     // Ends that one from outside, as a signal does.
     void (*end)(int id, int number);
+    // What the person did in a window of its program, and for its bridges what ios/layers.h says.
+    void (*event)(const struct MastEvent *event);
+    void (*layers)(void (*each)(void *layer, const struct MastLayerPlace *place));
+    void (*refreshed)(uint64_t time, int rate);
+    void (*hear)(uint32_t kind, uint32_t code, uint32_t down, int32_t x, int32_t y);
+    int (*kept)(uint32_t devices);
 } MastCopy;
 
 extern const MastShared *mast_ios_shared;
 extern int mast_ios_copy;
 extern MastShared mast_ios_table; // the app's: ios/broker.c
 extern const MastCopy mast_ios_own; // ios/entry.c
+const MastCopy *mast_ios_calls(int copy); // ios/broker.c, for the app: 0 if that copy wasn't loaded
 // The one function of a copy that is seen from outside.
 void mast_ios_join(const MastShared *shared, int copy, MastCopy *to);
 

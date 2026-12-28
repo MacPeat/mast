@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // What host/bridge.c needs on iOS: the engines' libraries, and that no thread of a program's is stopped within native code. ios/build.sh
-// has host/bridge.c and host/bridge-narrow.c call the functions here in place of those in their names. There are no windows yet.
+// has host/bridge.c and host/bridge-narrow.c call the functions here in place of those in their names. Windows are in ios/layers.c.
 
 #include "ios/bridges.h"
 #include "ios/held.h"
@@ -125,38 +125,6 @@ void mast_ios_bridge_unlock(void) {
     mast_runtime_unlock();
 }
 
-// host/bridge-ui.m's part. No window is found, and no display.
-static mbi_status window_info(mbi_hwnd window, mbi_window *out) { return MBI_NOT_FOUND; }
-static void *window_layer(mbi_hwnd window) { return 0; }
-static mbi_status layer_configure(mbi_hwnd window, const mbi_layer_config *config) { return MBI_NOT_FOUND; }
-static mbi_status window_events(mbi_hwnd window, mbi_window_callback callback, void *context) { return MBI_NOT_FOUND; }
-static void window_events_end(mbi_hwnd window, mbi_window_callback callback, void *context) {}
-static mbi_status window_full_screen(mbi_hwnd window, int on, const mbi_display_mode *mode) { return MBI_NOT_FOUND; }
-static mbi_status window_resize(mbi_hwnd window, uint32_t width, uint32_t height) { return MBI_NOT_FOUND; }
-static mbi_status wait_for_refresh(mbi_hwnd window, uint64_t *time) { return MBI_NOT_FOUND; }
-static mbi_status display_info(uint32_t number, mbi_display *out) { return MBI_NOT_FOUND; }
-static mbi_status display_mode(uint32_t number, uint32_t mode, mbi_display_mode *out) { return MBI_NOT_FOUND; }
-static mbi_status display_wait(uint32_t number, uint64_t *time) { return MBI_NOT_FOUND; }
-static mbi_status input_events(mbi_input_callback callback, void *context) { return MBI_FAILED; }
-static void input_events_end(mbi_input_callback callback, void *context) {}
-static void input_exclusive(uint32_t devices) {}
-void mast_bridge_ui(mbi_host *host) {
-    host->window_info = window_info;
-    host->window_layer = window_layer;
-    host->layer_configure = layer_configure;
-    host->window_events = window_events;
-    host->window_events_end = window_events_end;
-    host->window_full_screen = window_full_screen;
-    host->window_resize = window_resize;
-    host->wait_for_refresh = wait_for_refresh;
-    host->display_info = display_info;
-    host->display_mode = display_mode;
-    host->display_wait = display_wait;
-    host->input_events = input_events;
-    host->input_events_end = input_events_end;
-    host->input_exclusive = input_exclusive;
-}
-// Nor does an engine of another process draw in one: host/remote.m.
-uint64_t mast_bridge_window_event(uint64_t thread, uint64_t window, uint64_t event) { return 0; }
+// No engine of another process draws in a window of this one's: host/remote.m.
 uint64_t mast_remote_show(uint64_t thread, uint64_t window, uint64_t number) { return 0; }
 void mast_remote_serve(const char *name) {}

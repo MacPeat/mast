@@ -133,6 +133,7 @@ int d_fstatat(int fd, const char *path, struct stat_darwin *t, int flags) {
 int d_unlinkat(int fd, const char *path, int flags) { return unlinkat(folder(fd), path, flags & 0x80 ? AT_REMOVEDIR : 0); }
 int d_linkat(int from, const char *a, int to, const char *b, int flags) { return linkat(folder(from), a, folder(to), b, flags & 0x40 ? AT_SYMLINK_FOLLOW : 0); }
 int d_fchflags(int fd, int flags) { return 0; }
+long d_fpathconf(int fd, int what) { if (what == 11) return 1; errno = EINVAL; return -1; } // a disk that tells upper from lower case, as an iPhone's
 int d_fstatfs(int fd, void *to) {
     struct statfs s;
     if (fstatfs(fd, &s)) return -1;
