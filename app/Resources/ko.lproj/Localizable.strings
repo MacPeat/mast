@@ -595,6 +595,9 @@
 "around.failed" = "Mast가 다음 시작 때 다시 시도합니다: {0}";
 
 "running.title" = "실행 중";
+"running.stop" = "모두 중지";
+"running.stop.sure" = "실행 중인 프로그램 모두 종료";
+"running.stopping" = "중지 중…";
 
 "section.logs" = "로그";
 "logs.text" = "게임이 무엇을 했는지 보고, 다음 게임을 더 자세히 기록하고, 도와줄 수 있는 사람에게 줄 보고서를 만드세요.";

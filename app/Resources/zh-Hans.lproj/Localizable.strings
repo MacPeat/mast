@@ -595,6 +595,9 @@
 "around.failed" = "Mast 将在下次启动时重试：{0}";
 
 "running.title" = "正在运行";
+"running.stop" = "全部停止";
+"running.stop.sure" = "结束所有正在运行的程序";
+"running.stopping" = "正在停止…";
 
 "section.logs" = "日志";
 "logs.text" = "查看游戏做了什么，为下一个游戏记录更多内容，并为能提供帮助的人生成报告。";

@@ -595,6 +595,9 @@
 "around.failed" = "Mast réessaiera au prochain démarrage : {0}";
 
 "running.title" = "En cours";
+"running.stop" = "Tout arrêter";
+"running.stop.sure" = "Arrêter tous les programmes en cours";
+"running.stopping" = "Arrêt en cours…";
 
 "section.logs" = "Journaux";
 "logs.text" = "Voyez ce qu’un jeu a fait, notez-en plus sur le prochain et créez un rapport pour quelqu’un qui peut aider.";

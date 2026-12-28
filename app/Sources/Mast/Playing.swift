@@ -11,6 +11,9 @@ struct Run: Identifiable, Equatable {
     let id = UUID()
     let name: String
     var launcher: Launcher?
+    let process: Process
+
+    static func == (a: Run, b: Run) -> Bool { a.id == b.id }
 }
 
 /// A game that waits for Steam. `since` is nil if Steam ran before, as then an earlier sign-in counts too.
@@ -316,6 +319,22 @@ extension Model {
         case .noSteam: L("old.steam")
         case .failed(let text): text
         case .cancelled, nil: error.localizedDescription
+        }
+    }
+
+    /// Ends the programs Mast started and the Windows programs in the framework.
+    func stopAll() {
+        let processes = runs
+        runs.removeAll()
+        starting = nil
+        waiting = nil
+        signIn = nil
+        for run in processes where run.process.isRunning { run.process.terminate() }
+        let framework = framework
+        stopping = true
+        Task {
+            if let framework { _ = try? await Command.aside { Hosts.stop(in: framework.folder) } }
+            stopping = false
         }
     }
 }

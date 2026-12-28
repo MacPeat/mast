@@ -595,6 +595,9 @@
 "around.failed" = "Mast tries these again at its next start: {0}";
 
 "running.title" = "Running";
+"running.stop" = "Stop all";
+"running.stop.sure" = "End all running programs";
+"running.stopping" = "Stopping…";
 
 "section.logs" = "Logs";
 "logs.text" = "See what a game did, write down more of the next one, and make a report for somebody who can help.";
