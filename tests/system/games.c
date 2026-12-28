@@ -14,6 +14,9 @@ int main(int count, char **names) {
     unsigned told = b >> 16 & 0xFF;
     SYSTEM_INFO info;
     GetSystemInfo(&info);
+#ifdef ROSETTA
+    told = info.dwNumberOfProcessors;       // CPUID is Rosetta's there, which says 1
+#endif
     if (told != info.dwNumberOfProcessors) { printf("CPUID has %u processors, Windows %lu\n", told, info.dwNumberOfProcessors); fflush(stdout); return 3; }
     if (count < 2) { printf("%u processors\n", told); fflush(stdout); Sleep(3000); return 0; }
     char path[MAX_PATH];
