@@ -1,8 +1,9 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// What the runtime can ask of the Mac's host and iOS has no answer to yet, such as windows, bridges, a network, or other
-// processes. Each says no, so that a program is told of an error.
+// What the runtime can ask of the Mac's host and iOS has no answer to yet, such as windows, bridges or a network. Each says no, so that a program is told of an error.
+
+#include "ios/held.h"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -11,6 +12,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define NO(name) uint64_t name(void) { return 0; }
 #define FAILS(name) uint64_t name(void) { errno = ENOTSUP; return ~0ull; }
@@ -58,8 +60,6 @@ FAILS(mast_trusted)
 
 // The Mac's kernel gives a thread x86's memory ordering, and iOS doesn't: see ios/jit.c.
 kern_return_t thread_set_x86_64_compat(uint32_t on) { return KERN_SUCCESS; }
-// An app can start no other process. ios/build.sh gives host/tape.c this for posix_spawn.
-int mast_ios_spawn(void) { return ENOTSUP; }
 int posix_spawnattr_set_4k_page_size_np(void *attributes) { return ENOTSUP; }
 
 // Functions of the Mac's that Apple's headers don't offer for iOS. A program that names one that isn't there doesn't
@@ -78,9 +78,10 @@ HIDDEN int openpty(int *main, int *other, char *name, void *settings, void *size
     errno = ENOTSUP;
     return -1;
 }
+// Each program is told what the whole app used, and nothing of another program.
 HIDDEN int proc_pid_rusage(int process, int kind, void *to) {
     int (*real)(int, int, void *) = systems("proc_pid_rusage");
-    if (real) return real(process, kind, to);
+    if (real && process == mast_ios_getpid()) return real(getpid(), kind, to);
     errno = ENOTSUP;
     return -1;
 }

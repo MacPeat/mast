@@ -11,7 +11,5 @@ int mast_ios_debugged(void);
 // interpreted: 1 no debugger, 2 it didn't answer, 3 the memory can't be written, 4 what is written there can't run, 5 the
 // processor lacks what the translated code needs.
 int mast_ios_get_jit(void);
-// How many megabytes of it the translator can have.
-unsigned mast_ios_code_budget(void);
 // How many of its accesses across 16 bytes the translated code has met, each of which got code of its own.
 unsigned mast_ios_crossings(void);

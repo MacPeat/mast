@@ -26,6 +26,7 @@ int main(int count, char **arguments) {
         while (at + more < count && strcmp(arguments[at + more], "+")) more++;
         int error = mast_ios_run(arguments[1], arguments[2], arguments[at], more - 1, (const char *const *)arguments + at + 1, &status);
         if (error) { fprintf(stderr, "main: error %d\n", error); return 125; }
+        if (mast_ios_others()) { fprintf(stderr, "main: %d programs run that others started\n", mast_ios_others()); return 125; }
         int now = descriptors();
         if (open && now != open) { fprintf(stderr, "main: %d descriptors are open, and %d were\n", now, open); return 125; }
         open = now;

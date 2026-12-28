@@ -6,6 +6,11 @@
 // be written, and the resources are the folder that ios/build.sh makes. What the program prints goes to descriptor 1.
 // Another number is an error of the system's: 12 (ENOMEM) if iOS has no room for a program's memory, 22 (EINVAL) for more
 // than 57 arguments, and 16 (EBUSY) while another program runs, or if one left a thread that couldn't be stopped.
+//
+// Programs that this one starts run beside it, each in a library of the app's: Frameworks/libmast-copyN.dylib, with N from 1 on and
+// up to 7, as ios/build.sh makes them. An app with fewer of them has that many such programs at a time, and one more isn't started.
 int mast_ios_run(const char *container, const char *resources, const char *program, int more, const char *const *arguments, int *status);
-// Whether the program is translated, if iOS lets it, which it is at first: see ios/jit.h.
+// How many of those run. They may go on when the first one has ended.
+int mast_ios_others(void);
+// Whether the program is translated, if iOS lets it, which it is at first: see ios/jit.h. Those that it starts are as it is.
 void mast_ios_translate(int on);
