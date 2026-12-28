@@ -126,7 +126,8 @@ choose user/theirs
 check "a runtime that a person added" theirs program 7
 check "it comes before the program's own DLL" theirs own 7
 # macOS lets such a program at no key of the other hosts', and a file with another key's tag is removed: so its translated code lies apart.
-check "a folder of its own for translated code" test -d "${MAST_TRANSLATIONS:-/none}/Own"
+# The build for Rosetta 2 has none.
+[ "$(lipo -archs "$mast")" = x86_64 ] || check "a folder of its own for translated code" test -d "${MAST_TRANSLATIONS:-/none}/Own"
 sed -i '' 's/^override yes/override no/' "$support/Engines/theirs/engine.conf"
 check "without the word override the program's comes first" theirs own 3
 none() { ! MAST_CHOICES="$support/choices.conf" in_folder "$out/program" "$mast" run shipped.exe 7 > /dev/null 2>&1; }
