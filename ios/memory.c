@@ -31,7 +31,7 @@
 // KUSER_SHARED_DATA.
 enum { PROGRAMS = 4, ALLOCATIONS = 6, LIBRARIES = 8, OWN_PROGRAMS = 10, SHARED = 14 };
 static uint64_t places[SHARED + 1];
-// All that is the guest's: one block, and the usual place of programs if that was free.
+// All that is the guest's: one block, and the usual place of programs if that was free, which it is for one copy of Mast's.
 static uint64_t block, block_size, image;
 // For each of the host's pages of the block and of the image's place: whether it is in use, and by a file.
 enum { NONE, OWN, FILE_BACKED };
@@ -119,7 +119,7 @@ void *mast_ios_mmap(void *address, size_t size, int protection, int flags, int f
     uint64_t start = (uint64_t)address, end = start + size;
     if (!(flags & MAP_FIXED) || !use(start)) {
         mast_ios_busy();
-        void *p = mmap(address, size, protection, flags, file, offset);
+        void *p = mmap(address, size, protection, flags, mast_ios_real(file), offset);
         if (p != MAP_FAILED && !(flags & MAP_FIXED)) mast_ios_keep_map(p, size);
         mast_ios_free_to_stop();
         return p;
@@ -128,7 +128,7 @@ void *mast_ios_mmap(void *address, size_t size, int protection, int flags, int f
     if (!(flags & MAP_ANON)) {
         // A view of a file begins at a multiple of 64 KB, in memory and in the file, and shares no page with others.
         if ((start | (uint64_t)offset) & (HOST_PAGE - 1)) { errno = EINVAL; return MAP_FAILED; }
-        void *p = mmap(address, size, protection, flags, file, offset);
+        void *p = mmap(address, size, protection, flags, mast_ios_real(file), offset);
         if (p != MAP_FAILED) for (uint64_t at = start; at < end; at += HOST_PAGE) *use(at) = FILE_BACKED;
         return p;
     }

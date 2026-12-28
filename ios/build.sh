@@ -4,8 +4,9 @@
 #
 # ios/build.sh [part...]: builds the runtime and the interpreter for iOS into build/ios, with no SDK of Apple's: libmast.a,
 # runtime.a and libreaders.a, which an app links for the functions of ios/ios.h, and the folder of resources that they want. It
-# takes what build.sh made of the tables, cpu/ and runtime/, so that one runs first. The parts are core, readers, host, resources and
-# test, and without any it is all of them.
+# takes what build.sh made of the tables, cpu/ and runtime/, so that one runs first. Frameworks has Mast seven times more, for the
+# programs that others start, see ios/shared.h: an app has as many of these as it wants programs beside the first one. The parts are
+# core, readers, host, resources, copies and test, and without any it is all of them.
 #
 # LLVM is the folder of clang, lld and LLVM's tools, 18 or newer. DARWIN is one with the headers any-darwin-any and with
 # libSystem.tbd, as Zig ships them in lib/libc/include and lib/libc/darwin. CORE names a library to take for runtime/ in
@@ -24,7 +25,7 @@ core() {
   cp build/cpu/arm64.ll "$out/cpu.ll"
   python3 ios/tools/order.py build/cpu/Functions "$out/cpu.ll"
   compile -Wno-override-module -c "$out/cpu.ll" -o "$out/cpu.o"
-  local from=${CORE:-}
+  local from=${CORE:-} part
   if [ -z "$from" ]; then
     compile -Wno-override-module -c build/runtime/arm64.ll -o "$out/runtime.o"
     rm -f "$out/plain.a"
@@ -32,7 +33,13 @@ core() {
     from=$out/plain.a
   fi
   # The runtime names these itself, without host/tape.c between.
-  "$LLVM/llvm-objcopy" --redefine-sym _mprotect=_mast_ios_mprotect --redefine-sym _mincore=_mast_ios_mincore --redefine-sym _signal=_mast_ios_signal "$from" "$out/runtime.a"
+  local own=() list=posix_spawn_file_actions
+  for part in mprotect mincore signal; do own+=(--redefine-sym "_$part=_mast_ios_$part"); done
+  for part in getaddrinfo getnameinfo; do own+=(--redefine-sym "_$part=_mast_ios_$part"); done
+  own+=(--redefine-sym _mast_thread_level=_mast_ios_thread_level)
+  for part in init destroy adddup2; do own+=(--redefine-sym "_${list}_$part=_mast_ios_actions_$part"); done
+  for part in addopen addinherit_np; do own+=(--redefine-sym "_${list}_$part=_mast_ios_actions_other"); done
+  "$LLVM/llvm-objcopy" "${own[@]}" "$from" "$out/runtime.a"
   python3 ios/tools/state.py "$out/runtime.a"
 }
 # The readers in Blood, as readers/build.sh makes them for the Mac. Its compiler wants a folder as Apple's SDK is, and /usr/bin/libtool.
@@ -46,8 +53,8 @@ readers() {
 }
 host() {
   local part own=() mac=() held=()
-  # What a program gets from the system is given back at its end, see ios/held.c, and its threads are stopped.
-  for part in open openat fcntl mmap munmap; do held+=("-D_$part=_mast_ios_$part"); done
+  # What a program gets from the system is given back at its end, see ios/held.c, and its threads are stopped. Its environment is its own.
+  for part in open openat fcntl ioctl mmap munmap getenv; do held+=("-D_$part=_mast_ios_$part"); done
   held+=(-D_pthread_create=_mast_ios_thread -D__exit=_mast_ios_exit)
   for part in dispatch shims threads launch keychain narrow; do compile -DMAST_IOS "${held[@]}" -I . -x assembler-with-cpp -c "host/$part.s" -o "$out/$part.o"; done
   compile -I . -x assembler-with-cpp -c build/thunks.s -o "$out/thunks.o"
@@ -57,13 +64,14 @@ host() {
   compile "${held[@]}" "${mac[@]}" -x assembler-with-cpp -c cpu/host.s -o "$out/cpu-host.o"
   # The runtime asks the system through this file, and where iOS wants another way it asks ios/.
   for part in mmap mprotect msync; do own+=("-D$part=mast_ios_$part"); done
-  c "${own[@]}" -include ios/tape.h -Dpthread_create=mast_ios_thread -D_exit=mast_ios_exit -Dposix_spawn=mast_ios_spawn -Dx86_host_clock_page=mast_mac_clock_page -c host/tape.c -o "$out/tape.o"
-  for part in lock priority logs share; do c -c "host/$part.c" -o "$out/$part.o"; done
+  c "${own[@]}" -include ios/tape.h -Dpthread_create=mast_ios_thread -D_exit=mast_ios_exit -Dx86_host_clock_page=mast_mac_clock_page -c host/tape.c -o "$out/tape.o"
+  for part in lock priority logs; do c -c "host/$part.c" -o "$out/$part.o"; done
+  c -Dmast_share_word=mast_mac_share_word -c host/share.c -o "$out/share.o"
   c -Dcalloc=mast_ios_calloc -Dfree=mast_ios_free -c host/readers.c -o "$out/readers.o"
   python3 ios/tools/state.py "$out"/{cpu-host,threads}.o
-  for part in memory entry jit stubs held threads; do c -c "ios/$part.c" -o "$out/ios-$part.o"; done
+  for part in memory entry jit stubs held threads processes broker sockets; do c -c "ios/$part.c" -o "$out/ios-$part.o"; done
   rm -f "$out/libmast.a"
-  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,ios-memory,ios-entry,ios-jit,ios-stubs,ios-held,ios-threads,cpu}.o
+  "$LLVM/llvm-ar" --format=darwin rcs "$out/libmast.a" "$out"/{dispatch,shims,threads,launch,keychain,narrow,thunks,tables,text,cpu-host,tape,lock,priority,logs,share,readers,ios-memory,ios-entry,ios-jit,ios-stubs,ios-held,ios-threads,ios-processes,ios-broker,ios-sockets,cpu}.o
 }
 resources() {
   rm -rf "$out/resources"
@@ -82,11 +90,13 @@ stub() { # stub NAME PATH FUNCTIONS
   { printf -- "--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-ios ]\ninstall-name: '%s'\nexports:\n  - targets: [ arm64-ios ]\n" "$2"
     printf "    symbols: [ %s ]\n...\n" "$(printf "'%s'\n" $3 | paste -sd, -)"; } > "$out/stubs/$1.tbd"
 }
-link() { # link PROGRAM MAIN.o
-  local parts=("$2" "$out/libmast.a" "$out/runtime.a" "$out/libreaders.a") f=System/Library/Frameworks
+link() { # link TO [OBJECT OR OPTION OF THE LINKER]...
+  local to=$1 parts=("$out/libmast.a" "$out/runtime.a" "$out/libreaders.a") own=() f=System/Library/Frameworks part
+  shift
+  for part; do case $part in *.o) own+=("$part");; esac; done
   # llvm-nm fails for a member that is no object, as a library of Rust's has one; what is missing the linker tells.
-  { "$LLVM/llvm-nm" -u "${parts[@]}" 2> /dev/null || true; } | awk '{print $NF}' | grep '^_' | sort -u > "$out/undefined"
-  { "$LLVM/llvm-nm" -gU "${parts[@]}" 2> /dev/null || true; } | awk 'NF == 3 {print $3}' | sort -u > "$out/defined"
+  { "$LLVM/llvm-nm" -u "${own[@]}" "${parts[@]}" 2> /dev/null || true; } | awk '{print $NF}' | grep '^_' | sort -u > "$out/undefined"
+  { "$LLVM/llvm-nm" -gU "${own[@]}" "${parts[@]}" 2> /dev/null || true; } | awk 'NF == 3 {print $3}' | sort -u > "$out/defined"
   tr -s " ,[]'" '\n' < "$DARWIN/libSystem.tbd" | sort -u > "$out/apple"
   comm -23 "$out/undefined" "$out/defined" > "$out/needed"
   comm -23 "$out/needed" "$out/apple" > "$out/other"
@@ -94,30 +104,41 @@ link() { # link PROGRAM MAIN.o
   stub libcompression /usr/lib/libcompression.dylib "$(grep '^_compression_' "$out/other")"
   stub CoreFoundation "/$f/CoreFoundation.framework/CoreFoundation" "$(grep -E '^_k?CF' "$out/other")"
   stub Security "/$f/Security.framework/Security" "$(grep -E '^_k?Sec' "$out/other")"
-  "$LLVM/ld64.lld" -arch arm64 -platform_version ios 17.4 26.0 -adhoc_codesign -dead_strip -no_fixup_chains -o "$1" \
-    "${parts[@]}" "$out"/stubs/{libSystem,libcompression,CoreFoundation,Security}.tbd
+  "$LLVM/ld64.lld" -arch arm64 -platform_version ios 17.4 26.0 -adhoc_codesign -dead_strip -no_fixup_chains -o "$to" \
+    "$@" "${parts[@]}" "$out"/stubs/{libSystem,libcompression,CoreFoundation,Security}.tbd
 }
-# ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Four programs run in one
+# As many as MAST_COPIES of ios/shared.h says, less the app's own.
+copies() {
+  local n
+  mkdir -p "$out/Frameworks"
+  for n in {1..7}; do link "$out/Frameworks/libmast-copy$n.dylib" -dylib -install_name "@rpath/libmast-copy$n.dylib" -exported_symbol _mast_ios_join; done
+}
+# ios/test/run.c says what this is: the program for iOS, on Linux, first interpreted and then translated. Six programs run in one
 # process, one after another, and two of them end with much going on.
 test() {
-  local how run=() container
+  local how part run=() container temporary
   c -c ios/test/main.c -o "$out/test-main.o"
   link "$out/mast-test" "$out/test-main.o"
   aarch64-linux-gnu-gcc -O1 -w -rdynamic ios/test/run.c -o "$out/run" -Wl,--no-as-needed -lm -ldl
   x86_64-w64-mingw32-gcc -O1 -s tests/exit/hello.c -o "$out/hello.exe"
-  x86_64-w64-mingw32-gcc -O1 -s ios/test/leaves.c -o "$out/leaves.exe"
+  for part in leaves family; do x86_64-w64-mingw32-gcc -O1 -s "ios/test/$part.c" -o "$out/$part.exe"; done
   [ "$(uname -sm)" = "Linux aarch64" ] || run=(qemu-aarch64 -L /usr/aarch64-linux-gnu)
   { local hello='Hello from Windows, with 0 arguments.\r\n' leaves='Clean memory, 6 handles, 10 bytes.\r\nIt ends.\r\n'
-    printf "$hello$leaves$leaves$hello"; } > "$out/expected.txt"
+    local family='Three programs: three ids.\r\nTwo at once: 10 and 11.\r\nThrough a pipe: "a child'"'"'s line", 12.\r\nA child of a child: 14.\r\n'
+    family+='Suspended: it waits, 13.\r\nTen ended by force.\r\n'
+    printf "$hello$leaves$family$leaves$family$hello"; } > "$out/expected.txt"
   for how in interpreted translated; do
     container=$(mktemp -d)
-    env $([ $how = interpreted ] || echo RUN_DEBUGGER=there) "${run[@]}" "$out/run" "$out/mast-test" "$container" "$out/resources" \
-      "$out/hello.exe" + "$out/leaves.exe" 7 + "$out/leaves.exe" 8 + "$out/hello.exe" > "$out/$how.txt" && code=0 || code=$?
+    # An app's folder for temporary files has a path that is longer than one of a socket may be.
+    temporary=$container/temporary/a-folder-with-a-name-as-long-as-that-of-an-app-on-an-iphone-or-an-ipad
+    mkdir -p "$temporary"
+    env TMPDIR="$temporary" $([ $how = interpreted ] || echo RUN_DEBUGGER=there) "${run[@]}" "$out/run" "$out/mast-test" "$container/c" "$out/resources" \
+      "$out/hello.exe" + "$out/leaves.exe" 7 + "$out/family.exe" + "$out/leaves.exe" 8 + "$out/family.exe" + "$out/hello.exe" > "$out/$how.txt" && code=0 || code=$?
     rm -rf "$container"
     cmp "$out/expected.txt" "$out/$how.txt" && [ $code = 42 ] || { echo "error: $how, exit code $code" >&2; return 1; }
     echo "$how: ok"
   done
 }
 
-[ $# -gt 0 ] || set -- core readers host resources test
+[ $# -gt 0 ] || set -- core readers host resources copies test
 for part; do printf '\n== %s\n' "$part"; "$part"; done

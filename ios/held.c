@@ -6,13 +6,16 @@
 // the app goes on.
 
 #include "ios/held.h"
+#include "ios/shared.h"
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/event.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -21,50 +24,81 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static void enter(void) { mast_ios_busy(); pthread_mutex_lock(&lock); }
 static void leave(void) { pthread_mutex_unlock(&lock); mast_ios_free_to_stop(); }
 
+// A process that is started finds what it is handed at the numbers that the other one chose. The app has only one table of
+// descriptors, so here such a number stands for another one: handed[i] is the app's number of the program's own i, or -1 if that is
+// closed. What the program opens itself has the app's number, which then is none of these.
+static int handed[MAST_HANDED];
+static volatile int hands; // how many of these numbers there are
+void mast_ios_hand(const int *given) {
+    int n = 0;
+    for (int i = 0; i < MAST_HANDED; i++) if ((handed[i] = given[i]) >= 0) n = i + 1;
+    __atomic_store_n(&hands, n, __ATOMIC_RELEASE);
+}
+static int is_handed(int fd) { return fd >= 0 && fd < hands; }
+int mast_ios_real(int fd) { return is_handed(fd) ? handed[fd] : fd; }
+
 // As many as host/priority.c asks the system for. One above them isn't noted and stays open.
 #define MOST 65536
 static uint8_t held[MOST];
 
 static int hold(int fd) {
+    if (is_handed(fd)) {
+        int low = fd, flags = fcntl(low, F_GETFD);
+        fd = fcntl(low, flags & FD_CLOEXEC ? F_DUPFD_CLOEXEC : F_DUPFD, hands);
+        int error = errno;
+        close(low);
+        errno = error;
+    }
     if (fd >= 0 && fd < MOST) __atomic_store_n(&held[fd], 1, __ATOMIC_RELAXED);
     return fd;
 }
 // A descriptor that comes from a call, which a stopped thread leaves with EINTR.
 #define HOLD(call) ({ mast_ios_busy(); int fd_ = hold(call); mast_ios_free_to_stop(); fd_; })
 static int both(int r, int *fds) {
-    if (!r) { hold(fds[0]); hold(fds[1]); }
+    if (!r) { fds[0] = hold(fds[0]); fds[1] = hold(fds[1]); }
     return r;
 }
+const char *mast_ios_session_path(const char *path, char *room); // ios/processes.c
 int mast_ios_open(const char *path, int flags, ...) {
     va_list rest;
     va_start(rest, flags);
     int mode = flags & O_CREAT ? va_arg(rest, int) : 0;
     va_end(rest);
-    return HOLD(open(path, flags, mode));
+    char room[PATH_MAX];
+    return HOLD(open(mast_ios_session_path(path, room), flags, mode));
 }
 int mast_ios_openat(int folder, const char *path, int flags, ...) {
     va_list rest;
     va_start(rest, flags);
     int mode = flags & O_CREAT ? va_arg(rest, int) : 0;
     va_end(rest);
-    return HOLD(openat(folder, path, flags, mode));
+    return HOLD(openat(mast_ios_real(folder), path, flags, mode));
 }
 int mast_ios_fcntl(int fd, int what, ...) {
     va_list rest;
     va_start(rest, what);
     void *with = va_arg(rest, void *);
     va_end(rest);
+    fd = mast_ios_real(fd);
     if (what == F_DUPFD || what == F_DUPFD_CLOEXEC) return HOLD(fcntl(fd, what, with));
     return fcntl(fd, what, with);
 }
-int mast_ios_dup(int fd) { return HOLD(dup(fd)); }
+int mast_ios_dup(int fd) { return HOLD(dup(mast_ios_real(fd))); }
 int mast_ios_socket(int family, int kind, int protocol) { return HOLD(socket(family, kind, protocol)); }
-int mast_ios_accept(int fd, struct sockaddr *from, socklen_t *size) { return HOLD(accept(fd, from, size)); }
+int mast_ios_accept(int fd, struct sockaddr *from, socklen_t *size) {
+    mast_ios_busy();
+    int r = hold(accept(mast_ios_real(fd), from, size)), error = errno;
+    if (r >= 0) mast_ios_shared->accepted(r);
+    mast_ios_free_to_stop();
+    errno = error;
+    return r;
+}
 int mast_ios_kqueue(void) { return HOLD(kqueue()); }
 int mast_ios_pipe(int *fds) { mast_ios_busy(); int r = both(pipe(fds), fds); mast_ios_free_to_stop(); return r; }
 int mast_ios_socketpair(int family, int kind, int protocol, int *fds) {
     mast_ios_busy();
     int r = both(socketpair(family, kind, protocol, fds), fds);
+    if (!r) for (int i = 0; i < 2; i++) mast_ios_shared->meets(fds[i], mast_ios_getpid());
     mast_ios_free_to_stop();
     return r;
 }
@@ -72,18 +106,29 @@ extern int openpty(int *main, int *other, char *name, void *settings, void *size
 int mast_ios_openpty(int *main, int *other, char *name, void *settings, void *size) {
     mast_ios_busy();
     int r = openpty(main, other, name, settings, size);
-    if (!r) { hold(*main); hold(*other); }
+    if (!r) { *main = hold(*main); *other = hold(*other); }
     mast_ios_free_to_stop();
     return r;
 }
-// Descriptors come in a message too.
+// Descriptors go in a message, and come in one. These are where they are in it.
+#define EACH_SENT(message, to) \
+    for (struct cmsghdr *c = CMSG_FIRSTHDR(message); c; c = CMSG_NXTHDR(message, c)) \
+        if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) \
+            for (int *to = (int *)CMSG_DATA(c); (char *)(to + 1) <= (char *)c + c->cmsg_len; to++)
+ssize_t mast_ios_sendmsg(int fd, const struct msghdr *message, int flags) {
+    struct msghdr m = *message;
+    char some[1024];
+    if (m.msg_controllen > sizeof some) { errno = EMSGSIZE; return -1; }
+    if (m.msg_controllen) {
+        m.msg_control = memcpy(some, m.msg_control, m.msg_controllen);
+        EACH_SENT(&m, one) *one = mast_ios_real(*one);
+    }
+    return sendmsg(mast_ios_real(fd), &m, flags);
+}
 ssize_t mast_ios_recvmsg(int fd, struct msghdr *message, int flags) {
     mast_ios_busy();
-    ssize_t r = recvmsg(fd, message, flags);
-    if (r >= 0) for (struct cmsghdr *c = CMSG_FIRSTHDR(message); c; c = CMSG_NXTHDR(message, c)) {
-        if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS) continue;
-        for (size_t at = CMSG_LEN(0); at + sizeof(int) <= c->cmsg_len; at += sizeof(int)) hold(*(int *)((char *)c + at));
-    }
+    ssize_t r = recvmsg(mast_ios_real(fd), message, flags);
+    if (r >= 0) EACH_SENT(message, one) *one = hold(*one);
     mast_ios_free_to_stop();
     return r;
 }
@@ -91,16 +136,55 @@ ssize_t mast_ios_recvmsg(int fd, struct msghdr *message, int flags) {
 static int let_go(int fd) { return fd < 0 || fd >= MOST || __atomic_exchange_n(&held[fd], 0, __ATOMIC_RELAXED); }
 int mast_ios_close(int fd) {
     mast_ios_busy();
+    if (is_handed(fd)) {
+        int real = __atomic_exchange_n(&handed[fd], -1, __ATOMIC_RELAXED), r = close(real);
+        mast_ios_free_to_stop();
+        return r;
+    }
     int r = let_go(fd) ? close(fd) : 0;
     mast_ios_free_to_stop();
     return r;
 }
 int mast_ios_closedir(DIR *folder) {
     mast_ios_busy();
-    let_go(dirfd(folder));
+    int fd = dirfd(folder);
+    for (int i = 0; i < hands; i++) if (handed[i] == fd) handed[i] = -1;
+    let_go(fd);
     int r = closedir(folder);
     mast_ios_free_to_stop();
     return r;
+}
+
+// These name descriptors inside of what they are given.
+int mast_ios_poll(struct pollfd *all, nfds_t count, int wait) {
+    if (!hands) return poll(all, count, wait);
+    struct pollfd few[64], *real = count <= 64 ? few : mast_ios_malloc(count * sizeof *real);
+    if (!real) return -1;
+    for (nfds_t i = 0; i < count; i++) { real[i] = all[i]; real[i].fd = mast_ios_real(all[i].fd); }
+    int r = poll(real, count, wait), error = errno;
+    for (nfds_t i = 0; i < count; i++) all[i].revents = real[i].revents;
+    if (real != few) mast_ios_free(real);
+    errno = error;
+    return r;
+}
+static int names_one(const struct kevent *e) { return e->filter == EVFILT_READ || e->filter == EVFILT_WRITE || e->filter == EVFILT_VNODE; }
+int mast_ios_kevent(int queue, const struct kevent *changes, int count, struct kevent *events, int most, const struct timespec *wait) {
+    if (!hands) return kevent(queue, changes, count, events, most, wait);
+    struct kevent few[32], *real = count <= 32 ? few : mast_ios_malloc((size_t)count * sizeof *real);
+    if (!real) return -1;
+    for (int i = 0; i < count; i++) { real[i] = changes[i]; if (names_one(&real[i])) real[i].ident = (uintptr_t)mast_ios_real((int)real[i].ident); }
+    int r = kevent(mast_ios_real(queue), real, count, events, most, wait), error = errno;
+    for (int i = 0; i < r; i++) if (names_one(&events[i])) for (int k = 0; k < hands; k++) if (handed[k] >= 0 && (uintptr_t)handed[k] == events[i].ident) { events[i].ident = (uintptr_t)k; break; }
+    if (real != few) mast_ios_free(real);
+    errno = error;
+    return r;
+}
+int mast_ios_ioctl(int fd, unsigned long what, ...) {
+    va_list rest;
+    va_start(rest, what);
+    void *with = va_arg(rest, void *);
+    va_end(rest);
+    return ioctl(mast_ios_real(fd), what, with);
 }
 
 // Each allocation has this before it, and `all` is where the system has it from.
@@ -186,10 +270,12 @@ int mast_ios_munmap(void *address, size_t size) {
     return r;
 }
 
-// The runtime ignores signals that it hears of in another way. How they were before the first program asked.
+// The runtime ignores signals that it hears of in another way. How they were before the program asked. They are the app's, whose own
+// program asks for the same as any that it starts.
 static struct sigaction before[NSIG];
 static uint32_t asked;
 void *mast_ios_signal(int number, void *what) {
+    if (mast_ios_copy) return 0;
     if (number > 0 && number < NSIG && !(asked >> number & 1)) { sigaction(number, 0, &before[number]); asked |= 1u << number; }
     return (void *)signal(number, (void (*)(int))what);
 }
@@ -197,6 +283,8 @@ void *mast_ios_signal(int number, void *what) {
 void mast_ios_give_back(void) {
     enter();
     for (int fd = 0; fd < MOST; fd++) if (held[fd]) { held[fd] = 0; close(fd); }
+    for (int i = 0; i < hands; i++) if (handed[i] >= 0) close(handed[i]);
+    hands = 0;
     while (pieces.next != &pieces) { Piece *p = pieces.next; pieces.next = p->next; free(p->all); }
     pieces.before = &pieces;
     for (size_t i = 0; i < count; i++) munmap((void *)maps[i].at, maps[i].size);
