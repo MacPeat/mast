@@ -244,7 +244,6 @@ int d_os_sync_wake_by_address_all(void *at, size_t size, uint32_t flags) { retur
 
 // Signals whose numbers differ.
 static int signal_number(int n) { return n == 31 ? SIGUSR2 : n == 30 ? SIGUSR1 : n == 10 ? SIGBUS : n; }
-void *d_signal(int n, void *what) { return signal(signal_number(n), what); }
 // Handlers get where the thread is as iOS gives it, and may change its registers.
 struct action_darwin { void *what; uint32_t mask; int flags; };
 static struct action_darwin actions[32];
@@ -254,27 +253,55 @@ static int debugger(ucontext_t *c);
 static void handle(int number, siginfo_t *about, void *context) {
     ucontext_t *c = context;
     if (number == SIGTRAP && debugger(c)) return;
-    struct action_darwin *a = &actions[number == SIGBUS ? 10 : number];
+    int theirs = number == SIGBUS ? 10 : number == SIGUSR1 ? 30 : number == SIGUSR2 ? 31 : number;
+    struct action_darwin *a = &actions[theirs];
     if (!a->what) { signal(number, SIG_DFL); return; }
     struct thread_darwin t = {.far = c->uc_mcontext.fault_address};
     memcpy(t.x, c->uc_mcontext.regs, 31 * 8);
     t.x[31] = c->uc_mcontext.sp; t.x[32] = c->uc_mcontext.pc;
     struct context_darwin d = {.thread = &t, .bytes = sizeof t};
-    struct { int number, error, code, pid, uid, status; void *at; uint64_t more[8]; } i = {.number = number, .at = about->si_addr};
-    ((void (*)(int, void *, void *))a->what)(number == SIGBUS ? 10 : number, &i, &d);
+    struct { int number, error, code, pid, uid, status; void *at; uint64_t more[8]; } i = {.number = theirs, .at = about->si_addr};
+    ((void (*)(int, void *, void *))a->what)(i.number, &i, &d);
     memcpy(c->uc_mcontext.regs, t.x, 31 * 8);
     c->uc_mcontext.pc = t.x[32];
 }
-static void handle_with_us(int n) {
-    struct sigaction a = {.sa_sigaction = handle, .sa_flags = SA_SIGINFO | SA_RESTART};
+static void handle_with_us(int n, int again) {
+    struct sigaction a = {.sa_sigaction = handle, .sa_flags = SA_SIGINFO | (again ? SA_RESTART : 0)};
     sigaction(signal_number(n), &a, 0);
 }
 int d_sigaction(int n, const struct action_darwin *new, struct action_darwin *old) {
     struct action_darwin was = actions[n];
-    if (new) { actions[n] = *new; handle_with_us(n); }
+    if (new) {
+        actions[n] = *new;
+        if ((uint64_t)new->what > 1) handle_with_us(n, new->flags & 2); else signal(signal_number(n), new->what);
+    }
     if (old) *old = was;
     return 0;
 }
+void *d_signal(int n, void *what) {
+    struct action_darwin new = {.what = what, .flags = 2}, old;
+    d_sigaction(n, &new, &old);
+    return old.what;
+}
+int d_pthread_sigmask(int how, const uint32_t *set, uint32_t *old) {
+    sigset_t new;
+    sigemptyset(&new);
+    for (int n = 1; set && n < 32; n++) if (*set >> (n - 1) & 1) sigaddset(&new, signal_number(n));
+    if (old) *old = 0;
+    return pthread_sigmask(how - 1, set ? &new : 0, 0);
+}
+int d_pthread_kill(pthread_t t, int n) { return pthread_kill(t, signal_number(n)); }
+// This C library looks through the stack with a lock of its loader's as a thread ends. A signal that ends the thread once more
+// would leave that lock taken, and iOS has nothing like it.
+void d_pthread_exit(void *with) {
+    sigset_t all;
+    sigfillset(&all);
+    pthread_sigmask(SIG_BLOCK, &all, 0);
+    pthread_exit(with);
+}
+int d_pthread_key_create(unsigned long *key, void (*gone)(void *)) { pthread_key_t k; int r = pthread_key_create(&k, gone); *key = k; return r; }
+void *d_pthread_getspecific(unsigned long key) { return pthread_getspecific(key); }
+int d_pthread_setspecific(unsigned long key, void *v) { return pthread_setspecific(key, v); }
 
 // StikDebug, if RUN_DEBUGGER is set: it answers ios/jit.c's breakpoints. What it gives runs and can't be written.
 // RUN_DEBUGGER=gone is one that was attached and isn't any more.
@@ -462,7 +489,7 @@ int main(int count, char **arguments) {
     loud = getenv("RUN_LOUD") != 0;
     path_of = arguments[1];
     attached = getenv("RUN_DEBUGGER") && strcmp(getenv("RUN_DEBUGGER"), "gone");
-    handle_with_us(SIGTRAP);
+    handle_with_us(SIGTRAP, 1);
     int fd = open(arguments[1], O_RDONLY);
     struct stat s;
     if (fd < 0 || fstat(fd, &s)) { perror(arguments[1]); return 2; }
