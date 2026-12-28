@@ -2261,7 +2261,8 @@ Two questions wait for hardware or a person:
 
 ### Clean room and licences
 
-- Whoever writes core code reads no Wine, no ReactOS and no source of Microsoft's: the [rules](../CLEANROOM.md).
+- No core code comes from Wine, ReactOS or Microsoft's source, and nobody writes Windows' functions of a part that they worked on there: the
+  [rules](../CLEANROOM.md).
 - Each function has a row that names what it was written from: [provenance](../PROVENANCE.md).
 - A person's review and a scan against Wine and ReactOS come when the project is finished. **Neither has been done.**
 - The core is AGPL-3.0 only. Engines, libraries, Mono and fonts keep [their licences](../third_party_licensing.md) and are files of their own.

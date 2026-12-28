@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 282" width="860" height="282" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
-<title>Two groups and the fence between them</title>
+<title>Two kinds of work and the fence between them</title>
 <rect width="100%" height="100%" fill="#0d1117"/>
 <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1,1 L8,5 L1,9" fill="none" stroke="#8f9bff" stroke-width="1.6"/></marker></defs>
 <rect x="8" y="8" width="362" height="98" fill="none" stroke="#8f9bff" stroke-width="1"/>
-<text x="19" y="30" font-size="14" fill="#e8eaf0" font-weight="600">Core group</text>
-<text x="19" y="50" font-size="14" fill="#9ba1af">writes the loader, the translator, the runtime and the</text>
-<text x="19" y="70" font-size="14" fill="#9ba1af">Windows API. Has not worked on Wine or</text>
-<text x="19" y="90" font-size="14" fill="#9ba1af">ReactOS, and signs that.</text>
+<text x="19" y="30" font-size="14" fill="#e8eaf0" font-weight="600">Windows’ functions</text>
+<text x="19" y="50" font-size="14" fill="#9ba1af">runtime/, signatures/, bridges/. Whoever writes</text>
+<text x="19" y="70" font-size="14" fill="#9ba1af">them signs, and leaves the parts that they worked</text>
+<text x="19" y="90" font-size="14" fill="#9ba1af">on in Wine or ReactOS to others.</text>
 <rect x="490" y="8" width="362" height="78" fill="none" stroke="#4d5361" stroke-width="1"/>
-<text x="501" y="30" font-size="14" fill="#e8eaf0" font-weight="600">Bridge group</text>
-<text x="501" y="50" font-size="14" fill="#9ba1af">ports the graphics engines, whose code faces</text>
-<text x="501" y="70" font-size="14" fill="#9ba1af">Wine. Writes no core API code.</text>
+<text x="501" y="30" font-size="14" fill="#e8eaf0" font-weight="600">Open to everyone</text>
+<text x="501" y="50" font-size="14" fill="#9ba1af">the translator, the Mac’s side, the app, tests, docs,</text>
+<text x="501" y="70" font-size="14" fill="#9ba1af">tools and the graphics engines</text>
 <polyline points="430,2 430,142" fill="none" stroke="#e8eaf0" stroke-width="1.5" stroke-dasharray="4 4"/>
-<text x="430" y="158" font-size="13" fill="#9ba1af" text-anchor="middle">only mbi.h, which is Mast’s own, crosses the fence</text>
+<text x="430" y="158" font-size="13" fill="#9ba1af" text-anchor="middle">the same sources are permitted on both sides</text>
 <rect x="8" y="176" width="416" height="98" fill="none" stroke="#4d5361" stroke-width="1"/>
 <text x="19" y="198" font-size="14" fill="#e8eaf0" font-weight="600">May be used</text>
 <circle cx="408" cy="193" r="6" fill="#8f9bff" stroke="#8f9bff" stroke-width="1.5"/>
