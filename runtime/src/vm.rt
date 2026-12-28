@@ -454,7 +454,10 @@ fn commit<S: Vm>(s: &S, at: u64, size: u64, value: u64) -> bool {
     while here < at + size {
         let mut end = here;
         while end < at + size && page(s.t(PAGES), end) & COMMITTED_PAGE == 0 { end += 4096; }
-        if end != here && !s.commit(here, end - here) { return false; }
+        if end != here {
+            if !s.commit(here, end - here) { return false; }
+            crate::k_memory::entered_working_set(s, here, end);
+        }
         s.set_p(COMMITTED, s.p(COMMITTED) + (end - here));
         here = if end == here { here + 4096 } else { end };
     }
