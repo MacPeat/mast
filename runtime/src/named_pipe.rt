@@ -63,7 +63,9 @@ const R_MOST: u64 = 32;
 const R_NEXT: u64 = 40;
 /// Another process has the pipe's socket too, by a handle that it inherited: the name isn't this one's to take away.
 const R_SHARED: u64 = 48;
-const R_SIZE: u64 = 56;
+/// It carries messages: its first instance says so for all of them.
+const R_MESSAGES: u64 = 56;
+const R_SIZE: u64 = 64;
 
 const NONE_FD: u64 = 0xFFFFFFFFFFFFFFFF;
 const INVALID_HANDLE_VALUE: u64 = 0xFFFFFFFFFFFFFFFF;
@@ -244,12 +246,16 @@ pub fn create<S: Sys>(s: &S, name: Wide, open_mode: u64, pipe_mode: u64, most: u
 /// The same with the name after `\\.\pipe\`.
 fn create_as<S: Sys>(s: &S, rest: Wide, open_mode: u64, pipe_mode: u64, most: u64, out_size: u64, in_size: u64) -> Result<u64, u64> {
     if rest.count == 0 || rest.count > 256 { return Err(ERROR_INVALID_NAME); }
-    let message = pipe_mode & 4 != 0;
-    if (pipe_mode & 2 != 0 && !message) || most == 0 || most > 255 || open_mode & 3 == 0 { return Err(87); }
+    let mut message = pipe_mode & 4 != 0;
+    if most == 0 || most > 255 || open_mode & 3 == 0 { return Err(87); }
     let host = host_name(s, rest);
     // Another instance of a pipe that this process serves.
     let mut r = s.p(NAMED_PIPES);
     while r != 0 && !same_c(peek(r + R_NAME), host) { r = peek(r + R_NEXT); }
+    // The type is the pipe's and not the instance's: a client learns it from the pipe, and both ends have to agree on whether sizes
+    // stand before the messages. A later instance that asks for another type has the pipe's, metalsharp/mast#90.
+    if r != 0 { message = peek(r + R_MESSAGES) != 0; }
+    if pipe_mode & 2 != 0 && !message { return Err(87); }
     if r != 0 {
         settle(s, r);
         // FILE_FLAG_FIRST_PIPE_INSTANCE.
@@ -268,6 +274,7 @@ fn create_as<S: Sys>(s: &S, rest: Wide, open_mode: u64, pipe_mode: u64, most: u6
         poke(r + R_SOCKET, socket);
         poke(r + R_LOCK, lock);
         poke(r + R_MOST, most);
+        poke(r + R_MESSAGES, if message { 1 } else { 0 });
         poke(r + R_NEXT, s.p(NAMED_PIPES));
         s.set_p(NAMED_PIPES, r);
     }
@@ -784,6 +791,7 @@ fn taken_over<S: Sys>(s: &S, socket: u64, access: u64, how: u64, sizes: u64, res
         poke(r + R_SOCKET, socket);
         poke(r + R_LOCK, NONE_FD);
         poke(r + R_MOST, how >> 32);
+        poke(r + R_MESSAGES, if how & MESSAGES != 0 { 1 } else { 0 });
         poke(r + R_NEXT, s.p(NAMED_PIPES));
         s.set_p(NAMED_PIPES, r);
         settle(s, r);
