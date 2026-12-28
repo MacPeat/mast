@@ -50,6 +50,8 @@ const MOST_FILE: u64 = 512 << 20;
 const MOST_STARTS: u64 = 1 << 20;
 const SERVICE: &[u8] = b"framework.mast.translations";
 const ACCOUNT: &[u8] = b"cache integrity key";
+/// Of the hosts that load a graphics runtime which a person added: they have a key and a folder of their own, see `mast_own_code`.
+const ACCOUNT_OWN: &[u8] = b"cache integrity key beside added runtimes";
 
 const O_READ: u64 = 0;
 const O_WRITE_NEW: u64 = 0x1 | 0x200 | 0x400 | 0x1000000;
@@ -102,8 +104,14 @@ const GUESS_WAITED: u64 = 32 << 20;
 const CLOSE_ALL: u64 = 0x4000;
 
 /// The key of this install for the tags, 32 bytes, from the Keychain, which gets a new one the first time.
-/// 0 if the Keychain gives none.
+/// 0 if the Keychain gives none, and also if it would have to ask a person first: the program then runs with the JIT alone.
 fn secret(s: &Mac) -> u64 {
+    let before = host::mast_keychain_quiet(1);
+    let key = secret_quietly(s);
+    host::mast_keychain_quiet(before);
+    key
+}
+fn secret_quietly(s: &Mac) -> u64 {
     // A program in a sandbox has its own, and nothing of the Keychain's.
     let own = scratch(s, 32);
     match host::mast_own_key(own) { 0 => {}, 1 => return own, _ => return 0 }
@@ -115,7 +123,7 @@ fn secret(s: &Mac) -> u64 {
         let d = host::CFDictionaryCreateMutable(0, 0, name(7), name(8));
         host::CFDictionarySetValue(d, name(0), name(1));
         host::CFDictionarySetValue(d, name(2), text(SERVICE));
-        host::CFDictionarySetValue(d, name(3), text(ACCOUNT));
+        host::CFDictionarySetValue(d, name(3), text(if host::mast_own_code() != 0 { ACCOUNT_OWN } else { ACCOUNT }));
         if data == 0 { host::CFDictionarySetValue(d, name(4), name(6)); } else { host::CFDictionarySetValue(d, name(5), data); }
         d
     };
@@ -143,24 +151,27 @@ fn secret(s: &Mac) -> u64 {
     if status == 0 { key } else { 0 }
 }
 
-/// The folder of the files, made if it isn't there. None if it can't be.
+/// The folder of the files, made if it isn't there. None if it can't be. A file whose tag is wrong is removed, so who has another key
+/// has another folder too.
 fn folder(s: &Mac) -> Option<u64> {
-    let other = host::getenv(words(s, b"MAST_TRANSLATIONS"));
-    if other != 0 && peek8(other) != 0 {
-        host::mkdir(other, 0x1ED);
-        let fd = host::open(other, O_FOLDER, 0) & 0xFFFFFFFF;
-        return if fd == 0xFFFFFFFF { None } else { Some(fd) };
-    }
-    let home = host::getenv(words(s, b"HOME"));
-    if home == 0 { return None; }
     let mut b = Buffer::new(s);
-    b.bytes(home, crate::launch::length(home));
-    b.text(b"/Library/Caches");
+    let other = host::getenv(words(s, b"MAST_TRANSLATIONS"));
+    if other != 0 && peek8(other) != 0 { b.bytes(other, crate::launch::length(other)); }
+    else {
+        let home = host::getenv(words(s, b"HOME"));
+        if home == 0 { return None; }
+        b.bytes(home, crate::launch::length(home));
+        b.text(b"/Library/Caches");
+        host::mkdir(b.ended(), 0x1ED);
+        b.text(b"/Mast");
+        host::mkdir(b.ended(), 0x1ED);
+        b.text(b"/Translations");
+    }
     host::mkdir(b.ended(), 0x1ED);
-    b.text(b"/Mast");
-    host::mkdir(b.ended(), 0x1ED);
-    b.text(b"/Translations");
-    host::mkdir(b.ended(), 0x1ED);
+    if host::mast_own_code() != 0 {
+        b.text(b"/Own");
+        host::mkdir(b.ended(), 0x1ED);
+    }
     let fd = host::open(b.ended(), O_FOLDER, 0) & 0xFFFFFFFF;
     if fd == 0xFFFFFFFF { None } else { Some(fd) }
 }

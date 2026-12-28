@@ -150,3 +150,32 @@ uint64_t mast_counter_scale(void) {
 
 // The processor that this thread runs on now.
 uint64_t mast_cpu_number(uint64_t to) { size_t n = 0; int r = pthread_cpu_number_np(&n); *(uint64_t *)to = r ? 0 : n; return (uint64_t)r; }
+
+// A thread gives way to others: Sleep(0), SwitchToThread and the runtime's own short waits. sched_yield won't do: it takes the thread's
+// priority away for up to 10 ms as soon as anything else could run. swtch lets others of its priority run and comes back.
+// Programs wait by calling it over and over, which would keep a processor busy, and would never let a thread of lower priority run that
+// has what they wait for. So a thread that does nothing else for 160 us rests now and then: for a sixteenth of the time that it has waited,
+// 50 us at most, and then it looks for a quarter of that. A wait gets longer by little, and a thread that has work in between never rests.
+void mast_yield(void) {
+    static _Thread_local uint64_t last, since, next;
+    static uint64_t us;
+    uint64_t unit = __atomic_load_n(&us, __ATOMIC_RELAXED);
+    if (!unit) {
+        mach_timebase_info_data_t base;
+        if (mach_timebase_info(&base) || !base.numer) { swtch(); return; }
+        unit = 1000ull * base.denom / base.numer;
+        __atomic_store_n(&us, unit = unit ? unit : 1, __ATOMIC_RELAXED);
+    }
+    uint64_t now = mach_absolute_time();
+    if (now - last > 2 * unit) since = next = now;
+    uint64_t rest = (now - since) / 16;
+    if (rest > 50 * unit) rest = 50 * unit;
+    if (rest >= 10 * unit && now >= next) {
+        mach_wait_until(now + rest);
+        last = mach_absolute_time();
+        next = last + rest / 4;
+    } else {
+        swtch();
+        last = mach_absolute_time();
+    }
+}

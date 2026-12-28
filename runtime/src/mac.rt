@@ -702,7 +702,7 @@ impl Threads for Mac {
     fn pack(&self, from: u64, size: u64, to: u64, room: u64) -> u64 { host::mast_pack(from, size, to, room) }
     fn give_way(&self) {
         host::mast_runtime_unlock();
-        host::sched_yield();
+        host::mast_yield();
         host::mast_runtime_lock();
     }
     fn new_thread(&self) -> u64 {
@@ -1077,7 +1077,7 @@ impl Children for Mac {
                 let holder = peek(word);
                 if holder != 0 && host::kill(holder, 0) & 0xFFFFFFFF != 0 && number() == 3 && host::mast_steal_lock(word, holder, me) != 0 { return true; }
             }
-            host::sched_yield();
+            host::mast_yield();
         }
     }
     fn unlock_word(&self, word: u64) { host::mast_unlock(word); }

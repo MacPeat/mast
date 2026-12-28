@@ -17,6 +17,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <mach-o/dyld.h>
 #include <netinet/in.h>
 #include <sandbox.h>
 #include <stdio.h>
@@ -270,6 +271,20 @@ static int unsigned_build(void) {
     int found = (flags & kSecCodeSignatureAdhoc) != 0;
     known = found + 1;
     return found;
+}
+// Whether this is one of the hosts that load a graphics runtime which somebody else made, see host/build.sh. macOS knows them as another
+// program, so what the other hosts put into the Keychain isn't theirs to read, and what they load has no business with it either.
+int64_t mast_own_code(void) {
+    char path[PATH_MAX];
+    uint32_t size = sizeof path;
+    return !_NSGetExecutablePath(path, &size) && strstr(path, "/mast-host-own") != NULL;
+}
+// While `on`, the Keychain refuses what it would ask a person about: a program that starts can't wait for that. Gives what was before.
+int64_t mast_keychain_quiet(int64_t on) {
+    Boolean asks = true;
+    SecKeychainGetUserInteractionAllowed(&asks);
+    SecKeychainSetUserInteractionAllowed(!on);
+    return !asks;
 }
 // The key for the tags of translated code: 0 if the Keychain's counts, 1 if it is in `key` now, or -1. In the sandbox it is a file of
 // the container, and for a build that nobody signed one of the user's that only they can read. Several processes may make it at once:

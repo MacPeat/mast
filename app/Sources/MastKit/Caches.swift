@@ -182,8 +182,10 @@ public struct ShaderCaches: Sendable {
     static func isTranslation(_ name: String) -> Bool { name.wholeMatch(of: /[0-9a-f]{64}-v\d{1,20}([-.].*)?/) != nil }
 
     private var translationFiles: [URL] {
-        guard Self.type(places.translations) == S_IFDIR else { return [] }
-        return Files.names(in: places.translations).filter(Self.isTranslation).map { places.translations.appending(path: $0) }.filter { Self.type($0) == S_IFREG }
+        // Programs with a graphics runtime that a person added have a folder of their own in it.
+        [places.translations, places.translations.appending(path: "Own")].filter { Self.type($0) == S_IFDIR }.flatMap { folder in
+            Files.names(in: folder).filter(Self.isTranslation).map { folder.appending(path: $0) }.filter { Self.type($0) == S_IFREG }
+        }
     }
     public func translationsSize() -> Int64 { translationFiles.reduce(0) { $0 + Self.size($1) } }
 

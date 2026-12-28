@@ -995,7 +995,8 @@ u64 tape_sleep_on(u64 at, u64 units) {
     return mast_tape == TAPE_PLAYS ? 0 : mast_sleep_on(at, units);
 }
 u64 tape_wake(u64 at) { if (mast_tape != TAPE_PLAYS) mast_wake(at); return 0; }
-u64 tape_sched_yield(void) { return mast_tape == TAPE_PLAYS ? 0 : (u64)sched_yield(); }
+extern void mast_yield(void);
+u64 tape_yield(void) { if (mast_tape != TAPE_PLAYS) mast_yield(); return 0; }
 u64 tape_nanosleep(u64 a, u64 b) {
     if (off()) return (u64)nanosleep(P(a), P(b));
     u64 r = ANSWER32(T_NANOSLEEP, 0, 0, nanosleep(P(a), P(b)));

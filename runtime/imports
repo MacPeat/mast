@@ -152,6 +152,8 @@ mast_cannot_start runtime::host::mast_cannot_start ii>i
 mast_trace_held runtime::host::mast_trace_held i>i
 tape_confine runtime::host::mast_confine iiii>i
 mast_own_key runtime::host::mast_own_key i>i
+mast_keychain_quiet runtime::host::mast_keychain_quiet i>i
+mast_own_code runtime::host::mast_own_code >i
 tape_offline runtime::host::mast_offline >i
 tape_interfaces runtime::host::mast_interfaces i>i
 mast_trace_to runtime::host::mast_trace_to ii>i
@@ -199,7 +201,7 @@ x86_trim runtime::host::x86_trim i>i
 x86_cache runtime::host::x86_cache i>i
 tape_sleep_on runtime::host::mast_sleep_on ii>i
 tape_wake runtime::host::mast_wake i>i
-tape_sched_yield runtime::host::sched_yield >i
+tape_yield runtime::host::mast_yield >i
 mast_runtime_lock runtime::host::mast_runtime_lock >i
 mast_runtime_unlock runtime::host::mast_runtime_unlock >i
 tape_start_thread runtime::host::mast_start_thread i>i
