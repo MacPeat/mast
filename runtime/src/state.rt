@@ -552,7 +552,9 @@ pub const WEB_LIST: u64 = 0x918;
 pub const EC_MAP: u64 = 0x920;
 /// Where calls return to in the thunk that the runtime has for functions without one of their own.
 pub const EC_THUNK: u64 = 0x928;
-pub const PROCESS_SIZE: u64 = 0x930;
+/// Pages added to the working set since the last query, see `k_memory`.
+pub const WORKING_WATCH: u64 = 0x930;
+pub const PROCESS_SIZE: u64 = 0x938;
 
 /// Memory of the host's: plain loads and stores, at any alignment.
 pub fn peek8(at: u64) -> u64 { unsafe { load(at as usize as *const u8) as u64 } }

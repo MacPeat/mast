@@ -24,19 +24,25 @@
 #include <sys/sysctl.h>
 #include <sys/ucontext.h>
 #include <unistd.h>
+#include "held.h"
 #include "jit.h"
+#include "shared.h"
 
 extern int csops(pid_t pid, unsigned what, void *to, size_t size);
 extern void sys_icache_invalidate(void *at, size_t size);
 
-// The debugger writes every page of it, so all of it counts as the app's memory from the start: a program that fills it goes on,
-// by dropping its oldest code.
-enum { SIZE = 64 << 20, ASIDE = 1 << 20 };
-// Where the code runs, and how far from there it is written.
+// The debugger writes every page of it, so all of it counts as the app's memory from the start: a program that fills its part goes
+// on, by dropping its oldest code. The memory comes once for the app, and a program has a part of it until it ends: half of what is
+// free side by side. So the first has 64 MB, those that it starts have 32, 16, 8 and 8, and more than these are interpreted.
+enum { SIZE = 128 << 20, UNIT = 8 << 20, UNITS = SIZE / UNIT, ASIDE = 1 << 20 };
+// The app's: where all of the code runs, how far from there it is written, and the parts.
 static uint64_t code, other;
-// What is aside, at the end: accesses across 16 bytes, 4 words each.
-static _Atomic uint64_t aside;
+static uint8_t owners[UNITS]; // the number of a copy of Mast's and 1
+// What is aside, at the end of each part: accesses across 16 bytes, 4 words each.
+static struct { uint64_t end; _Atomic uint64_t aside; } parts[MAST_COPIES];
 static _Atomic unsigned crossings;
+// This copy's part, for its translator.
+static uint64_t own, own_size, across;
 static int answer = -1;
 
 int mast_ios_debugged(void) {
@@ -44,9 +50,45 @@ int mast_ios_debugged(void) {
     return !csops(getpid(), 0, &flags, sizeof flags) && flags & 0x10000000; // CS_DEBUGGED
 }
 unsigned mast_ios_crossings(void) { return crossings; }
-unsigned mast_ios_code_budget(void) { return (SIZE - ASIDE) >> 20; }
 
-static uint64_t writable(uint64_t at) { return code && at - code < SIZE ? at + other : at; }
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+uint64_t mast_ios_code_part(int copy, uint64_t *at, uint64_t *distance) {
+    int most = 0, first = 0;
+    mast_ios_busy();
+    pthread_mutex_lock(&lock);
+    for (int i = 0, n = 0; code && i < UNITS; i++) {
+        n = owners[i] ? 0 : n + 1;
+        if (n > most) { most = n; first = i + 1 - n; }
+    }
+    int units = (most + 1) / 2;
+    for (int i = 0; i < units; i++) owners[first + i] = (uint8_t)(copy + 1);
+    if (units) {
+        *at = code + (uint64_t)first * UNIT;
+        *distance = other;
+        parts[copy].end = *at + (uint64_t)units * UNIT;
+        parts[copy].aside = parts[copy].end - ASIDE;
+    }
+    pthread_mutex_unlock(&lock);
+    mast_ios_free_to_stop();
+    return (uint64_t)units * UNIT;
+}
+void mast_ios_code_back(int copy) {
+    mast_ios_busy();
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < UNITS; i++) if (owners[i] == copy + 1) owners[i] = 0;
+    pthread_mutex_unlock(&lock);
+    mast_ios_free_to_stop();
+}
+unsigned mast_ios_take_code(void) {
+    own_size = mast_ios_shared->code(mast_ios_copy, &own, &across);
+    return own_size ? (unsigned)((own_size - ASIDE) >> 20) : 0;
+}
+void mast_ios_leave_code(void) {
+    own_size = 0;
+    mast_ios_shared->code_back(mast_ios_copy);
+}
+
+static uint64_t writable(uint64_t at) { return at - own < own_size ? at + across : at; }
 
 // What order.py has in the translator's own places.
 void mast_ios_code_word(uint64_t at, uint64_t word) { __atomic_store_n((uint32_t *)writable(at), (uint32_t)word, __ATOMIC_RELAXED); }
@@ -78,7 +120,8 @@ uint64_t mast_ios_folded(uint64_t word) {
     return summed(word) || (scaled(word) && offset(word) > 255) || (unscaled(word) && word >> 20 & 1) ? 0 : word;
 }
 
-// The processor's fault at one of those across 16 bytes.
+// The processor's fault at one of those across 16 bytes, in the code of any program.
+static void put(uint64_t at, uint32_t word) { __atomic_store_n((uint32_t *)(at + other), word, __ATOMIC_RELAXED); }
 static struct sigaction before;
 static void crossing(int number, siginfo_t *about, void *context) {
     uint64_t pc = ((ucontext_t *)context)->uc_mcontext->__ss.__pc;
@@ -92,15 +135,16 @@ static void crossing(int number, siginfo_t *about, void *context) {
         else if ((word & 0xFC000000) == 0x14000000) return;
         if (plain) {
             int store = !(plain & 0x00C00000);
-            uint64_t to = atomic_fetch_add(&aside, 16);
-            if (to + 16 <= code + SIZE) {
-                mast_ios_code_word(to, store ? 0xD5033BBF : plain);     // dmb ish
-                mast_ios_code_word(to + 4, store ? plain : 0xD50339BF); // dmb ishld
-                mast_ios_code_word(to + 8, 0x14000000 | ((pc + 4 - (to + 8)) >> 2 & 0x3FFFFFF));
+            int owner = owners[(pc - code) / UNIT] - 1;
+            uint64_t to = owner < 0 ? 0 : atomic_fetch_add(&parts[owner].aside, 16);
+            if (to && to + 16 <= parts[owner].end) {
+                put(to, store ? 0xD5033BBF : plain);     // dmb ish
+                put(to + 4, store ? plain : 0xD50339BF); // dmb ishld
+                put(to + 8, 0x14000000 | ((pc + 4 - (to + 8)) >> 2 & 0x3FFFFFF));
                 sys_icache_invalidate((void *)to, 12);
-                mast_ios_code_word(pc, 0x14000000 | ((to - pc) >> 2 & 0x3FFFFFF));
+                put(pc, 0x14000000 | ((to - pc) >> 2 & 0x3FFFFFF));
                 atomic_fetch_add(&crossings, 1);
-            } else mast_ios_code_word(pc, plain);
+            } else put(pc, plain);
             sys_icache_invalidate((void *)pc, 4);
             return;
         }
@@ -145,8 +189,8 @@ static int get(void) {
     if (memcmp((void *)place, test, sizeof test) || ((int (*)(void))place)() != 42) return 4;
     ours = (struct sigaction){.sa_sigaction = crossing, .sa_flags = SA_SIGINFO | SA_RESTART};
     sigaction(SIGBUS, &ours, &before);
-    code = place;
     other = second - place;
+    code = place;
     return 0;
 }
 int mast_ios_get_jit(void) {
@@ -157,9 +201,7 @@ int mast_ios_get_jit(void) {
 
 // In the place of cpu/host.s's, see there.
 void *x86_host_jit_memory(uint64_t size) {
-    if (!code || size > SIZE - ASIDE) return MAP_FAILED;
-    aside = code + SIZE - ASIDE;
-    return (void *)code;
+    return size + ASIDE > own_size ? MAP_FAILED : (void *)own;
 }
 void x86_host_writable(uint64_t on) {}
 void x86_host_flush(void *at, size_t size) { sys_icache_invalidate(at, size); }

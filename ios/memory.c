@@ -10,6 +10,8 @@
 // The runtime's mmap, mprotect, mincore and msync come here by the names mast_ios_*. This is for 64-bit programs: a 32-bit one has all
 // its memory below 4 GB, and gets no place here yet.
 
+#include "ios/held.h"
+
 #include <errno.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -29,7 +31,7 @@
 // KUSER_SHARED_DATA.
 enum { PROGRAMS = 4, ALLOCATIONS = 6, LIBRARIES = 8, OWN_PROGRAMS = 10, SHARED = 14 };
 static uint64_t places[SHARED + 1];
-// All that is the guest's: one block, and the usual place of programs if that was free.
+// All that is the guest's: one block, and the usual place of programs if that was free, which it is for one copy of Mast's.
 static uint64_t block, block_size, image;
 // For each of the host's pages of the block and of the image's place: whether it is in use, and by a file.
 enum { NONE, OWN, FILE_BACKED };
@@ -45,8 +47,9 @@ static uint64_t take(uint64_t at, uint64_t size) {
 // thread's stack says it, as the tests may run where there are 47.
 extern uint64_t x86_address_bits;
 
-// The runtime asks once, before the program is there. 0 if iOS has no room, not even 2 GB.
+// The runtime asks once for each program, before that is there. 0 if iOS has no room, not even 2 GB.
 uint64_t mast_own_places(void) {
+    x86_address_bits = (uint64_t)__builtin_frame_address(0) >> 39 ? 47 : 39;
     if (places[SHARED]) return (uint64_t)places;
     for (block_size = 32 * GB; block_size >= 2 * GB; block_size /= 2) if ((block = take(0, block_size))) break;
     if (!block) return 0;
@@ -56,7 +59,6 @@ uint64_t mast_own_places(void) {
     used = calloc((block_size + IMAGE_SIZE) / HOST_PAGE, 1);
     void *shared = mmap(0, HOST_PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (!used || shared == MAP_FAILED) return 0;
-    x86_address_bits = (uint64_t)__builtin_frame_address(0) >> 39 ? 47 : 39;
     uint64_t low = (block + 0xFFFF) & ~0xFFFFull, high = (block + block_size) & ~0xFFFFull;
     places[PROGRAMS] = image ? image : low;
     places[PROGRAMS + 1] = places[PROGRAMS] + IMAGE_SIZE;
@@ -115,12 +117,18 @@ static int empty(uint64_t at) {
 
 void *mast_ios_mmap(void *address, size_t size, int protection, int flags, int file, off_t offset) {
     uint64_t start = (uint64_t)address, end = start + size;
-    if (!(flags & MAP_FIXED) || !use(start)) return mmap(address, size, protection, flags, file, offset);
+    if (!(flags & MAP_FIXED) || !use(start)) {
+        mast_ios_busy();
+        void *p = mmap(address, size, protection, flags, mast_ios_real(file), offset);
+        if (p != MAP_FAILED && !(flags & MAP_FIXED)) mast_ios_keep_map(p, size);
+        mast_ios_free_to_stop();
+        return p;
+    }
     if (!use(end - 1)) { errno = ENOMEM; return MAP_FAILED; }
     if (!(flags & MAP_ANON)) {
         // A view of a file begins at a multiple of 64 KB, in memory and in the file, and shares no page with others.
         if ((start | (uint64_t)offset) & (HOST_PAGE - 1)) { errno = EINVAL; return MAP_FAILED; }
-        void *p = mmap(address, size, protection, flags, file, offset);
+        void *p = mmap(address, size, protection, flags, mast_ios_real(file), offset);
         if (p != MAP_FAILED) for (uint64_t at = start; at < end; at += HOST_PAGE) *use(at) = FILE_BACKED;
         return p;
     }
@@ -141,12 +149,22 @@ int mast_ios_msync(void *address, size_t size, int flags) {
     return msync((void *)at, (uint64_t)address + size - at, flags);
 }
 
+// A program has ended: the next one finds the places as this one did, with nothing in them.
+static _Atomic uint64_t written, moved; // of the clocks, below
+void mast_ios_empty_guest(void) {
+    const int how = MAP_PRIVATE | MAP_ANON | MAP_NORESERVE | MAP_FIXED;
+    if (block) mmap((void *)block, block_size, PROT_NONE, how, -1, 0);
+    if (image) mmap((void *)image, IMAGE_SIZE, PROT_NONE, how, -1, 0);
+    if (used) memset(used, NONE, (block_size + IMAGE_SIZE) / HOST_PAGE);
+    if (places[SHARED]) memset((void *)places[SHARED], 0, HOST_PAGE);
+    written = moved = 0;
+}
+
 // The interpreter is about to read the page of the clocks: how far it lies from where the program sees it. As in host/tape.c, the
 // runtime fills it the first time that a program looks, and from then on only the times are written, for which nobody waits.
 extern uint64_t mast_clock_page(uint64_t state, uint64_t page), mast_runtime_lock(void), mast_runtime_unlock(void);
 extern void mast_write_clocks(uint64_t page);
 uint64_t x86_host_clock_page(uint64_t state, uint64_t page) {
-    static _Atomic uint64_t written, moved;
     uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW), last = atomic_load_explicit(&written, memory_order_acquire);
     uint64_t by = atomic_load_explicit(&moved, memory_order_relaxed);
     if (last) {
@@ -164,7 +182,7 @@ uint64_t x86_host_clock_page(uint64_t state, uint64_t page) {
 
 // The rest is in the place of cpu/host.s's functions of these names, see there. The table of plain pages can't lie where all behind
 // it faults, as on the Mac: it is anywhere, and x86_host_ends says so.
-void *x86_host_table(uint64_t size) { return mmap(0, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0); }
+void *x86_host_table(uint64_t size) { return mast_ios_mmap(0, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0); }
 uint64_t x86_host_ends(void) { return 0; }
 // Zeros in the place of what is there, which goes back to iOS where that is whole pages of the host's. The memory of translated
 // code, see ios/jit.c, comes but once, so it stays as it is.

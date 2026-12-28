@@ -62,7 +62,11 @@ const Q_OVERLAPPED: u64 = 24;
 const Q_ROUTINE: u64 = 32;
 const Q_REQUESTER: u64 = 40;
 const Q_FULL: u64 = 48;
-const Q_SIZE: u64 = 56;
+/// Of NtNotifyChangeDirectoryFile: Q_OVERLAPPED is the IO_STATUS_BLOCK, and the event and context come separately.
+const Q_NATIVE: u64 = 56;
+const Q_EVENT: u64 = 64;
+const Q_CONTEXT: u64 = 72;
+const Q_SIZE: u64 = 80;
 
 const NAME_ROOM: u64 = 4096;
 const INVALID_HANDLE_VALUE: u64 = 0xFFFFFFFFFFFFFFFF;
@@ -167,7 +171,9 @@ fn facts<S: Sys>(s: &S, o: u64, name: u64, size: u64, p: u64) {
 
 fn ended<S: Sys>(s: &S, o: u64, q: u64, status: u64, n: u64) {
     let overlapped = peek(q + Q_OVERLAPPED);
-    if peek(q + Q_ROUTINE) != 0 {
+    if peek(q + Q_NATIVE) != 0 {
+        let _ = crate::nt::io_ended(s, o, peek(q + Q_EVENT), peek(q + Q_ROUTINE), peek(q + Q_REQUESTER), peek(q + Q_CONTEXT), overlapped, status, n);
+    } else if peek(q + Q_ROUTINE) != 0 {
         // The event's place is the program's own then.
         let _ = layout::set_result(s, overlapped, status, n);
         crate::sync::queue_apc(s, peek(q + Q_REQUESTER), peek(q + Q_ROUTINE), if status == SUCCESS { 0 } else { win32(status) }, n, overlapped);
@@ -251,23 +257,44 @@ pub fn ReadDirectoryChangesW<S: Sys>(s: &S, h: u64, to: u64, size: u64, subtree:
     asked(s, h, to, size, subtree, filter, got, overlapped, routine, false)
 }
 pub fn asked<S: Sys>(s: &S, h: u64, to: u64, size: u64, subtree: u64, filter: u64, got: u64, overlapped: u64, routine: u64, full: bool) -> Answer {
-    let o = match file_of(s, h) { Ok(o) => o, Err(e) => return refuse(s, e) };
+    match request(s, h, to, size, subtree, filter, got, overlapped, routine, full, None)? {
+        SUCCESS | PENDING => Ok(1), e => refuse(s, e),
+    }
+}
+
+/// The same changes as ReadDirectoryChangesW, with the same limits on the filters.
+pub fn NtNotifyChangeDirectoryFile<S: Sys>(s: &S, h: u64, event: u64, routine: u64, context: u64, io: u64, to: u64, size: u64, filter: u64, subtree: u64) -> Answer {
+    request(s, h, to, size, subtree & 0xFF, filter, 0, io, routine, false, Some((event, context)))
+}
+
+fn request<S: Sys>(s: &S, h: u64, to: u64, size: u64, subtree: u64, filter: u64, got: u64, overlapped: u64, routine: u64, full: bool, native: Option<(u64, u64)>) -> Answer {
+    let o = match file_of(s, h) { Ok(o) => o, Err(e) => return Ok(e) };
     let (size, filter) = (size & 0xFFFFFFFF, filter & 0xFFFFFFFF);
-    if peek(o + file::STATE) & file::IS_FOLDER == 0 || peek(o + file::DEVICE) != 0 || filter == 0 || filter & !0x17F != 0 { return fail(s, ERROR_BAD_PARAMETER); }
-    if peek(o + file::ACCESS) & file::READ_DATA == 0 { return refuse(s, ACCESS_DENIED); }
+    if peek(o + file::STATE) & file::IS_FOLDER == 0 || peek(o + file::DEVICE) != 0 || filter == 0 || filter & !0x17F != 0 { return Ok(INVALID_PARAMETER); }
+    if peek(o + file::ACCESS) & file::READ_DATA == 0 { return Ok(ACCESS_DENIED); }
     // ERROR_NOACCESS: the buffer has to lie on a multiple of 4.
-    if to & 3 != 0 || s.span(to, size, WRITE).is_err() { return fail(s, 998); }
-    s.want32(got, 0)?;
-    if overlapped != 0 { layout::set_result(s, overlapped, PENDING, 0)?; }
+    if to & 3 != 0 || s.span(to, size, WRITE).is_err() { return Ok(ACCESS_VIOLATION); }
+    let wait = if let Some((event, _)) = native {
+        s.span(overlapped, 2 * s.word(overlapped), WRITE)?;
+        if event != 0 {
+            let status = crate::nt::set_event(s, event, 0, 0)?;
+            if status != SUCCESS { return Ok(status); }
+        }
+        peek(o + file::STATE) & file::OVERLAPPED == 0
+    } else {
+        s.want32(got, 0)?;
+        if overlapped != 0 { layout::set_result(s, overlapped, PENDING, 0)?; }
+        overlapped == 0
+    };
     let mut r = peek(o + WATCHED);
     if r == 0 {
         r = begin(s, peek(o + file::DRIVE), peek(o + file::PATH), subtree, filter);
         // ERROR_INVALID_FUNCTION: what is said where a volume can't do it.
-        if r == 0 { return fail(s, 1); }
+        if r == 0 { return Ok(INVALID_DEVICE_REQUEST); }
         // Another thread may have begun meanwhile.
         if peek(o + WATCHED) != 0 { leave(s, r); r = peek(o + WATCHED); } else { poke(r + R_OBJECT, o); poke(o + WATCHED, r); }
     }
-    if overlapped == 0 {
+    if wait {
         poke(r + R_USERS, peek(r + R_USERS) + 1);
         let mut ticket = 0u64;
         let result = loop {
@@ -276,10 +303,15 @@ pub fn asked<S: Sys>(s: &S, h: u64, to: u64, size: u64, subtree: u64, filter: u6
             ticket = s.changes(WAIT, peek(r + R_HOST), ticket, 0, 0, 0);
         };
         leave(s, r);
-        return match result? { Some(n) => { s.want32(got, n)?; Ok(1) } None => refuse(s, CANCELLED) };
+        let Some(n) = result? else { return Ok(CANCELLED); };
+        if let Some((event, context)) = native { return crate::nt::io_done(s, o, event, routine, context, overlapped, SUCCESS, n); }
+        s.want32(got, n)?;
+        return Ok(SUCCESS);
     }
-    if !works(s, r) { return refuse(s, NO_MEMORY); }
-    if routine == 0 {
+    if !works(s, r) { return Ok(NO_MEMORY); }
+    if let Some((event, _)) = native {
+        if event == 0 { crate::object::file_busy(o); }
+    } else if routine == 0 {
         let event = layout::event(s, overlapped)? & !1;
         if event != 0 { crate::nt::set_event(s, event, 0, 0)?; } else { crate::object::file_busy(o); }
     }
@@ -290,12 +322,17 @@ pub fn asked<S: Sys>(s: &S, h: u64, to: u64, size: u64, subtree: u64, filter: u6
     poke(q + Q_ROUTINE, routine);
     poke(q + Q_REQUESTER, s.thread());
     poke(q + Q_FULL, if full { 1 } else { 0 });
+    if let Some((event, context)) = native {
+        poke(q + Q_NATIVE, 1);
+        poke(q + Q_EVENT, event);
+        poke(q + Q_CONTEXT, context);
+    }
     let mut link = r + R_REQUESTS;
     while peek(link) != 0 { link = peek(link) + Q_NEXT; }
     poke(link, q);
     // There may be changes already.
     s.changes(WAKE, peek(r + R_HOST), 0, 0, 0, 0);
-    Ok(1)
+    Ok(PENDING)
 }
 
 /// FindFirstChangeNotification: an event of the program's, which is set at the first change.

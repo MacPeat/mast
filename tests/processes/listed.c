@@ -51,6 +51,14 @@ int main(int argc, char **argv) {
     CHECK(EnumProcesses(all, sizeof all, &size));
     for (DWORD i = 0; i < size / 4; i++) if (all[i]) { CHECK(file_of(all[i], text, sizeof text, &f) == 0); seen += all[i] == child.dwProcessId || all[i] == GetCurrentProcessId(); }
     CHECK(seen == 2);
+    // A snapshot gives back the file it opened for the child. There are fewer descriptors than snapshots.
+    for (int n = 0; n < 512; n++) {
+        DWORD i = 0;
+        CHECK(EnumProcesses(all, sizeof all, &size));
+        while (i < size / 4 && all[i] != child.dwProcessId) i++;
+        CHECK(i < size / 4);
+        if (i == size / 4) break;
+    }
     HMODULE list[200];
     CHECK(EnumProcessModulesEx(GetCurrentProcess(), list, sizeof list, &size, LIST_MODULES_ALL) && size >= 3 * sizeof *list && list[0] == GetModuleHandleA(NULL));
     SetLastError(0);

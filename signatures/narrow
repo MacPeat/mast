@@ -30,6 +30,7 @@ NtCreateNamedPipeFile status(out:handle,u32,in:OBJECT_ATTRIBUTES,out:IO_STATUS_B
 NtReadFile = shared
 NtWriteFile = shared
 NtQueryDirectoryFile = shared
+NtNotifyChangeDirectoryFile = shared
 NtDeviceIoControlFile = shared
 NtFsControlFile = shared
 NtFlushBuffersFile status(handle,out:IO_STATUS_BLOCK)
@@ -39,6 +40,8 @@ NtSetInformationFile = shared
 NtQueryVolumeInformationFile status(handle,out:IO_STATUS_BLOCK,ptr,u32,u32)
 NtAllocateVirtualMemory status(handle,io:ptr,size,io:size,u32,u32)
 NtFreeVirtualMemory status(handle,io:ptr,io:size,u32)
+NtGetWriteWatch status(handle,u32,ptr,size,out:ptr*@5,io:size,ptr)
+NtResetWriteWatch status(handle,ptr,size)
 NtProtectVirtualMemory status(handle,io:ptr,io:size,u32,ptr)
 NtQueryVirtualMemory status(handle,ptr,u32,ptr,size,out:size)
 NtQueryVirtualMemory = shared

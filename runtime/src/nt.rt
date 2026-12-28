@@ -100,7 +100,7 @@ fn offset_of<S: Sys>(s: &S, at: u64) -> Result<Option<u64>, Fault> { if at == 0 
 /// What ends an NtReadFile or NtWriteFile: the IO_STATUS_BLOCK, the event, the packet for the file's completion port
 /// with `context` as its OVERLAPPED, and the APC `routine(context, io, 0)`. A failure at once does none but the
 /// first, as on Windows.
-fn io_done<S: Sys>(s: &S, o: u64, event: u64, routine: u64, context: u64, io: u64, status: u64, n: u64) -> Answer {
+pub fn io_done<S: Sys>(s: &S, o: u64, event: u64, routine: u64, context: u64, io: u64, status: u64, n: u64) -> Answer {
     let r = io_status(s, io, status, n)?;
     if status == SUCCESS || status == END_OF_FILE || status == BUFFER_OVERFLOW {
         crate::port::finished(s, o, context, status, n, 0);
@@ -454,6 +454,8 @@ pub fn NtQueryVirtualMemory<S: Sys>(s: &S, handle: u64, at: u64, class: u64, to:
     let p = match door::process(s, handle) { Ok(p) => p, Err(e) => return Ok(e) };
     // MemoryRegionInformation, which QueryVirtualMemoryInformation gives too.
     if class & 0xFFFFFFFF == 3 { return region_information(s, p, at, to, size, got); }
+    // MemoryWorkingSetExInformation. The addresses are in the array itself.
+    if class & 0xFFFFFFFF == 4 && p == 0 { return crate::k_memory::working_set_ex(s, to, size, got); }
     // MemoryMappedFilenameInformation, a UNICODE_STRING and its text, which GetMappedFileName gives too. Partial: only of this process's images.
     if class & 0xFFFFFFFF == 2 && p == 0 {
         let Some(m) = module::containing(s, at) else { return Ok(INVALID_ADDRESS); };
@@ -939,6 +941,7 @@ pub fn NtQueryInformationProcess<S: Sys>(s: &S, handle: u64, class: u64, to: u64
         }
         // ProcessDebugPort: all bits with a debugger.
         7 => word(&mut b, if crate::debug::on(s) { 0xFFFFFFFFFFFFFFFF } else { 0 }),
+        15 | 42 => return crate::k_memory::working_set_changes(s, to, size & 0xFFFFFFFF, got, class == 42),
         // The PEB of a 32-bit program under 64-bit Windows, or 0.
         26 => word(&mut b, if s.narrow() { crate::narrow_process::peb(s) } else { 0 }),
         // ProcessDebugObjectHandle: no handle, how long one is, and STATUS_PORT_NOT_SET.
@@ -989,7 +992,7 @@ pub fn NtQueryInformationThread<S: Sys>(s: &S, handle: u64, class: u64, to: u64,
             b.u32(8);
             b.u32(8);
         }
-        9 => word(&mut b, if crate::far::is(o) { crate::far::start(s, o) } else { crate::threads::start_of(s, t) }),
+        9 => word(&mut b, if crate::far::is(o) { crate::far::start(s, o) } else { crate::threads::entry(s, o) }),
         12 => b.u32(1),
         // ThreadIsIoPending, as GetThreadIOPendingFlag has it.
         16 => b.u32(0),
@@ -1010,6 +1013,7 @@ pub fn NtQuerySystemInformation<S: Sys>(s: &S, class: u64, to: u64, size: u64, g
     if misplaced(s, to, size, got)? { return Ok(DATATYPE_MISALIGNMENT); }
     if class == 76 { return crate::machine::information(s, to, size, got); }
     if class == 5 { return crate::peers::system_processes(s, to, size, got); }
+    if class == 16 { return crate::nt_more::system_handles(s, to, size, got); }
     if class == 88 { return crate::peers::file_of_process(s, to, size, got); }
     let mut b = Buffer::new(s);
     let small = s.small(to);

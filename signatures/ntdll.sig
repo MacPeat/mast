@@ -13,6 +13,9 @@ NtWriteFile                 status(handle,handle,ptr,ptr,ptr,ptr,u32,ptr,ptr) im
 NtQueryInformationFile      status(handle,ptr,ptr,u32,u32) partial
 NtSetInformationFile        status(handle,ptr,ptr,u32,u32) partial
 NtQueryDirectoryFile        status(handle,handle,ptr,ptr,ptr,ptr,u32,u32,u32,ptr,u32) partial
+module changes
+NtNotifyChangeDirectoryFile status(handle,handle,ptr,ptr,ptr,ptr,u32,u32,u8) partial
+module nt ntifs
 NtFlushBuffersFile          status(handle,ptr) implemented
 NtCancelIoFileEx            status(handle,ptr,ptr) implemented https://learn.microsoft.com/en-us/windows/win32/devnotes/nt-cancel-io-file-ex
 NtQueryVolumeInformationFile status(handle,ptr,ptr,u32,u32) implemented
@@ -20,6 +23,10 @@ NtDeviceIoControlFile       status(handle,handle,ptr,ptr,ptr,u32,ptr,u32,ptr,u32
 NtFsControlFile             status(handle,handle,ptr,ptr,ptr,u32,ptr,u32,ptr,u32) partial
 NtAllocateVirtualMemory     status(handle,ptr,u64,ptr,u32,u32) implemented
 NtFreeVirtualMemory         status(handle,ptr,ptr,u32) implemented
+module k_memory
+NtGetWriteWatch             status(handle,u32,ptr,u64,ptr,ptr,ptr) partial
+NtResetWriteWatch           status(handle,ptr,u64) partial
+module nt ntifs
 NtQueryVirtualMemory        status(handle,ptr,u32,ptr,u64,ptr) partial
 NtCreateEvent               status(ptr,u32,ptr,u32,u32) implemented
 NtOpenEvent                 status(ptr,u32,ptr) implemented wdm
