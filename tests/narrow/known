@@ -46,9 +46,6 @@ function CreateProcessAsUserA.9 the same
 function CreateProcessWithLogonW.9 the same
 function CreateProcessWithTokenW.7 the same
 layout FD_SET an open array here
-function select.1 the same
-function select.2 the same
-function select.3 the same
 function __WSAFDIsSet.1 the same
 layout FD_SET.fd_array the same
 message MCN_GETDAYSTATE these headers have DTN_FORMATW's number, and Microsoft's -747

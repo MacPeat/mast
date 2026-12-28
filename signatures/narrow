@@ -30,6 +30,7 @@ NtCreateNamedPipeFile status(out:handle,u32,in:OBJECT_ATTRIBUTES,out:IO_STATUS_B
 NtReadFile = shared
 NtWriteFile = shared
 NtQueryDirectoryFile = shared
+NtNotifyChangeDirectoryFile = shared
 NtDeviceIoControlFile = shared
 NtFsControlFile = shared
 NtFlushBuffersFile status(handle,out:IO_STATUS_BLOCK)
@@ -39,6 +40,8 @@ NtSetInformationFile = shared
 NtQueryVolumeInformationFile status(handle,out:IO_STATUS_BLOCK,ptr,u32,u32)
 NtAllocateVirtualMemory status(handle,io:ptr,size,io:size,u32,u32)
 NtFreeVirtualMemory status(handle,io:ptr,io:size,u32)
+NtGetWriteWatch status(handle,u32,ptr,size,out:ptr*@5,io:size,ptr)
+NtResetWriteWatch status(handle,ptr,size)
 NtProtectVirtualMemory status(handle,io:ptr,io:size,u32,ptr)
 NtQueryVirtualMemory status(handle,ptr,u32,ptr,size,out:size)
 NtQueryVirtualMemory = shared
@@ -279,9 +282,8 @@ ConnectNamedPipe = shared
 TransactNamedPipe = shared
 ReadDirectoryChangesW = shared
 WaitCommEvent = shared
-GetQueuedCompletionStatus bool(handle,ptr,out:size,out:ptr,u32)
+# The port writes the program's own layout after the wait, when the addresses may have changed.
 GetQueuedCompletionStatus = shared
-GetQueuedCompletionStatusEx bool(handle,io:OVERLAPPED_ENTRY*2,u32,ptr,u32,bool)
 GetQueuedCompletionStatusEx = shared
 PostQueuedCompletionStatus bool(handle,u32,size,ptr)
 PostQueuedCompletionStatus = shared
@@ -1099,7 +1101,8 @@ ioctlsocket i32(handle,i32,ptr)
 listen i32(handle,i32)
 recv i32(handle,ptr,i32,i32)
 recvfrom i32(handle,ptr,i32,i32,ptr,ptr)
-select i32(i32,io:FD_SET,io:FD_SET,io:FD_SET,ptr)
+# The sets may change while select waits. Check the program's own memory again before writing it.
+select = shared
 __WSAFDIsSet i32(handle,in:FD_SET)
 send i32(handle,ptr,i32,i32)
 sendto i32(handle,ptr,i32,i32,ptr,i32)

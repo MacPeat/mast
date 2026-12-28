@@ -1232,6 +1232,16 @@ QUICK \name
 2:  mov rax, rcx
     ret
 .endr
+// The high word in edx and, for a double, the low one in ecx.
+.macro FLOAT_BITS
+    movd edx, xmm0
+.endm
+.macro DOUBLE_BITS
+    movq rdx, xmm0
+    mov ecx, edx
+    shr rdx, 32
+.endm
+.include "numbers.inc"
 QUICK _finite
     movq rax, xmm0
     add rax, rax

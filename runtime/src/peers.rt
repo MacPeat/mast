@@ -203,6 +203,13 @@ pub fn open<S: Sys>(s: &S, number: u64) -> Option<u64> {
     Some(o)
 }
 
+/// A temporary reference for a caller that makes no handle. Its release closes the record.
+fn temporary<S: Sys>(s: &S, number: u64) -> Option<u64> {
+    let o = open(s, number)?;
+    poke(o + object::COUNT, 1);
+    Some(o)
+}
+
 pub fn peer(o: u64) -> bool { peek(o + TYPE) == PROCESS_OBJECT && peek(o + PEER_RECORD) != 0 && peek(o + PEER_OPENED) != 0 }
 
 /// What the record says of the process now: whether it ended, and its code.
@@ -325,7 +332,7 @@ pub fn CreateToolhelp32Snapshot<S: Sys>(s: &S, flags: u64, process: u64) -> Answ
         let length = crate::own::size_of_text(at);
         if peek8(at) == 114 && length == 9 {
             let host = hex_of(at + 1, 8);
-            let o = if host == s.host_id() { 0 } else { match open(s, host << 12) { Some(o) => o, None => 1 } };
+            let o = if host == s.host_id() { 0 } else { match temporary(s, host << 12) { Some(o) => o, None => 1 } };
             if o != 1 {
                 let r = if o == 0 { own_record(s) } else { peek(o + PEER_RECORD) };
                 let alive = o == 0 || peek(o + SIGNAL) == 0;
@@ -390,7 +397,7 @@ pub fn running<S: Sys>(s: &S, to: u64, most: u64) -> u64 {
         if peek8(at) != 114 || length != 9 { continue; }
         let host = hex_of(at + 1, 8);
         if host == s.host_id() { continue; }
-        let Some(o) = open(s, host << 12) else { continue; };
+        let Some(o) = temporary(s, host << 12) else { continue; };
         if peek(o + SIGNAL) == 0 && peek(o + PEER_RECORD) != 0 {
             poke(to + 16 * n, host);
             poke(to + 16 * n + 8, peek(peek(o + PEER_RECORD) + R_NUMBER));
@@ -426,7 +433,7 @@ pub fn program<S: Sys>(s: &S, to: u64, most: u64) -> (u64, bool) {
     let mut n = 0u64;
     let mut i = 0u64;
     while i < all {
-        let o = if i == 0 { 0 } else { match open(s, peek(ids + 16 * i + 8)) { Some(o) => o, None => 1 } };
+        let o = if i == 0 { 0 } else { match temporary(s, peek(ids + 16 * i + 8)) { Some(o) => o, None => 1 } };
         if o != 1 {
             let r = if o == 0 { own_record(s) } else { peek(o + PEER_RECORD) };
             if r != 0 {
@@ -464,7 +471,7 @@ pub fn program<S: Sys>(s: &S, to: u64, most: u64) -> (u64, bool) {
 }
 /// Ends the process with this number.
 pub fn end<S: Sys>(s: &S, number: u64) {
-    if let Some(o) = open(s, number) { terminate(s, o, 1); object::release(s, o); }
+    if let Some(o) = temporary(s, number) { terminate(s, o, 1); object::release(s, o); }
 }
 /// Ends them, the first of them first, so that it starts none anew, and this one last.
 pub fn end_program<S: Sys>(s: &S, all: u64, count: u64) {

@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // What host/entry.s is on the Mac: runs one Windows program. iOS gives an app one process, so the program runs on threads of
-// the app's, and its end isn't the process's: whoever started it gets its exit code. Its memory and the runtime's state stay
-// as they are, and a thread that it left goes on until it next wants the runtime's lock. So an app runs one program until
-// it is opened again.
+// the app's, and its end isn't the process's: whoever started it gets its exit code. Its threads are stopped, what it held is
+// given back, and the runtime's state becomes what it was before, so that the next program finds a process like a new one.
+// One program runs here at a time. Those that it starts run in copies of all this, see ios/shared.h.
 
 #include "ios.h"
+#include "held.h"
 #include "jit.h"
+#include "shared.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -21,28 +23,55 @@ extern uint64_t mast_start(uint64_t count, uint64_t arguments, uint64_t environm
 extern void mast_tape_start(uint64_t *arguments);
 extern char **environ;
 
+// All that the runtime can write of its own: ios/build.sh puts it into a section by itself.
+extern char state_start[] __asm("section$start$__DATA$__mast"), state_end[] __asm("section$end$__DATA$__mast");
+static char *state;
+
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
-static int began, ended, code;
-static const char *given[64];
-static uint64_t count;
+static int running, stopping, code;
+static int left;   // threads of the last program that didn't stop
+static int number; // that stands for the program's process
+static int killed; // the signal that ends it, if it doesn't end itself
+static char **arguments, **surroundings;
 
-// The runtime ends the program: ios/build.sh gives it this for _exit. The thread has the runtime's lock and keeps it, so no
-// other one of the program's gets into the runtime again.
+static void tidy(void) {
+    mast_ios_leave_code();
+    mast_ios_give_back();
+    mast_ios_empty_guest();
+    memcpy(state_start, state, state_end - state_start);
+    arguments = surroundings = 0;
+}
+
+// The runtime ends the program: ios/build.sh gives it this for _exit. The thread has the runtime's lock.
 void mast_ios_exit(int status) {
+    mast_ios_busy();
     pthread_mutex_lock(&lock);
-    if (!ended) { ended = 1; code = status; }
-    pthread_cond_broadcast(&changed);
+    int first = !stopping;
+    if (first) { stopping = 1; code = killed ? 128 + killed : status; }
     pthread_mutex_unlock(&lock);
+    if (first) {
+        int gone = mast_ios_stop_threads();
+        mast_ios_shared->stopped(mast_ios_copy);
+        if (gone) tidy();
+        pthread_mutex_lock(&lock);
+        left = !gone;
+        running = 0;
+        pthread_cond_broadcast(&changed);
+        // As waitpid says it: a signal, or the low byte of an exit code above that. mast_ios_run says it for the app's own.
+        if (mast_ios_copy) mast_ios_shared->ended(mast_ios_copy, killed ? killed : (status & 255) << 8);
+        pthread_mutex_unlock(&lock);
+    }
     pthread_exit(0);
 }
 
 // iOS doesn't give a thread the memory ordering of x86, as host/entry.s asks for it: see ios/jit.c.
 static void *guest(void *unused) {
-    uint64_t arguments[] = {count, (uint64_t)given, (uint64_t)environ};
-    mast_tape_start(arguments);
+    uint64_t given[] = {0, (uint64_t)arguments, (uint64_t)surroundings};
+    while (arguments[given[0]]) given[0]++;
+    mast_tape_start(given);
     mast_runtime_lock();
-    mast_start(arguments[0], arguments[1], arguments[2]);
+    mast_start(given[0], given[1], given[2]);
     mast_ios_exit(126);
     return unused;
 }
@@ -69,43 +98,125 @@ static void make_folders(const char *container, const char *resources) {
 static int translating = 1;
 void mast_ios_translate(int on) { translating = on; }
 
-int mast_ios_run(const char *container, const char *resources, const char *program, int more, const char *const *arguments, int *status) {
-    if (more < 0 || more > 57) return EINVAL;
-    pthread_mutex_lock(&lock);
-    int no = began;
-    began = 1;
-    pthread_mutex_unlock(&lock);
-    if (no) return EBUSY;
+static const char *value(char *const *list, const char *name) {
+    size_t n = strlen(name);
+    for (; list && *list; list++) if (!strncmp(*list, name, n) && (*list)[n] == '=') return *list + n + 1;
+    return 0;
+}
+char *mast_ios_getenv(const char *name) { return (char *)value(surroundings, name); }
+// A copy of the list that is given back with the program. It has `more` first, and none of the same names again.
+static char **copied(char *const *list, char *const *more) {
+    size_t n = 0, most = 1;
+    for (char *const *p = list; *p; p++) most++;
+    for (char *const *p = more; *p; p++) most++;
+    char **to = mast_ios_calloc(most, sizeof *to);
+    if (!to) return 0;
+    for (int first = 1; first >= 0; first--) for (char *const *p = first ? more : list; *p; p++) {
+        char name[64];
+        size_t size = strcspn(*p, "=");
+        if (!first && size < sizeof name) {
+            memcpy(name, *p, size);
+            name[size] = 0;
+            if (value(more, name)) continue;
+        }
+        if (!(to[n] = mast_ios_malloc(strlen(*p) + 1))) return 0;
+        strcpy(to[n++], *p);
+    }
+    return to;
+}
+
+// What has to be there before the program. 0, or an error number.
+static int prepare(char *const *given, char *const *environment, const int *descriptors) {
+    // The app may ask again as soon as it has the exit code. Threads that the last program left may be gone by now.
+    if (!mast_ios_no_threads(!left)) return EBUSY;
+    if (left) { left = 0; tidy(); }
     // Without places the runtime would take the Mac's.
     if (!mast_own_places()) return ENOMEM;
-    if (translating && !mast_ios_get_jit()) {
-        char budget[24];
-        snprintf(budget, sizeof budget, "%u", mast_ios_code_budget());
-        unsetenv("MAST_INTERPRET");
-        setenv("MAST_CODE_CACHE", budget, 1);
-        // Code isn't kept for a program's next start: `crossing` in ios/jit.c changes it, to jumps that hold for this one alone.
-        setenv("MAST_TRANSLATIONS", "/dev/null", 1);
-    } else setenv("MAST_INTERPRET", "1", 1);
-    make_folders(container, resources);
-    given[count++] = "mast-host";
-    given[count++] = container;
-    given[count++] = resources;
-    given[count++] = program;
-    given[count++] = "";  // the folder that it starts in: the program's own
-    given[count++] = "-"; // no pipe for the exit code
-    for (int i = 0; i < more; i++) given[count++] = arguments[i];
+    if (!state) {
+        if (!(state = malloc(state_end - state_start))) return ENOMEM;
+        memcpy(state, state_start, state_end - state_start);
+    }
+    // A program that another one started is translated if that one is, and if there is memory left for its code. Code isn't kept for a
+    // program's next start: `crossing` in ios/jit.c changes it, to jumps that hold for this one alone.
+    unsigned budget = !translating || value(environment, "MAST_INTERPRET") ? 0 : mast_ios_take_code();
+    char size[40];
+    snprintf(size, sizeof size, "MAST_CODE_CACHE=%u", budget);
+    char *translated[] = {size, "MAST_TRANSLATIONS=/dev/null", 0}, *interpreted[] = {"MAST_INTERPRET=1", 0}, *none[] = {0};
+    arguments = copied(given, none);
+    surroundings = copied(environment, budget ? translated : interpreted);
+    if (!arguments || !surroundings) { tidy(); return ENOMEM; }
+    if (descriptors) mast_ios_hand(descriptors);
+    return 0;
+}
+static int begin(int id, char *const *given, char *const *environment, const int *descriptors) {
+    pthread_mutex_lock(&lock);
+    int no = running;
+    if (!no) running = 1;
+    pthread_mutex_unlock(&lock);
+    if (no) return EBUSY;
+    int error = prepare(given, environment, descriptors);
     pthread_attr_t a;
     pthread_t thread;
     pthread_attr_init(&a);
     // The runtime's frames are large, see host/entry.s.
     pthread_attr_setstacksize(&a, 0x4000000);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    int error = pthread_create(&thread, &a, guest, 0);
-    pthread_attr_destroy(&a);
-    if (error) return error;
     pthread_mutex_lock(&lock);
-    while (!ended) pthread_cond_wait(&changed, &lock);
-    *status = code;
+    if (!error) {
+        stopping = killed = 0;
+        number = id;
+        error = mast_ios_thread(&thread, &a, guest, 0);
+        if (error) {
+            // Whoever gave the descriptors still has them.
+            if (descriptors) { int none[MAST_HANDED]; memset(none, 255, sizeof none); mast_ios_hand(none); }
+            tidy();
+        }
+    }
+    if (error) running = 0;
     pthread_mutex_unlock(&lock);
-    return 0;
+    pthread_attr_destroy(&a);
+    return error;
+}
+
+// A thread of the program's own ends it, once it has the runtime's lock, as if the program had asked for its end.
+static void *ender(void *unused) {
+    mast_runtime_lock();
+    mast_ios_exit(0);
+    return unused;
+}
+static void end(int id, int signal) {
+    pthread_attr_t a;
+    pthread_t thread;
+    pthread_attr_init(&a);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    mast_ios_busy();
+    pthread_mutex_lock(&lock);
+    if (running && !stopping && !killed && number == id && !mast_ios_thread(&thread, &a, ender, 0)) killed = signal & 127;
+    pthread_mutex_unlock(&lock);
+    mast_ios_free_to_stop();
+    pthread_attr_destroy(&a);
+}
+const MastCopy mast_ios_own = {begin, end};
+
+int mast_ios_run(const char *container, const char *resources, const char *program, int more, const char *const *others, int *status) {
+    if (more < 0 || more > 57) return EINVAL;
+    mast_ios_threads();
+    int id, error = mast_ios_first(&id);
+    if (error) return error;
+    // The folder that it starts in is the program's own, and there is no pipe for the exit code.
+    const char *given[64] = {"mast-host", container, resources, program, "", "-"};
+    for (int i = 0; i < more; i++) given[6 + i] = others[i];
+    make_folders(container, resources);
+    unsetenv("MAST_INTERPRET");
+    if (translating) mast_ios_get_jit();
+    error = begin(id, (char *const *)given, environ, 0);
+    if (!error) {
+        pthread_mutex_lock(&lock);
+        while (running) pthread_cond_wait(&changed, &lock);
+        *status = code;
+        pthread_mutex_unlock(&lock);
+        if (!left) mast_ios_no_threads(1);
+    }
+    mast_ios_shared->ended(0, 0);
+    return error;
 }

@@ -827,8 +827,7 @@ pub fn SizeofResource<S: Sys>(s: &S, _base: u64, resource: u64) -> Answer { if r
 
 pub fn VirtualAlloc<S: Sys>(s: &S, at: u64, size: u64, kind: u64, protect: u64) -> Answer {
     match vm::allocate(s, at, size, kind, protect, 0) {
-        // MEM_WRITE_WATCH: GetWriteWatch will be asked of it.
-        Ok((at, whole)) => { if kind & 0x200000 != 0 { crate::k_memory::watch(s, at, whole); } Ok(at) }
+        Ok((at, _)) => Ok(at),
         Err(e) => refuse(s, e),
     }
 }
@@ -841,7 +840,7 @@ pub fn VirtualAllocEx<S: Sys>(s: &S, h: u64, at: u64, size: u64, kind: u64, prot
 }
 pub fn VirtualFree<S: Sys>(s: &S, at: u64, size: u64, kind: u64) -> Answer {
     if kind == vm::MEM_RELEASE && size != 0 { return fail(s, ERROR_BAD_PARAMETER); }
-    match vm::release(s, at, size, kind) { Ok((base, _)) => { if kind == vm::MEM_RELEASE { crate::k_memory::unwatch(s, base); } Ok(1) } Err(e) => refuse(s, e) }
+    match vm::release(s, at, size, kind) { Ok(_) => Ok(1), Err(e) => refuse(s, e) }
 }
 pub fn VirtualFreeEx<S: Sys>(s: &S, h: u64, at: u64, size: u64, kind: u64) -> Answer {
     match crate::door::process(s, h) {

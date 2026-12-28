@@ -305,9 +305,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `NtFsControlFile` | ntdll.dll, ntdll.dll | partial | `runtime/src/nt.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntfscontrolfile) | – | Waits | Waits |
 | `NtGetContextThread` | ntdll.dll, ntdll.dll | implemented | `runtime/src/thread_api.rt` | no page of its own | – | Waits | Waits |
 | `NtGetNextThread` | ntdll.dll, ntdll.dll | partial | `runtime/src/k_spaces.rt` | no page of its own | – | Waits | Waits |
+| `NtGetWriteWatch` | ntdll.dll, ntdll.dll | partial | `runtime/src/k_memory.rt` | no page of its own | – | Waits | Waits |
 | `NtImpersonateAnonymousToken` | ntdll.dll, ntdll.dll | partial | `runtime/src/token.rt` | no page of its own | – | Waits | Waits |
 | `NtMapViewOfSection` | ntdll.dll, ntdll.dll | partial | `runtime/src/nt_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-ntmapviewofsection) | – | Waits | Waits |
 | `NtMapViewOfSectionEx` | ntdll.dll, ntdll.dll | partial | `runtime/src/placeholders.rt` | no page of its own | – | Waits | Waits |
+| `NtNotifyChangeDirectoryFile` | ntdll.dll, ntdll.dll | partial | `runtime/src/changes.rt` | no page of its own | – | Waits | Waits |
 | `ntohl` | ws2_32.dll | conformant | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-ntohl) | 1 fields | Waits | Waits |
 | `ntohs` | ws2_32.dll | conformant | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-ntohs) | 1 fields | Waits | Waits |
 | `NtOpenEvent` | ntdll.dll, ntdll.dll | implemented | `runtime/src/nt.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-ntopenevent) | – | Waits | Waits |
@@ -356,6 +358,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `NtRemoveIoCompletion` | ntdll.dll, ntdll.dll | implemented | `runtime/src/port.rt` | no page of its own | – | Waits | Waits |
 | `NtRemoveIoCompletionEx` | ntdll.dll, ntdll.dll | implemented | `runtime/src/port.rt` | no page of its own | – | Waits | Waits |
 | `NtResetEvent` | ntdll.dll, ntdll.dll | implemented | `runtime/src/nt.rt` | no page of its own | – | Waits | Waits |
+| `NtResetWriteWatch` | ntdll.dll, ntdll.dll | partial | `runtime/src/k_memory.rt` | no page of its own | – | Waits | Waits |
 | `NtResumeProcess` | ntdll.dll, ntdll.dll | implemented | `runtime/src/thread_api.rt` | no page of its own | – | Waits | Waits |
 | `NtResumeThread` | ntdll.dll, ntdll.dll | implemented | `runtime/src/thread_api.rt` | no page of its own | – | Waits | Waits |
 | `NtRollbackTransaction` | ntdll.dll, ntdll.dll | partial | `runtime/src/nt_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-ntrollbacktransaction) | – | Waits | Waits |

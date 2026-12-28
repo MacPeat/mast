@@ -561,6 +561,77 @@ static int waitable_timers(void) {
 // Completion ports: packets between threads, a timeout, several at once, and a file's operations.
 static HANDLE port;
 static volatile LONG64 port_sum;
+static HANDLE waiting_on_port;
+static OVERLAPPED *port_result;
+static DWORD WINAPI wait_on_port(void *arg) {
+    DWORD bytes;
+    SetEvent(waiting_on_port);
+    return GetQueuedCompletionStatus(port, &bytes, arg, &port_result, 5000) ? 0 : GetLastError();
+}
+// A suspended waiter can't write the results yet. A key that went away during the wait costs one packet.
+static int port_wait(void) {
+    port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+    waiting_on_port = CreateEventW(NULL, FALSE, FALSE, NULL);
+    ULONG_PTR *key = VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    CHECK(port && waiting_on_port && key, "port setup");
+    HANDLE h = start(wait_on_port, key);
+    CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no waiter");
+    Sleep(50);
+    CHECK(SuspendThread(h) == 0, "suspend the waiter");
+    CONTEXT c = { .ContextFlags = CONTEXT_CONTROL };
+    CHECK(GetThreadContext(h, &c), "the waiter didn't stop");
+    OVERLAPPED o = { 0 };
+    CHECK(PostQueuedCompletionStatus(port, 7, 11, &o), "post to the waiter");
+    Sleep(50);
+    BOOL untouched = *key == 0 && port_result == NULL;
+    CHECK(ResumeThread(h) == 1 && WaitForSingleObject(h, 5000) == 0, "resume the waiter");
+    CloseHandle(h);
+    CHECK(untouched && *key == 11 && port_result == &o, "completion while suspended");
+    h = start(wait_on_port, key);
+    CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no second waiter");
+    Sleep(50);
+    DWORD old, code;
+    CHECK(VirtualProtect(key, 4096, PAGE_NOACCESS, &old), "protect the key");
+    CHECK(PostQueuedCompletionStatus(port, 8, 12, &o), "post with no key");
+    CHECK(WaitForSingleObject(h, 5000) == 0 && GetExitCodeThread(h, &code), "second waiter didn't end");
+    CHECK(code == ERROR_NOACCESS && port_result == NULL, "bad key gave %lu", code);
+    ULONG_PTR other;
+    CHECK(!GetQueuedCompletionStatus(port, &code, &other, &port_result, 0) && GetLastError() == WAIT_TIMEOUT, "packet left over");
+    VirtualFree(key, 0, MEM_RELEASE);
+    CloseHandle(h); CloseHandle(waiting_on_port); CloseHandle(port);
+    return 1;
+}
+// While one waiter is suspended, the packets and the mutex are the others'. The one that came last is asked first otherwise.
+static DWORD WINAPI wait_on_mutex(void *mutex) {
+    SetEvent(waiting_on_port);
+    DWORD r = WaitForSingleObject(mutex, 5000);
+    if (r == WAIT_OBJECT_0) ReleaseMutex(mutex);
+    return r;
+}
+static int suspended_waiter(void) {
+    ULONG_PTR keys[2] = { 0 };
+    HANDLE h[2], mutex = CreateMutexW(NULL, TRUE, NULL);
+    port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+    waiting_on_port = CreateEventW(NULL, FALSE, FALSE, NULL);
+    CHECK(port && waiting_on_port && mutex, "setup");
+    OVERLAPPED o = { 0 };
+    for (int i = 0; i < 2; i++) { h[i] = start(wait_on_port, &keys[i]); CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no waiter"); Sleep(50); }
+    CHECK(SuspendThread(h[1]) == 0, "suspend the last waiter");
+    Sleep(50);
+    CHECK(PostQueuedCompletionStatus(port, 1, 21, &o), "post");
+    CHECK(WaitForSingleObject(h[0], 2000) == 0 && keys[0] == 21 && keys[1] == 0, "the packet went to the suspended one");
+    CHECK(ResumeThread(h[1]) == 1 && PostQueuedCompletionStatus(port, 1, 22, &o), "post again");
+    CHECK(WaitForSingleObject(h[1], 2000) == 0 && keys[1] == 22, "the one that went on got nothing");
+    CloseHandle(h[0]); CloseHandle(h[1]);
+    for (int i = 0; i < 2; i++) { h[i] = start(wait_on_mutex, mutex); CHECK(WaitForSingleObject(waiting_on_port, 5000) == 0, "no waiter"); Sleep(50); }
+    CHECK(SuspendThread(h[0]) == 0, "suspend the first waiter");
+    Sleep(50);
+    CHECK(ReleaseMutex(mutex), "release the mutex");
+    CHECK(WaitForSingleObject(h[1], 2000) == 0, "the mutex went to the suspended one");
+    CHECK(ResumeThread(h[0]) == 1 && WaitForSingleObject(h[0], 2000) == 0, "it never got the mutex");
+    CloseHandle(h[0]); CloseHandle(h[1]); CloseHandle(mutex); CloseHandle(waiting_on_port); CloseHandle(port);
+    return 1;
+}
 static DWORD WINAPI port_worker(void *arg) {
     for (;;) {
         DWORD bytes; ULONG_PTR key; OVERLAPPED *ov;
@@ -813,12 +884,20 @@ static int thread_details(void) {
     CHECK(SetThreadStackGuarantee(&guarantee), "SetThreadStackGuarantee failed");
     ping2 = CreateEventW(NULL, FALSE, FALSE, NULL);
     pong2 = CreateEventW(NULL, FALSE, FALSE, NULL);
-    HANDLE h = start(signals_back, NULL);
+    LONG (WINAPI *query)(HANDLE, ULONG, void *, ULONG, ULONG *) = (void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationThread");
+    void *entry = NULL;
+    ULONG length = 0;
+    HANDLE h = CreateThread(NULL, 0, signals_back, NULL, CREATE_SUSPENDED, NULL);
+    CHECK(h && query && query(h, 9, &entry, sizeof entry, &length) == 0, "query the start address");
+    CHECK(entry == (void *)signals_back && length == sizeof entry, "the start address was %p", entry);
+    CHECK(ResumeThread(h) == 1, "resume the thread");
     for (int i = 0; i < 1000; i++) CHECK(SignalObjectAndWait(ping2, pong2, 5000, FALSE) == WAIT_OBJECT_0, "SignalObjectAndWait at %d", i);
     DWORD code = 9;
     WaitForSingleObject(h, 5000);
     GetExitCodeThread(h, &code);
     CHECK(code == 0, "the other side failed");
+    entry = NULL;
+    CHECK(query(h, 9, &entry, sizeof entry, NULL) == 0 && entry == (void *)signals_back, "an ended thread lost its start address");
     CHECK(GetThreadTimes(h, &made, &ended, &kernel, &user) && (ended.dwHighDateTime | ended.dwLowDateTime) != 0, "an ended thread has no end time");
     CloseHandle(h); CloseHandle(ping2); CloseHandle(pong2);
     return 1;
@@ -832,7 +911,7 @@ static const struct { const char *name; int (*run)(void); } checks[] = {
     { "crt_threads", crt_threads }, { "code_under_threads", code_under_threads }, { "many_threads", many_threads },
     { "waitable_timers", waitable_timers }, { "completion_ports", completion_ports }, { "vista_pool", vista_pool },
     { "legacy_pool", legacy_pool }, { "fiber_switches", fiber_switches }, { "contexts", contexts },
-    { "thread_details", thread_details },
+    { "thread_details", thread_details }, { "port_wait", port_wait }, { "suspended_waiter", suspended_waiter },
 };
 
 int main(int argc, char **argv) {

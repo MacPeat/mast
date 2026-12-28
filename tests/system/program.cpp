@@ -448,6 +448,47 @@ static void signed_content() {
         LocalFree(c);
     }
 }
+// ProcessWorkingSetWatch: the short query leaves all the records for the next one.
+static void working_set() {
+    HMODULE nt = GetModuleHandleA("ntdll.dll");
+    auto set = (LONG (NTAPI *)(HANDLE, ULONG, void *, ULONG))(void *)GetProcAddress(nt, "NtSetInformationProcess");
+    auto get = (LONG (NTAPI *)(HANDLE, ULONG, void *, ULONG, ULONG *))(void *)GetProcAddress(nt, "NtQueryInformationProcess");
+    CHECK(set && get); if (!set || !get) return;
+    HANDLE h = GetCurrentProcess();
+    struct Change { void *pc, *page; };
+    static Change changes[4096];
+    ULONG used = 0;
+    IS((DWORD)get(h, 15, changes, sizeof changes, &used), 0xC0000001);
+    IS(set(h, 15, NULL, 0), 0);
+    IS((DWORD)set(h, 15, NULL, 0), 0xC0000048);
+    char *p = (char *)VirtualAlloc(NULL, 8192, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    CHECK(p != NULL); if (!p) return;
+    ((volatile char *)p)[0] = 1; ((volatile char *)p)[4096] = 2;
+    IS((DWORD)get(h, 15, changes, sizeof(Change), &used), 0xC0000023);
+    CHECK(used >= 3 * sizeof(Change));
+    IS(get(h, 15, changes, sizeof changes, &used), 0);
+    bool first = false, second = false, end = false;
+    for (unsigned i = 0; i < used / sizeof(Change) && i < 4096; i++) {
+        if (!changes[i].pc) { end = true; break; }
+        if (changes[i].page == p) first = true;
+        if (changes[i].page == p + 4096) second = true;
+    }
+    CHECK(first && second && end);
+    VirtualFree(p, 0, MEM_RELEASE);
+    // The extended form gives the thread too, and consumes the same list.
+    struct Extended { Change where; ULONG_PTR thread, flags; };
+    static Extended more[4096];
+    p = (char *)VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    CHECK(p != NULL); if (!p) return;
+    *(volatile char *)p = 1;
+    IS(get(h, 42, more, sizeof more, &used), 0);
+    bool found = false;
+    for (unsigned i = 0; i < used / sizeof(Extended) && i < 4096 && more[i].where.pc; i++) {
+        if (more[i].where.page == p && more[i].thread == GetCurrentThreadId()) found = true;
+    }
+    CHECK(found);
+    VirtualFree(p, 0, MEM_RELEASE);
+}
 static void memory() {
     bitmaps();
     // Code runs from a heap made for it: mov eax, 77; ret, or mov w0, 77; ret.
@@ -484,6 +525,15 @@ static void memory() {
     char *p = (char *)VirtualAlloc(NULL, 4 * page, MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE);
     CHECK(p != NULL);
     if (p) {
+        // MemoryWorkingSetExInformation takes the addresses in the buffer, one pair of words per page.
+        FROM("ntdll.dll", LONG, NtQueryVirtualMemory, (HANDLE, void *, ULONG, void *, SIZE_T, SIZE_T *)) {
+            struct Entry { void *address; ULONG_PTR bits; } list[] = { { p + 1, 0 }, { NULL, 1 } };
+            SIZE_T used = 0;
+            IS((DWORD)pNtQueryVirtualMemory(GetCurrentProcess(), NULL, 4, list, sizeof(Entry) - 1, &used), 0xC0000004);
+            IS(pNtQueryVirtualMemory(GetCurrentProcess(), NULL, 4, list, sizeof list, &used), 0);
+            IS(used, sizeof list); CHECK(list[0].address == p + 1);
+            IS(list[0].bits & 1, 1); IS(list[0].bits >> 4 & 0x7FF, PAGE_READWRITE); IS(list[1].bits & 1, 0);
+        }
         p[page + 5] = 1;
         p[3 * page] = 2;
         void *at[8]; ULONG_PTR n = 8; ULONG each = 0;
@@ -491,6 +541,21 @@ static void memory() {
         CHECK(n >= 2);
         IS(each, page);
         IS(ResetWriteWatch(p, 4 * page), 0);
+        // The native calls and the Win32 calls see one watch. Reset only the first of two written pages.
+        HMODULE nt = GetModuleHandleA("ntdll.dll");
+        auto get = (LONG (NTAPI *)(HANDLE, ULONG, void *, SIZE_T, void **, ULONG_PTR *, ULONG *))(void *)GetProcAddress(nt, "NtGetWriteWatch");
+        auto reset = (LONG (NTAPI *)(HANDLE, void *, SIZE_T))(void *)GetProcAddress(nt, "NtResetWriteWatch");
+        CHECK(get && reset);
+        if (get && reset) {
+            p[1] = 3; p[page + 5] = 4;
+            IS(reset(GetCurrentProcess(), p, page), 0);
+            n = 8; each = 0;
+            IS(get(GetCurrentProcess(), WRITE_WATCH_FLAG_RESET, p, 4 * page, at, &n, &each), 0);
+            IS(n, 1); IS(each, page); CHECK(at[0] == p + page);
+            n = 8;
+            IS(GetWriteWatch(0, p, 4 * page, at, &n, &each), 0);
+            IS(n, 0);
+        }
         VirtualFree(p, 0, MEM_RELEASE);
     }
     HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, 100);
@@ -511,6 +576,7 @@ static void memory() {
     PROCESS_MEMORY_COUNTERS mc = { sizeof mc };
     CHECK(GetProcessMemoryInfo(GetCurrentProcess(), &mc, sizeof mc));
     CHECK(mc.WorkingSetSize != 0);
+    working_set();
     CHECK(GetSystemFirmwareTable('ACPI', 0, NULL, 0) == 0 || GetLastError() == 0);
     // SMBIOS: every structure in its place, those that programs look for, and a number that the registry's isn't.
     DWORD ids[2] = { 9, 9 }; IS(EnumSystemFirmwareTables('RSMB', NULL, 0), 4); IS(EnumSystemFirmwareTables('RSMB', ids, sizeof ids), 4); IS(ids[0], 0); IS(ids[1], 9);
@@ -545,7 +611,34 @@ static void memory() {
     room = sizeof value; IS(RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, NULL, value, &room), 0); CHECK(room > 4);
 }
 
+// An inheritable handle has OBJ_INHERIT in SystemHandleInformation.
+static void system_handles() {
+    FROM("ntdll.dll", LONG, NtQuerySystemInformation, (ULONG, void *, ULONG, ULONG *)) {
+        HANDLE h = CreateEventW(NULL, TRUE, FALSE, NULL);
+        CHECK(h != NULL); if (!h) return;
+        CHECK(SetHandleInformation(h, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT));
+        struct Entry { USHORT pid, trace; BYTE type, flags; USHORT handle; void *object; ULONG access; };
+        struct List { ULONG count; Entry entries[1]; } small = {};
+        ULONG used = 0;
+        IS((DWORD)pNtQuerySystemInformation(16, NULL, 0, &used), 0xC0000004); IS(used, sizeof small);
+        IS((DWORD)pNtQuerySystemInformation(16, &small, sizeof small, &used), 0xC0000004);
+        CHECK(used > sizeof small);
+        std::vector<BYTE> room(used + 65536);
+        IS(pNtQuerySystemInformation(16, room.data(), room.size(), &used), 0);
+        auto list = (List *)room.data();
+        bool found = false;
+        for (ULONG i = 0; i < list->count && sizeof(List) + i * sizeof(Entry) <= room.size(); i++) {
+            Entry &e = list->entries[i];
+            if (e.pid == (USHORT)GetCurrentProcessId() && e.handle == (USHORT)(ULONG_PTR)h) {
+                CHECK(e.flags & 2); CHECK(e.access & EVENT_MODIFY_STATE); found = true; break;
+            }
+        }
+        CHECK(found);
+        CloseHandle(h);
+    }
+}
 static void process() {
+    system_handles();
     {   // ntdll's variables with counted strings, a process by its number, and names from the system's root.
         struct U { USHORT length, room; WCHAR *text; };
         struct A { ULONG size; HANDLE root; U *name; ULONG flags; void *a, *b; };
@@ -933,6 +1026,25 @@ static void registry() {
     IS(RegSetValueExA(k, "one", 0, REG_SZ, (const BYTE *)"first", 6), 0);
     DWORD two = 2;
     IS(RegSetValueExA(k, "two", 0, REG_DWORD, (const BYTE *)&two, 4), 0);
+    struct U { USHORT length, room; const WCHAR *text; } name = { 6, 8, L"two" };
+    FROM("ntdll.dll", LONG, NtQueryValueKey, (HANDLE, U *, ULONG, void *, ULONG, ULONG *)) {
+        alignas(8) DWORD info[12] = {};
+        ULONG used = 0;
+        // PartialInformationAlign64 starts with the type, FullInformationAlign64 aligns the data after the name.
+        IS((DWORD)pNtQueryValueKey(k, &name, 4, NULL, 0, &used), 0xC0000023); IS(used, 12);
+        IS((DWORD)pNtQueryValueKey(k, &name, 4, info, 8, &used), 0x80000005); IS(used, 12);
+        IS(info[0], REG_DWORD); IS(info[1], 4); IS(info[2], 0);
+        IS(pNtQueryValueKey(k, &name, 4, info, 12, &used), 0); IS(info[2], two);
+        IS(pNtQueryValueKey(k, &name, 3, info, sizeof info, &used), 0);
+        IS((DWORD)pNtQueryValueKey(k, &name, 3, info + 1, 40, &used), 0x80000002); IS((DWORD)pNtQueryValueKey(k, &name, 4, info + 1, 40, &used), 0x80000002);
+        IS(used, 36); IS(info[1], REG_DWORD); IS(info[2], 32); IS(info[4], 6); IS(info[8], two);
+    }
+    FROM("ntdll.dll", LONG, NtEnumerateValueKey, (HANDLE, ULONG, ULONG, void *, ULONG, ULONG *)) {
+        alignas(8) DWORD info[12] = {};
+        ULONG used = 0;
+        IS((DWORD)pNtEnumerateValueKey(k, 0, 3, info, sizeof info, &used), 0xC000000D);
+        IS((DWORD)pNtEnumerateValueKey(k, 0, 4, info, sizeof info, &used), 0xC000000D);
+    }
     VALENTA v[2] = {};
     v[0].ve_valuename = (LPSTR)"one"; v[1].ve_valuename = (LPSTR)"two";
     char b[64]; DWORD n = sizeof b;

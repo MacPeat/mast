@@ -32,6 +32,11 @@ method FRAME_KEY i32(ptr,in:MSG,u16)
 # IFont's put_Size, whose CY is a number of 8 bytes.
 method FONT_SIZE i32(ptr,i64)
 
+dll msctf.dll
+TF_CreateThreadMgr i32(out:ptr)
+TF_GetThreadMgr i32(out:ptr)
+TF_CreateInputProcessorProfiles i32(out:ptr)
+
 dll ole32.dll
 CoRevokeInitializeSpy i32(u64)
 CoIncrementMTAUsage i32(out:ptr)
@@ -121,6 +126,12 @@ StgCreatePropSetStg i32(ptr,u32,out:ptr)
 StgCreatePropStg i32(ptr,ptr,ptr,u32,u32,out:ptr)
 StgOpenPropStg i32(ptr,ptr,u32,u32,out:ptr)
 MastObject_QueryInterface i32(ptr,ptr,out:ptr)
+MastTf_CreateDocumentMgr i32(ptr,out:ptr)
+MastTf_GetFocus i32(ptr,out:ptr)
+MastTf_EnumInputProcessorInfo i32(ptr,out:ptr)
+MastTf_GetLanguageList i32(ptr,out:ptr,ptr)
+MastTf_EnumLanguageProfiles i32(ptr,u16,out:ptr)
+MastTf_EnumUIElements i32(ptr,out:ptr)
 MastEnum_Clone i32(ptr,out:ptr)
 MastStream_Seek i32(ptr,i64,u32,ptr)
 MastStream_SetSize i32(ptr,u64)

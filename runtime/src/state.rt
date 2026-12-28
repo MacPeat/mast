@@ -197,6 +197,9 @@ pub const KEYED_LAST: u64 = 0x1F48;
 pub const KEYED_ALONE: u64 = 0x1F50;
 /// Its shelf of free blocks, or 0, see heap.rt.
 pub const SHELF: u64 = 0x1F58;
+/// The thread's text services manager and input profiles, while someone holds them.
+pub const TEXT_MANAGER: u64 = 0x1F60;
+pub const TEXT_PROFILES: u64 = 0x1F68;
 pub const THREAD_SIZE: u64 = 0x2000;
 
 // The process's.
@@ -552,7 +555,9 @@ pub const WEB_LIST: u64 = 0x918;
 pub const EC_MAP: u64 = 0x920;
 /// Where calls return to in the thunk that the runtime has for functions without one of their own.
 pub const EC_THUNK: u64 = 0x928;
-pub const PROCESS_SIZE: u64 = 0x930;
+/// Pages added to the working set since the last query, see `k_memory`.
+pub const WORKING_WATCH: u64 = 0x930;
+pub const PROCESS_SIZE: u64 = 0x938;
 
 /// Memory of the host's: plain loads and stores, at any alignment.
 pub fn peek8(at: u64) -> u64 { unsafe { load(at as usize as *const u8) as u64 } }

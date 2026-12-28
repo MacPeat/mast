@@ -1370,6 +1370,15 @@ QUICK memcmp
     pop edi
     pop esi
     ret
+// As in guest.s, with the argument on the stack.
+.macro FLOAT_BITS
+    mov edx, [esp + 4]
+.endm
+.macro DOUBLE_BITS
+    mov edx, [esp + 8]
+    mov ecx, [esp + 4]
+.endm
+.include "numbers.inc"
 QUICK _finite
     mov eax, [esp + 8]
     and eax, 0x7FF00000

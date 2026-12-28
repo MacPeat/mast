@@ -24,12 +24,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/random.h>
 #include <signal.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
 #include <sys/syscall.h>
+#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -86,10 +89,15 @@ int d_fcntl(int fd, int what, long a, long b, long c, long d, long e, long f, lo
     if (what == 4) return fcntl(fd, F_SETFL, opening((int)given));
     if (what >= 1 && what <= 3) return fcntl(fd, what, given);
     if (what == 67) return fcntl(fd, F_DUPFD_CLOEXEC, given);
+    if (what == 73) return signal(SIGPIPE, SIG_IGN) == SIG_ERR ? -1 : 0; // F_SETNOSIGPIPE, here for all
     errno = EINVAL;
     return -1;
 }
-int d_ioctl(int fd, unsigned long what) { errno = ENOTTY; return -1; }
+int d_ioctl(int fd, unsigned long what, long a, long b, long c, long d, long e, long f, int *given) {
+    if (what == 0x4004667F) { int r = ioctl(fd, FIONREAD, given); SAY("waiting %d = %d, %d\n", fd, r, *given); return r; }
+    errno = ENOTTY;
+    return -1;
+}
 // The arguments after the named ones, as a list of glibc's that has none in registers.
 static va_list from_stack(void *at) {
     va_list list;
@@ -99,7 +107,6 @@ static va_list from_stack(void *at) {
 }
 int d_snprintf(char *to, size_t room, const char *format, long a, long b, long c, long d, long e, long first) { return vsnprintf(to, room, format, from_stack(&first)); }
 int d_fprintf(FILE *to, const char *format, long a, long b, long c, long d, long e, long f, long first) { return vfprintf(to, format, from_stack(&first)); }
-void *d_dlsym(void *from, const char *name) { return 0; }
 FILE *d___stdinp, *d___stdoutp, *d___stderrp;
 
 struct stat_darwin {
@@ -209,8 +216,9 @@ int d_pthread_cond_timedwait_relative_np(void *c, void *m, const struct timespec
 int d_pthread_cond_signal(void *c) { return pthread_cond_signal(ready(c)); }
 int d_pthread_once(uint64_t *once, void (*f)(void)) {
     static pthread_mutex_t lock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+    if (__atomic_load_n(once, __ATOMIC_ACQUIRE) == 1) return 0; // a thread that is stopped here holds nothing
     pthread_mutex_lock(&lock);
-    if (once[0] != 1) { once[0] = 1; f(); }
+    if (once[0] != 1) { f(); __atomic_store_n(once, 1, __ATOMIC_RELEASE); }
     pthread_mutex_unlock(&lock);
     return 0;
 }
@@ -244,7 +252,6 @@ int d_os_sync_wake_by_address_all(void *at, size_t size, uint32_t flags) { retur
 
 // Signals whose numbers differ.
 static int signal_number(int n) { return n == 31 ? SIGUSR2 : n == 30 ? SIGUSR1 : n == 10 ? SIGBUS : n; }
-void *d_signal(int n, void *what) { return signal(signal_number(n), what); }
 // Handlers get where the thread is as iOS gives it, and may change its registers.
 struct action_darwin { void *what; uint32_t mask; int flags; };
 static struct action_darwin actions[32];
@@ -254,27 +261,55 @@ static int debugger(ucontext_t *c);
 static void handle(int number, siginfo_t *about, void *context) {
     ucontext_t *c = context;
     if (number == SIGTRAP && debugger(c)) return;
-    struct action_darwin *a = &actions[number == SIGBUS ? 10 : number];
+    int theirs = number == SIGBUS ? 10 : number == SIGUSR1 ? 30 : number == SIGUSR2 ? 31 : number;
+    struct action_darwin *a = &actions[theirs];
     if (!a->what) { signal(number, SIG_DFL); return; }
     struct thread_darwin t = {.far = c->uc_mcontext.fault_address};
     memcpy(t.x, c->uc_mcontext.regs, 31 * 8);
     t.x[31] = c->uc_mcontext.sp; t.x[32] = c->uc_mcontext.pc;
     struct context_darwin d = {.thread = &t, .bytes = sizeof t};
-    struct { int number, error, code, pid, uid, status; void *at; uint64_t more[8]; } i = {.number = number, .at = about->si_addr};
-    ((void (*)(int, void *, void *))a->what)(number == SIGBUS ? 10 : number, &i, &d);
+    struct { int number, error, code, pid, uid, status; void *at; uint64_t more[8]; } i = {.number = theirs, .at = about->si_addr};
+    ((void (*)(int, void *, void *))a->what)(i.number, &i, &d);
     memcpy(c->uc_mcontext.regs, t.x, 31 * 8);
     c->uc_mcontext.pc = t.x[32];
 }
-static void handle_with_us(int n) {
-    struct sigaction a = {.sa_sigaction = handle, .sa_flags = SA_SIGINFO | SA_RESTART};
+static void handle_with_us(int n, int again) {
+    struct sigaction a = {.sa_sigaction = handle, .sa_flags = SA_SIGINFO | (again ? SA_RESTART : 0)};
     sigaction(signal_number(n), &a, 0);
 }
 int d_sigaction(int n, const struct action_darwin *new, struct action_darwin *old) {
     struct action_darwin was = actions[n];
-    if (new) { actions[n] = *new; handle_with_us(n); }
+    if (new) {
+        actions[n] = *new;
+        if ((uint64_t)new->what > 1) handle_with_us(n, new->flags & 2); else signal(signal_number(n), new->what);
+    }
     if (old) *old = was;
     return 0;
 }
+void *d_signal(int n, void *what) {
+    struct action_darwin new = {.what = what, .flags = 2}, old;
+    d_sigaction(n, &new, &old);
+    return old.what;
+}
+int d_pthread_sigmask(int how, const uint32_t *set, uint32_t *old) {
+    sigset_t new;
+    sigemptyset(&new);
+    for (int n = 1; set && n < 32; n++) if (*set >> (n - 1) & 1) sigaddset(&new, signal_number(n));
+    if (old) *old = 0;
+    return pthread_sigmask(how - 1, set ? &new : 0, 0);
+}
+int d_pthread_kill(pthread_t t, int n) { return pthread_kill(t, signal_number(n)); }
+// This C library looks through the stack with a lock of its loader's as a thread ends. A signal that ends the thread once more
+// would leave that lock taken, and iOS has nothing like it.
+void d_pthread_exit(void *with) {
+    sigset_t all;
+    sigfillset(&all);
+    pthread_sigmask(SIG_BLOCK, &all, 0);
+    pthread_exit(with);
+}
+int d_pthread_key_create(unsigned long *key, void (*gone)(void *)) { pthread_key_t k; int r = pthread_key_create(&k, gone); *key = k; return r; }
+void *d_pthread_getspecific(unsigned long key) { return pthread_getspecific(key); }
+int d_pthread_setspecific(unsigned long key, void *v) { return pthread_setspecific(key, v); }
 
 // StikDebug, if RUN_DEBUGGER is set: it answers ios/jit.c's breakpoints. What it gives runs and can't be written.
 // RUN_DEBUGGER=gone is one that was attached and isn't any more.
@@ -307,12 +342,14 @@ int d_vm_protect(uint32_t task, uint64_t at, uint64_t size, int most, int protec
 
 
 // A variable of each thread's own: Apple's compiler asks the function at the start of its record, which keeps all registers but x0.
-static uint8_t *own_first;
-static size_t own_size;
+// Where the first values are of each program or library, whose number `load` has put into the records of its variables.
+#define MOST_LOADED 16
+static struct { uint8_t *first; size_t size; } own[MOST_LOADED];
 __attribute__((used)) uint64_t own_variable(const uint64_t *record) {
-    static __thread uint8_t *mine;
-    if (!mine) { mine = calloc(1, own_size + 16); memcpy(mine, own_first, own_size); }
-    return (uint64_t)mine + record[2];
+    static __thread uint8_t *mine[MOST_LOADED];
+    uint8_t **m = &mine[record[1]];
+    if (!*m) { *m = calloc(1, own[record[1]].size + 16); memcpy(*m, own[record[1]].first, own[record[1]].size); }
+    return (uint64_t)*m + record[2];
 }
 __attribute__((naked)) static void own_variable_of(void) {
     __asm__("stp x29, x30, [sp, #-272]!\n stp x1, x2, [sp, #16]\n stp x3, x4, [sp, #32]\n stp x5, x6, [sp, #48]\n stp x7, x8, [sp, #64]\n"
@@ -323,6 +360,62 @@ __attribute__((naked)) static void own_variable_of(void) {
         "ldp x9, x10, [sp, #80]\n ldp x11, x12, [sp, #96]\n ldp x13, x14, [sp, #112]\n ldp x15, x18, [sp, #128]\n"
         "ldp x29, x30, [sp], #272\n ret");
 }
+
+// Local sockets: Apple's addresses begin with their size and the family in a byte each. The others have the same constants.
+static struct sockaddr_un local(const uint8_t *to, unsigned size) {
+    struct sockaddr_un a = {.sun_family = to[1] == 1 ? AF_UNIX : AF_UNSPEC};
+    memcpy(a.sun_path, to + 2, size - 2 < sizeof a.sun_path ? size - 2 : sizeof a.sun_path);
+    return a;
+}
+static int how_sent(int how) { return (how & 0x80 ? MSG_DONTWAIT : 0) | (how & 0x40 ? MSG_WAITALL : 0) | (how & 7); }
+long d_recv(int fd, void *to, size_t size, int how) { return recv(fd, to, size, how_sent(how)); }
+long d_send(int fd, const void *from, size_t size, int how) { return send(fd, from, size, how_sent(how) | MSG_NOSIGNAL); }
+int d_getsockname(int fd, uint8_t *to, unsigned *size) {
+    struct sockaddr_un a = {0};
+    unsigned most = *size, n = sizeof a;
+    if (getsockname(fd, (void *)&a, &n)) return -1;
+    memcpy(to, &a, n < most ? n : most);
+    to[0] = *size = n;
+    to[1] = a.sun_family;
+    return 0;
+}
+// A message with descriptors, whose headers have other sizes. The runtime sends one header at most.
+struct message_darwin { void *name; uint32_t name_size; struct iovec *parts; int count; uint32_t *control; uint32_t control_size; int flags; };
+static struct msghdr message(struct message_darwin *m, void *room, size_t size) { return (struct msghdr){.msg_iov = m->parts, .msg_iovlen = m->count, .msg_control = size ? room : 0, .msg_controllen = size}; }
+long d_sendmsg(int fd, struct message_darwin *m, int how) {
+    char room[1024];
+    size_t size = m->control_size ? m->control[0] - 12 : 0;
+    struct msghdr to = message(m, room, size ? CMSG_SPACE(size) : 0);
+    if (size) {
+        struct cmsghdr *c = CMSG_FIRSTHDR(&to);
+        *c = (struct cmsghdr){.cmsg_len = CMSG_LEN(size), .cmsg_level = SOL_SOCKET, .cmsg_type = SCM_RIGHTS};
+        memcpy(CMSG_DATA(c), m->control + 3, size);
+    }
+    long r = sendmsg(fd, &to, how_sent(how) | MSG_NOSIGNAL);
+    SAY("sendmsg %d with %zu = %ld\n", fd, size, r);
+    return r;
+}
+long d_recvmsg(int fd, struct message_darwin *m, int how) {
+    char room[1024];
+    struct msghdr to = message(m, room, m->control_size ? CMSG_SPACE(m->control_size - 12) : 0);
+    long r = recvmsg(fd, &to, how_sent(how));
+    struct cmsghdr *c = r < 0 ? 0 : CMSG_FIRSTHDR(&to);
+    size_t size = c ? c->cmsg_len - CMSG_LEN(0) : 0;
+    if (c) { m->control[0] = 12 + size; m->control[1] = 0xFFFF; m->control[2] = 1; memcpy(m->control + 3, CMSG_DATA(c), size); }
+    m->control_size = c ? 12 + size : 0;
+    m->flags = (to.msg_flags & MSG_TRUNC ? 0x10 : 0) | (to.msg_flags & MSG_CTRUNC ? 0x20 : 0);
+    SAY("recvmsg %d with %zu = %ld\n", fd, size, r);
+    return r;
+}
+int d_bind(int fd, const uint8_t *to, unsigned size) { struct sockaddr_un a = local(to, size); int r = bind(fd, (void *)&a, sizeof a); SAY("bind %d %.*s = %d\n", fd, (int)size - 2, to + 2, r); return r; }
+int d_connect(int fd, const uint8_t *to, unsigned size) { struct sockaddr_un a = local(to, size); int r = connect(fd, (void *)&a, sizeof a); SAY("connect %d %.*s = %d\n", fd, (int)size - 2, to + 2, r); return r; }
+
+// A new process's signals and pages, which are nobody's here.
+int d_posix_spawnattr_init(void *a) { return 0; }
+int d_posix_spawnattr_destroy(void *a) { return 0; }
+int d_posix_spawnattr_setflags(void *a, int flags) { return 0; }
+int d_posix_spawnattr_setsigdefault(void *a, void *signals) { return 0; }
+int d_posix_spawnattr_setsigmask(void *a, void *signals) { return 0; }
 
 static const char *path_of;
 int d__NSGetExecutablePath(char *to, uint32_t *size) { strcpy(to, path_of); return 0; }
@@ -398,12 +491,12 @@ static void *trap(const char *name) {
 static void *find(const char *name) {
     char own[256];
     static uint64_t blank[64];
-    snprintf(own, sizeof own, "d_%s", name + 1);
+    snprintf(own, sizeof own, "d_%.*s", (int)strcspn(name + 1, "$"), name + 1); // some have a mark after a dollar
     void *p = dlsym(RTLD_DEFAULT, own);
     if (p) return p;
     if (!strcmp(name, "__tlv_bootstrap")) return own_variable_of;
     if (name[1] == 'k' && (name[2] == 'S' || name[2] == 'C')) return blank;
-    if ((p = dlsym(RTLD_DEFAULT, name + 1))) return p;
+    if ((p = dlsym(RTLD_DEFAULT, own + 2))) return p;
     SAY("nothing for %s\n", name);
     return trap(name);
 }
@@ -414,8 +507,8 @@ static int64_t sleb(const uint8_t **p) {
     do { b = *(*p)++; v |= (int64_t)(b & 0x7F) << s; s += 7; } while (b & 0x80);
     return b & 0x40 && s < 64 ? v | -(1ll << s) : v;
 }
-static uint64_t segments[16], slide;
-static void bind(const uint8_t *p, const uint8_t *end, int lazy) {
+static uint64_t segments[16], slide; // of what is being loaded
+static void bind_all(const uint8_t *p, const uint8_t *end, int lazy) {
     uint64_t at = 0; int64_t addend = 0; const char *name = 0; void *to = 0;
     while (p < end) {
         uint8_t op = *p & 0xF0, low = *p & 15; p++;
@@ -456,23 +549,26 @@ static void rebase(const uint8_t *p, const uint8_t *end) {
     }
 }
 
-int main(int count, char **arguments) {
-    if (count < 2) return 2;
-    d___stdinp = stdin; d___stdoutp = stdout; d___stderrp = stderr;
-    loud = getenv("RUN_LOUD") != 0;
-    path_of = arguments[1];
-    attached = getenv("RUN_DEBUGGER") && strcmp(getenv("RUN_DEBUGGER"), "gone");
-    handle_with_us(SIGTRAP);
-    int fd = open(arguments[1], O_RDONLY);
+// A program, or a library that it loads: one of these, or null.
+typedef struct { uint64_t slide, header, entry; const uint32_t *symbols; const uint8_t *names; } Image;
+static Image *load(const char *path) {
+    static Image images[MOST_LOADED];
+    static int loaded;
+    Image *image = &images[loaded];
+    int fd = open(path, O_RDONLY);
     struct stat s;
-    if (fd < 0 || fstat(fd, &s)) { perror(arguments[1]); return 2; }
+    if (fd < 0 || loaded == MOST_LOADED || fstat(fd, &s)) return 0;
     const uint8_t *f = mmap(0, s.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
     uint32_t commands = *(uint32_t *)(f + 16);
-    if (*(uint32_t *)f != 0xFEEDFACF) return 2;
+    if (*(uint32_t *)f != 0xFEEDFACF) return 0;
     // iOS puts programs above 4 GB; the slide keeps the usual place of Windows programs free or takes it.
-    slide = getenv("RUN_SLIDE") ? strtoull(getenv("RUN_SLIDE"), 0, 16) : 0x4000000;
-    uint64_t entry = 0, header = 0; const uint32_t *info = 0;
+    if (!loaded) slide = getenv("RUN_SLIDE") ? strtoull(getenv("RUN_SLIDE"), 0, 16) : 0x4000000;
+    else slide = ((uint64_t)mmap(0, s.st_size + (64 << 20), PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0) + PAGE) & ~PAGE;
+    image->slide = slide;
+    const uint32_t *info = 0;
     const uint8_t *c = f + 32;
+    uint64_t *variables = 0, *last_variable = 0;
     int n = 0;
     for (uint32_t i = 0; i < commands; i++, c += *(uint32_t *)(c + 4)) {
         uint32_t what = *(uint32_t *)c;
@@ -480,31 +576,62 @@ int main(int count, char **arguments) {
             const uint64_t *g = (const uint64_t *)(c + 24);
             uint64_t at = g[0] + slide;
             segments[n++] = at;
-            // The first values of each thread's own variables: section types 17 and 18, zeros.
+            // The first values of each thread's own variables, of section types 17 and 18, which is zeros, and their records.
             const uint8_t *section = c + 72;
             for (uint32_t k = *(uint32_t *)(c + 64); k--; section += 80) {
                 uint8_t kind = section[64];
-                if (kind != 17 && kind != 18) continue;
                 uint64_t from = *(uint64_t *)(section + 32) + slide, till = from + *(uint64_t *)(section + 40);
-                if (!own_first) own_first = (uint8_t *)from;
-                own_size = till - (uint64_t)own_first;
+                if (kind == 19) { variables = (uint64_t *)from; last_variable = (uint64_t *)till; }
+                if (kind != 17 && kind != 18) continue;
+                if (!own[loaded].first) own[loaded].first = (uint8_t *)from;
+                own[loaded].size = till - (uint64_t)own[loaded].first;
             }
-            if (!g[0]) continue; // __PAGEZERO
-            if (!g[2]) header = at;
+            if (!strcmp((const char *)c + 8, "__PAGEZERO")) continue;
+            if (!g[2]) image->header = at;
             uint64_t size = (g[1] + PAGE) & ~PAGE;
-            if (mmap((void *)at, size, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) != (void *)at) { perror("run: segment"); return 2; }
+            if (mmap((void *)at, size, 7, MAP_PRIVATE | MAP_ANONYMOUS | (loaded ? MAP_FIXED : MAP_FIXED_NOREPLACE), -1, 0) != (void *)at) { perror("run: segment"); return 0; }
             memcpy((void *)at, f + g[2], g[3]);
             __builtin___clear_cache((char *)at, (char *)at + size);
         } else if (what == 0x80000022 || what == 0x22) info = (const uint32_t *)(c + 8);
-        else if (what == 0x80000028) entry = *(uint64_t *)(c + 8);
-        else if (what == 0x80000034) { fprintf(stderr, "run: link it with -no_fixup_chains\n"); return 2; }
+        else if (what == 0x80000028) image->entry = *(uint64_t *)(c + 8);
+        else if (what == 2) { const uint32_t *t = (const uint32_t *)(c + 8); image->symbols = (const uint32_t *)(f + t[0]); image->names = f + t[2]; }
+        else if (what == 0x80000034) { fprintf(stderr, "run: link it with -no_fixup_chains\n"); return 0; }
     }
     if (info) {
         rebase(f + info[0], f + info[0] + info[1]);
-        bind(f + info[2], f + info[2] + info[3], 0);
-        bind(f + info[6], f + info[6] + info[7], 1);
+        bind_all(f + info[2], f + info[2] + info[3], 0);
+        bind_all(f + info[6], f + info[6] + info[7], 1);
     }
-    int code = ((int (*)(int, char **, char **))(header + entry))(count - 1, arguments + 1, environ);
+    for (; variables < last_variable; variables += 3) variables[1] = loaded;
+    loaded++;
+    return image;
+}
+// Only what is beside the program, and only what a library shows.
+void *d_dlopen(const char *path, int how) {
+    char room[1024];
+    if (strncmp(path, "@executable_path/", 17)) return 0;
+    snprintf(room, sizeof room, "%.*s/%s", (int)(strrchr(path_of, '/') - path_of), path_of, path + 17);
+    return load(room);
+}
+void *d_dlsym(void *from, const char *name) {
+    Image *image = from;
+    if ((int64_t)from <= 0 || !image->names) return 0;
+    // Each has its name's place, a kind, whose lowest bit says that it is seen from outside, and its own.
+    for (const uint32_t *s = image->symbols; (const uint8_t *)s < image->names; s += 4)
+        if ((s[1] & 0x1F) == 0xF && !strcmp((const char *)image->names + s[0] + 1, name)) return (void *)(*(uint64_t *)(s + 2) + image->slide);
+    return 0;
+}
+
+int main(int count, char **arguments) {
+    if (count < 2) return 2;
+    d___stdinp = stdin; d___stdoutp = stdout; d___stderrp = stderr;
+    loud = getenv("RUN_LOUD") != 0;
+    path_of = arguments[1];
+    attached = getenv("RUN_DEBUGGER") && strcmp(getenv("RUN_DEBUGGER"), "gone");
+    handle_with_us(SIGTRAP, 1);
+    Image *program = load(arguments[1]);
+    if (!program) { perror(arguments[1]); return 2; }
+    int code = ((int (*)(int, char **, char **))(program->header + program->entry))(count - 1, arguments + 1, environ);
     fflush(0);
     return code;
 }

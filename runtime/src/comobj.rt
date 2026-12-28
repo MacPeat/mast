@@ -72,13 +72,20 @@ pub const STORAGE_ROOT: u64 = 27;
 pub const OWN_FACTORY: u64 = 28;
 /// The IErrorInfo of an error of the Windows Runtime's.
 pub const RESTRICTED_ERROR: u64 = 29;
+pub const TF_MANAGER: u64 = 30;
+pub const TF_EXTENDED: u64 = 31;
+pub const TF_SOURCE: u64 = 32;
+pub const TF_DOCUMENT: u64 = 33;
+pub const TF_PROFILES: u64 = 34;
+pub const TF_UI: u64 = 35;
+pub const TF_ENUM: u64 = 36;
 /// An object of another process with its IClientSecurity, a part; the channel of its proxies and of stubs; and the context of a call
 /// that is served.
-pub const REMOTE_OBJECT: u64 = 30;
-pub const REMOTE_BLANKET: u64 = 31;
-pub const CHANNEL: u64 = 32;
-pub const CALL_CONTEXT: u64 = 33;
-pub const OLE_CLASSES: u64 = 34;
+pub const REMOTE_OBJECT: u64 = 37;
+pub const REMOTE_BLANKET: u64 = 38;
+pub const CHANNEL: u64 = 39;
+pub const CALL_CONTEXT: u64 = 40;
+pub const OLE_CLASSES: u64 = 41;
 
 // oleaut32's.
 pub const TYPE_LIB: u64 = 64;
@@ -304,6 +311,9 @@ fn part_offset(class: u64) -> u64 {
         ERROR_CREATE => crate::errorinfo::CREATE_PART,
         RESTRICTED_LANGUAGE => crate::errorinfo::LANGUAGE_PART,
         RESTRICTED_ERROR => crate::errorinfo::ERROR_PART,
+        TF_EXTENDED => crate::tsf::EXTENDED_PART,
+        TF_SOURCE => crate::tsf::SOURCE_PART,
+        TF_UI => crate::tsf::UI_PART,
         REMOTE_BLANKET => crate::remote::BLANKET_PART,
         TYPE_LIB_CREATE => crate::typelib::LIB_PART,
         TYPE_INFO_CREATE => crate::typelib::INFO_PART,
@@ -500,6 +510,8 @@ fn offered<S: Sys>(s: &S, class: u64, o: u64, iid: (u64, u64)) -> Result<u64, Fa
     Ok(match class {
         STREAM | DOC_STREAM => if low == 0xC || iid == IID_ISEQUENTIALSTREAM { class } else { NO_CLASS },
         LOCK_BYTES => if low == 0xA { class } else { NO_CLASS },
+        TF_MANAGER | TF_PROFILES => crate::tsf::offered(class, iid),
+        TF_DOCUMENT => if iid == crate::tsf::IDOCUMENT { class } else { NO_CLASS },
         FREE_INNER => if low == 3 || low == 0x1CF { FREE_MARSHAL } else { NO_CLASS },
         STD_MARSHAL => if low == 3 { class } else { NO_CLASS },
         GLOBAL_TABLE => if low == 0x146 { class } else { NO_CLASS },
@@ -508,7 +520,7 @@ fn offered<S: Sys>(s: &S, class: u64, o: u64, iid: (u64, u64)) -> Result<u64, Fa
         BIND_CTX => if low == 0xE { class } else { NO_CLASS },
         RUNNING_TABLE => if low == 0x10 { class } else { NO_CLASS },
         MONIKER => if low == 0xF || low == 0x109 || low == 0x10C { class } else if iid == crate::moniker::IROTDATA { MONIKER_ROT } else { NO_CLASS },
-        ENUM => if iid == guid(s, o + crate::enumerate::E_IID)? { class } else { NO_CLASS },
+        ENUM | TF_ENUM => if iid == guid(s, o + crate::enumerate::E_IID)? { class } else { NO_CLASS },
         STORAGE => if low == 0xB { class } else if low == 0x13A { STORAGE_SETS } else if low == 0x12 && crate::storage::is_root(s, o)? { STORAGE_ROOT } else { NO_CLASS },
         PROP_STORAGE => if low == 0x138 { class } else { NO_CLASS },
         PROP_SETS => if low == 0x13A { class } else { NO_CLASS },
@@ -540,6 +552,7 @@ fn last<S: Sys>(s: &S, class: u64, o: u64) -> Result<(), Fault> {
     match class {
         STREAM => crate::stream::gone(s, o),
         LOCK_BYTES => crate::stream::gone(s, o),
+        TF_MANAGER | TF_PROFILES => crate::tsf::gone(s, class, o),
         FREE_INNER => Ok(()),
         STD_MARSHAL | GLOBAL_TABLE | OWN_FACTORY | RUNNING_TABLE | CHANNEL | CALL_CONTEXT => Ok(()),
         REMOTE_OBJECT => crate::remote::gone(s, o),
@@ -549,7 +562,7 @@ fn last<S: Sys>(s: &S, class: u64, o: u64) -> Result<(), Fault> {
         CONTEXT => Ok(()),
         BIND_CTX => crate::moniker::context_gone(s, o),
         MONIKER => crate::moniker::gone(s, o),
-        ENUM => crate::enumerate::gone(s, o),
+        ENUM | TF_ENUM => crate::enumerate::gone(s, o),
         STORAGE => crate::storage::storage_gone(s, o),
         DOC_STREAM => crate::storage::stream_gone(s, o),
         PROP_STORAGE => crate::propset::gone(s, o),
@@ -857,6 +870,14 @@ fn prepare_ole<S: Sys>(s: &S, m: u64, b: u64) {
     fill_class(s, m, b, RESTRICTED, &crate::errorinfo::RESTRICTED_METHODS);
     fill_class(s, m, b, RESTRICTED_LANGUAGE, &crate::errorinfo::LANGUAGE_METHODS);
     fill_class(s, m, b, RESTRICTED_ERROR, &crate::errorinfo::METHODS);
+    fill_class(s, m, b, TF_MANAGER, &crate::tsf::METHODS);
+    let after = fill_class(s, m, b, TF_EXTENDED, &crate::tsf::METHODS);
+    crate::com::fill_table(s, m, after, &crate::tsf::EXTRA);
+    fill_class(s, m, b, TF_SOURCE, &crate::tsf::SOURCE_METHODS);
+    fill_class(s, m, b, TF_DOCUMENT, &crate::tsf::DOCUMENT_METHODS);
+    fill_class(s, m, b, TF_PROFILES, &crate::tsf::PROFILE_METHODS);
+    fill_class(s, m, b, TF_UI, &crate::tsf::UI_METHODS);
+    fill_class(s, m, b, TF_ENUM, &crate::tsf::ENUM_METHODS);
     fill_class(s, m, b, OLE_ADVISE, &crate::oleapi::OLE_HOLDER_METHODS);
     fill_class(s, m, b, DATA_ADVISE, &crate::oleapi::DATA_HOLDER_METHODS);
     fill_class(s, m, b, OWN_FACTORY, &crate::classes::FACTORY_METHODS);
