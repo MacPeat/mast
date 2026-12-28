@@ -124,6 +124,7 @@ OSStatus mast_trusted(uint64_t from, CFArrayRef *out) {
         if (says[0] >= 0 && says[1] >= 0 && (from == 0 || says[0] + says[1] > 0)) CFArrayAppendValue(good, c);
     }
     for (int k = 0; k < 2; k++) if (set[k]) CFRelease(set[k]);
+    if (getenv("MAST_WATCH")) fprintf(stderr, "mast: %ld of %ld certificates are trusted (%s)\n", (long)CFArrayGetCount(good), (long)CFArrayGetCount(all), from == 0 ? "macOS" : from == 1 ? "the user's settings" : "the administrator's settings");
     CFRelease(all);
     *out = good;
     return 0;

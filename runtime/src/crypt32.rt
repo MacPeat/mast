@@ -35,6 +35,9 @@ const FIXED: u64 = 288;
 /// Set in B_NEXT of a certificate that was taken out of its store while somebody has it: the next one, held, so that an enumeration
 /// goes on from there.
 const OUT: u64 = 1;
+/// What the list of the Mac's roots counts for in B_REFS: all stores and modules of the program share it, so that no root may ever go.
+/// Else every server would be one that nobody trusts, until the program ends.
+const ROOT: u64 = 1 << 40;
 
 // A 32-bit program gets a twin of the block's CERT_CONTEXT, in its own memory and layout: a mark and the block's place, the
 // context of 20 bytes, its CERT_INFO of 112, the extensions of 16 each, and the bytes that all of them lead to. The block is
@@ -362,6 +365,11 @@ pub fn blob_at<S: Sys>(s: &S, at: u64) -> Result<(u64, u64), Fault> {
 pub fn hold(block: u64) { poke(block + B_REFS, peek(block + B_REFS) + 1); }
 pub fn let_go<S: Sys>(s: &S, block: u64) {
     let left = peek(block + B_REFS) - 1;
+    if left == ROOT - 1 {
+        // A program that lets go of a root too often: Windows' store has it nevertheless.
+        if s.p(ROOTS_READ) == 1 { s.set_p(ROOTS_READ, 2); tell(s, b"the program let go of a root certificate more often than it had it; it stays in the store\n"); }
+        return;
+    }
     poke(block + B_REFS, left);
     if left != 0 { return; }
     if peek(block + B_NEXT) & OUT != 0 && peek(block + B_NEXT) != OUT { let_go(s, peek(block + B_NEXT) & !OUT); }
@@ -424,6 +432,7 @@ pub fn first_of<S: Sys>(s: &S, st: u64) -> u64 {
             if at + 4 + n > size { break; }
             if !seen_root(s, all + at + 4, n) {
                 if let Some(b) = make_block(s, all + at + 4, n, 0) {
+                    poke(b + B_REFS, ROOT);
                     if last == 0 { s.set_p(ROOTS, b); } else { poke(last + B_NEXT, b); }
                     last = b;
                 }

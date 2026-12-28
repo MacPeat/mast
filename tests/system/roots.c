@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // The roots that a program with a TLS of its own finds, as curl with OpenSSL does: how many ROOT has, how many when it is opened again,
-// and a sum of all of them that doesn't depend on their order. See run.sh for the ways it is started in.
+// and a sum of all of them that doesn't depend on their order. Between the two one of them is let go of too often, which may not take it
+// out of the store that all of the program shares. See run.sh for the ways it is started in.
 #include <windows.h>
 #include <wincrypt.h>
 #include <stdio.h>
@@ -22,7 +23,13 @@ static int roots(unsigned long long *sum) {
 }
 int main(void) {
     unsigned long long sum;
-    int first = roots(&sum), again = roots(&sum);
+    int first = roots(&sum);
+    HCERTSTORE store = CertOpenSystemStoreA(0, "ROOT");
+    PCCERT_CONTEXT c = NULL;
+    for (int i = 0; i < 20 && first; i++) c = CertEnumCertificatesInStore(store, c);
+    for (int i = 0; i < 3 && c; i++) CertFreeCertificateContext(c);
+    CertCloseStore(store, 0);
+    int again = roots(&sum);
     printf("%d %d %llx\n", first, again, sum);
     return 0;
 }
