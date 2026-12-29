@@ -87,6 +87,11 @@ if wanted ec; then
         "$tools/$2-w64-mingw32-clang" "${flags[@]}" -shared -DDLL tests/arm/ec/small.c -o "$at/small.dll" && "$tools/$1-w64-mingw32-clang" "${flags[@]}" tests/arm/ec/small.c -o "$at/small.exe" \
             && try "ARM64EC: small functions of Windows, a program of $1, a library of $2" "$at/small.exe" || failed=$((failed + 1))
     done
+    for pair in "arm64ec x86_64" "x86_64 arm64ec"; do
+        set -- $pair; at="$out/ec/cheap-$1"; mkdir -p "$at"
+        "$tools/$2-w64-mingw32-clang" "${flags[@]}" -fno-builtin -shared -DDLL tests/arm/ec/cheap.c -o "$at/cheap.dll" && "$tools/$1-w64-mingw32-clang" "${flags[@]}" -fno-builtin tests/arm/ec/cheap.c -o "$at/cheap.exe" \
+            && try "ARM64EC: the heap and the C runtime, a program of $1, a library of $2" "$at/cheap.exe" || failed=$((failed + 1))
+    done
     for kind in arm64ec x86_64; do
         mkdir -p "$out/ec/$kind"
         "$tools/$kind-w64-mingw32-clang" "${flags[@]}" -shared tests/arm/ec/library.c -o "$out/ec/$kind/library.dll" -Wl,--out-implib,"$out/ec/$kind.a" || failed=$((failed + 1))
