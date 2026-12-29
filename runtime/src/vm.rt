@@ -861,7 +861,8 @@ fn keep_freed<S: Sys>(s: &S, at: u64) -> Option<(u64, u64)> {
     enter(s);
     let r = match own(s, at) { Some(r) => r, None => { leave(s); return None; } };
     let (start, whole) = (peek(r), peek(r + 8));
-    if start != at & !0xFFF || whole > MOST_KEPT || peek(r + 24) & !OPEN != MEM_PRIVATE || !by_table(s) { leave(s); return None; }
+    // What is left of a region that lost its beginning may start anywhere, and no new one does.
+    if start != at & !0xFFF || start & 0xFFFF != 0 || whole > MOST_KEPT || peek(r + 24) & !OPEN != MEM_PRIVATE || !by_table(s) { leave(s); return None; }
     let list = s.p(REGIONS);
     if peek(list + KEPT_COUNT) + peek(list + KEPT_COMING) >= KEPT_ROOM { leave(s); return None; }
     poke(list + KEPT_COMING, peek(list + KEPT_COMING) + 1);

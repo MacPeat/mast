@@ -933,6 +933,7 @@ pub fn __setusermatherr<S: Sys>(_s: &S, _f: u64) -> Answer { Ok(0) }
 /// _beginthreadex: a thread whose function returns its code. Partial: security attributes are taken and not kept.
 pub fn _beginthreadex<S: Sys>(s: &S, _security: u64, size: u64, start: u64, argument: u64, flags: u64, id: u64) -> Answer {
     if start == 0 { return invalid(s, EINVAL, 0); }
+    s.will_want(id, 4)?;
     match crate::threads::create(s, size & 0xFFFFFFFF, flags & crate::threads::CREATE_SUSPENDED, start, argument, crate::threads::CRT) {
         Ok((h, number)) => { s.want32(id, number)?; Ok(h) }
         Err(e) => { from_windows(s, win32(e)); Ok(0) }

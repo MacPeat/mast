@@ -67,6 +67,9 @@ pub trait GuestMem: Place {
     /// The same where a null pointer means that the caller doesn't want it.
     fn want32(&self, at: u64, value: u64) -> Result<(), Fault> { if at != 0 { self.w32(at, value) } else { Ok(()) } }
     fn want64(&self, at: u64, value: u64) -> Result<(), Fault> { if at != 0 { self.w64(at, value) } else { Ok(()) } }
+    /// Whether such a result can be written, before anything is done: a handler of the program's may put the memory there and go on, and then
+    /// the whole call is made again, see `dispatch::finish`.
+    fn will_want(&self, at: u64, size: u64) -> Result<(), Fault> { if at != 0 { self.span(at, size, WRITE)?; } Ok(()) }
 
     fn give(&self, to: u64, from: u64, size: u64) -> Result<(), Fault> {
         if size != 0 { copy(self.span(to, size, WRITE)?, from, size); }

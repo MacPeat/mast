@@ -249,6 +249,7 @@ pub fn GetExitCodeThread<S: Sys>(s: &S, h: u64, to: u64) -> Answer { match objec
 /// CreateThread. Partial: security attributes are taken and not kept.
 pub fn CreateThread<S: Sys>(s: &S, _security: u64, size: u64, start: u64, parameter: u64, flags: u64, id: u64) -> Answer {
     if start == 0 { return fail(s, ERROR_BAD_PARAMETER); }
+    s.will_want(id, 4)?;
     match threads::create(s, size, flags & 0xFFFFFFFF, start, parameter, threads::PLAIN) {
         Ok((h, number)) => { s.want32(id, number)?; Ok(h) }
         Err(e) => refuse(s, e),
@@ -259,6 +260,7 @@ pub fn CreateRemoteThread<S: Sys>(s: &S, process: u64, security: u64, size: u64,
     match object::get(s, process, object::PROCESS_OBJECT) {
         Ok(o) => if o != peek(s.p(HANDLES)) {
             if start == 0 { return fail(s, ERROR_BAD_PARAMETER); }
+            s.will_want(id, 4)?;
             return match crate::far::create(s, o, size, flags & 0xFFFFFFFF, start, parameter) { Ok((h, number)) => { s.want32(id, number)?; Ok(h) } Err(e) => refuse(s, e) };
         },
         Err(e) => return refuse(s, e),

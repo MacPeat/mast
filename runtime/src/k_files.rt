@@ -234,9 +234,13 @@ pub fn seek<S: Sys>(s: &S, h: u64, by: u64, from: u64) -> Result<u64, u64> {
     file::set_position(s, o, at);
     Ok(at)
 }
-pub fn SetFilePointerEx<S: Sys>(s: &S, h: u64, by: u64, new: u64, from: u64) -> Answer { match seek(s, h, by, from) { Ok(at) => { s.want64(new, at)?; Ok(1) } Err(e) => fail(s, e) } }
+pub fn SetFilePointerEx<S: Sys>(s: &S, h: u64, by: u64, new: u64, from: u64) -> Answer {
+    if file_of(s, h).is_ok() { s.will_want(new, 8)?; }
+    match seek(s, h, by, from) { Ok(at) => { s.want64(new, at)?; Ok(1) } Err(e) => fail(s, e) }
+}
 pub fn SetFilePointer<S: Sys>(s: &S, h: u64, low: u64, high: u64, from: u64) -> Answer {
     let by = if high == 0 { signed32(low) } else { (low & 0xFFFFFFFF) | (s.r32(high)? << 32) };
+    if file_of(s, h).is_ok() { s.will_want(high, 4)?; }
     // Without the high half a position past 4 GB can't be told, so it isn't taken.
     match seek(s, h, by, from) {
         Ok(at) => { if high != 0 { s.w32(high, at >> 32)?; } set_last_error(s, 0); Ok(at & 0xFFFFFFFF) }

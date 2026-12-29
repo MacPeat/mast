@@ -636,6 +636,7 @@ pub fn NtCreateSemaphore<S: Sys>(s: &S, out: u64, _access: u64, attributes: u64,
 pub fn NtReleaseSemaphore<S: Sys>(s: &S, handle: u64, by: u64, old: u64) -> Answer {
     let o = match object::get(s, handle, SEMAPHORE) { Ok(o) => o, Err(e) => return Ok(e) };
     if by == 0 || by > 0x7FFFFFFF { return Ok(INVALID_PARAMETER); }
+    s.will_want(old, 4)?;
     crate::shared_object::begin(s, o, true);
     let count = peek(o + object::SIGNAL);
     if count + by > peek(o + object::LIMIT) { crate::shared_object::end(s, o); return Ok(SEMAPHORE_LIMIT_EXCEEDED); }
@@ -1049,7 +1050,7 @@ pub fn NtQuerySystemInformation<S: Sys>(s: &S, class: u64, to: u64, size: u64, g
 /// Seconds since 1970 of a time in units since 1601.
 pub fn unix(time: u64) -> u64 { (time / 10000000).wrapping_sub(11644473600) }
 
-pub fn NtQuerySystemTime<S: Sys>(s: &S, to: u64) -> Answer { s.w64(to, s.now())?; Ok(SUCCESS) }
+pub fn NtQuerySystemTime<S: Sys>(s: &S, to: u64) -> Answer { s.w64(to, crate::reads::time(s))?; Ok(SUCCESS) }
 pub fn NtQueryPerformanceCounter<S: Sys>(s: &S, to: u64, frequency: u64) -> Answer { s.w64(to, s.ticks())?; s.want64(frequency, 10000000)?; Ok(SUCCESS) }
 /// RtlQueryPerformanceCounter: what kernel32's QueryPerformanceCounter gives.
 pub fn RtlQueryPerformanceCounter<S: Sys>(s: &S, to: u64) -> Answer { s.w64(to, s.ticks())?; Ok(1) }
@@ -1094,6 +1095,7 @@ pub fn NtDuplicateObject<S: Sys>(s: &S, from: u64, handle: u64, to: u64, out: u6
     if options & 1 != 0 && r.is_ok() && to == 0 { return Ok(object::close(s, handle)); }
     if to == 0 { return Ok(INVALID_HANDLE); }
     let o = match r { Ok(o) => o, Err(e) => return Ok(e) };
+    s.will_want(out, 8)?;
     let grant = match crate::k_base::second_grant(s, handle, o, access, options) { Ok(g) => g, Err(e) => { if options & 1 != 0 { object::close(s, handle); } return Ok(e); } };
     match open_handle(s, o) {
         // OBJ_INHERIT.

@@ -82,6 +82,9 @@ for compiler in x86_64 i686; do
     $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/tables.c -o "$out/tables.exe"
     echo "tables of functions"
     (cd "$out" && "$mast" run tables.exe) || failed=$((failed + 1))
+    $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/once.c -o "$out/once.exe"
+    echo "work that is done once"
+    (cd "$out" && "$mast" run once.exe) || failed=$((failed + 1))
   fi
   $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/files.c -o "$out/files-$compiler.exe"
   echo "one file read by many threads, $compiler"

@@ -97,13 +97,13 @@ pub fn time<S: Sys>(s: &S) -> u64 {
     if t < peek(at + UNTIL) { return most(t.wrapping_add(peek(at + AHEAD)), peek(at + LEAST)); }
     let (before, now) = (s.ticks(), s.now());
     let counter = s.ticks();
-    // Someone stopped this thread in between.
-    if counter < before || counter - before > 20 { return most(now, peek(at + LEAST)); }
     let (ahead, least_now, until) = (peek(at + AHEAD), peek(at + LEAST), peek(at + UNTIL));
     let given = if until == 0 { 0 } else { most(least(counter, until).wrapping_add(ahead), least_now) };
     // This one is given now, so it is the least that anyone gets, also who read the counter a while ago: the Mac tells the time in steps,
     // and what the clock is ahead is a little less at times than it was.
     let floor = if given > now && given - now < 1000000 { given } else { now };
+    // Someone stopped this thread in between.
+    if counter < before || counter - before > 20 { return floor; }
     let turn = peek(at + TURN);
     // Both are full barriers. Only who has the lock writes here.
     while !s.exchange(at + TURN, 8, turn, turn + 1) {}
