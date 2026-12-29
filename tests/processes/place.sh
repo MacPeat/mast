@@ -26,6 +26,9 @@ try alone/Shooter/Binaries/Win64 alone/Shooter/Content/data 'D:\Binaries\Win64\p
 mkdir -p "$out"/{gog,boxedgog}/Game "$out/epic/Game/.egstore"; touch "$out"/{gog,boxedgog}/Game/goggame-1234567890.info
 try gog/Game/pc gog/Game/EDIT/tables/data 'D:\pc\place.exe D:\pc there | D:\pc\place.exe D:\pc there' '..\EDIT\tables\data' child
 try epic/Game/Shipping/One epic/Game/Data/data 'D:\Shipping\One\place.exe D:\Shipping\One there' '..\..\Data\data'
+# MetaTrader's folder has its name below D:, for each program in it.
+mkdir -p "$out/trader/MetaTrader 5"; touch "$out/trader/MetaTrader 5/MetaEditor64.exe"
+try "trader/MetaTrader 5" "trader/MetaTrader 5/MQL5/data" 'D:\MetaTrader 5\place.exe D:\MetaTrader 5 there' 'MQL5\data'
 try none/Game/pc none/Game/pc/data 'D:\place.exe D:\ there' data
 MAST_SANDBOX=on try boxedgog/Game/pc boxedgog/Game/EDIT/data 'D:\pc\place.exe D:\pc there | D:\pc\place.exe D:\pc there' '..\EDIT\data' child
 MAST_SANDBOX=on try boxed/Game/bin boxed/Game/share/data 'D:\bin\place.exe D:\bin there' '..\share\data'
