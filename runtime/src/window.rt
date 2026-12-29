@@ -2614,6 +2614,10 @@ pub fn GetParent<S: Sys>(s: &S, h: u64) -> Answer {
     if peek(w + W_STYLE) & WS_CHILD != 0 { return Ok(handle(peek(w + W_PARENT))); }
     Ok(handle(peek(w + W_OWNER)))
 }
+/// GWLP_HWNDPARENT: the window that a window lies in, and of one that lies in none its owner.
+pub fn parent_or_owner<S: Sys>(s: &S, w: u64) -> u64 {
+    if peek(w + W_PARENT) == 0 || top_level(s, w) { peek(w + W_OWNER) } else { peek(w + W_PARENT) }
+}
 /// GetAncestor: GA_PARENT 1, GA_ROOT 2, GA_ROOTOWNER 3.
 pub fn GetAncestor<S: Sys>(s: &S, h: u64, kind: u64) -> Answer {
     let w = any(s, h);
@@ -2868,7 +2872,7 @@ pub fn window_long<S: Sys>(s: &S, h: u64, index: u64, value: u64, set: bool, siz
     let old = match index {
         -4 => peek(w + W_PROC),
         -6 => peek(w + W_INSTANCE),
-        -8 => handle(peek(w + W_OWNER)),
+        -8 => handle(parent_or_owner(s, w)),
         -12 => peek(w + W_ID),
         -16 => peek(w + W_STYLE),
         -20 => peek(w + W_EXSTYLE),
