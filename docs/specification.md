@@ -15,7 +15,7 @@ runtime to install by hand, and no settings page that has to be visited.
 | --- | --- |
 | **Runs on** | Apple silicon, macOS 27 or later. Built and tested on an M6; people have run it on M1 to M5 |
 | **Runs** | 64-bit and 32-bit x86 programs, and ARM64 programs with some gaps |
-| **Windows API** | 11,700 functions in 193 DLLs. 9,507 of them answer, 2,193 only fail as documented |
+| **Windows API** | 12,200 functions in 202 DLLs. 9,978 of them answer, 2,222 only fail as documented |
 | **Games** | [Those that were tried](games.md), with how far each came |
 | **State** | Early development. [The first release](#the-first-release) is 1.0.0: expect bugs |
 | **Licence** | AGPL-3.0 only |
@@ -485,6 +485,15 @@ go while it runs the program's code and while it sleeps.
 | Mappings | Sections of files and of the page file, named ones shared | `k_base.rt`, `shared_object.rt` |
 | `cmd.exe` and the small programs of Windows | Images of the system layer whose code is in the runtime | `cmd.rt`, `tools.rt`, `filetools.rt`, `regtools.rt` |
 | Sockets | On the Mac's, with overlapped requests on kqueue | `winsock.rt` |
+
+**What ends a wait for a pipe or a socket.** Tests: `tests/processes/stops.c` and `streams.c`, and `tests/sockets/net.c`.
+
+- **Pipes.** `CancelIoEx`, `CancelSynchronousIo`, `DisconnectNamedPipe` and the last `CloseHandle` end a read, a `ConnectNamedPipe`, and a write to
+  a full pipe. Writes go in the order in which they were called, each block whole. With `PIPE_NOWAIT` a write takes what fits and says how much
+  that was, but for pipes of messages, which still wait.
+- **Sockets.** `closesocket` wakes the threads that wait for that socket in `recv`, `accept`, `select` or `WSAPoll`, and the last of them closes it.
+- **Threads.** `TerminateThread` also ends one that is about to sleep, or that waits for a pipe or a socket.
+- **Wait completion packets** (`NtCreateWaitCompletionPacket` and its two companions) are there, as every program built with Go 1.27 starts with them.
 
 **Not there:** some of ntdll's `Tp*` functions, and placeholders of memory at less than 16 KB.
 

@@ -69,7 +69,7 @@ After the opening, which takes under a second and ends at a click or a key, a ne
 | A game's page | Plays, and chooses the engine right below. Everything else is in boxes to open, each with a sentence on what is in it and how much was changed. Those for mods and problems come last |
 | Graphics | Chooses the engine for all games, with the same boxes |
 | Your engines, D3DMetal, VR headset | Adds what Mast comes without, step by step. The build for Rosetta 2 shows D3DMetal only if its framework has the bridge to it |
-| Updates | [Updates](#updates), and sees what is installed |
+| Updates | [Updates](#updates), opens a new version's release notes on GitHub, and sees what is installed |
 | Storage | Clears caches, and looks after containers and folders |
 | Logs | [Watches the next game, makes a report, and shows what was written](../docs/trouble.md#see-what-happened-and-report-it), with names and secrets hidden |
 | Settings | Chooses theme, light or dark, and language, adds libraries, migrates, gets help. Rarely used things are in the box "More" |
@@ -77,6 +77,8 @@ After the opening, which takes under a second and ends at a click or a key, a ne
 What a person starts is shown at the window's lower edge on every page, with what is being waited for: somebody to sign in to Steam, Steam,
 or the program's first window. It goes when that window is there. What fails is said on top of the page, with a button for the next step, such as
 another engine, the missing launcher, or a library to add.
+
+The programs that run are listed at the bottom of the sidebar. The red button there, **Stop all**, asks once and then ends all of them. The app stays open.
 
 ## What works
 
