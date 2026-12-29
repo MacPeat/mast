@@ -291,7 +291,7 @@ impl<'a, S: Sys> Headers<'a, S> {
         Ok(S_OK)
     }
 }
-fn part(text: &[u8], s: &impl Sys) -> Part { let mut b = Buffer::new(s); b.text(text); Part { at: b.at, size: b.size } }
+fn part<S: Sys>(text: &[u8], s: &S) -> Part { let mut b = Buffer::new(s); b.text(text); Part { at: b.at, size: b.size } }
 
 /// An array of C strings, with commas between them, kept with a size before it.
 fn joined<S: Sys>(s: &S, list: u64, count: u64) -> Result<Option<Part>, Fault> {
