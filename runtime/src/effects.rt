@@ -143,6 +143,8 @@ pub trait Vm: Place {
     fn ec_helper(&self, which: u64) -> u64;
     /// Writes the thunk for functions without one, and gives where calls return to in it.
     fn ec_thunk(&self, at: u64) -> u64;
+    /// One of Mast's own DLLs is there, some of whose functions such code can call without a crossing, see host/ec-quick.h.
+    fn ec_library(&self, base: u64);
     /// Makes pages ones of such code, and ones that can be written again.
     fn ec_code(&self, at: u64, size: u64) -> bool;
     fn ec_data(&self, at: u64, size: u64) -> bool;

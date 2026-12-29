@@ -253,6 +253,19 @@ def setters(clang):
     return '// Made by tools/signatures.py of signatures/calls.s and calls32.s.\n' + ''.join(lines)
 
 
+def beginnings(code):
+    """What each quick function of guest.s begins with, for mast_ec_library in host/ec.c, which knows by that whether an export is as Mast made it.
+    The others begin like any stub."""
+    none = Function('', 'none', 'void', [])
+    none.id = 0
+    # The number is behind these 8 bytes.
+    plain = stub(none)[:8]
+    first = {name[:-6]: (body + plain)[:8] for name, body in code.items() if name.endswith('@quick')}
+    rows = ['    { "%s", 0x%016Xull },\n' % (name, struct.unpack('<Q', first[name])[0]) for name in sorted(first, key=str.encode)]
+    return ('// Made by tools/signatures.py of signatures/guest.s.\n#define QUICK_NONE 0x%016Xull\n' % struct.unpack('<Q', plain)[0]
+            + 'typedef struct { const char *name; unsigned long long first; } Begins;\nstatic const Begins quick_begin[] = {\n%s};\n' % ''.join(rows))
+
+
 def trimmed(code, target):
     """Without the `nop`s that stand before the next function."""
     if target != 'aarch64':
@@ -803,6 +816,7 @@ def build(clang):
     sources(functions, owned, messages)
     write(os.path.join(BUILD, 'prototypes.h'), header(libraries))
     write(os.path.join(BUILD, 'calls.h'), setters(clang))
+    write(os.path.join(BUILD, 'quick.h'), beginnings(code))
     rows = []
     for library in libraries.values():
         for name, row in sorted(library.exports.items()):

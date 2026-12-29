@@ -20,6 +20,7 @@
 #include "host/arm.h"
 #include "host/ec.h"
 #include "host/state.h"
+#include "build/quick.h"
 
 #define F(t, at) (*(uint64_t *)((t) + (at)))
 #define ALTERNATE 0x10000
@@ -34,11 +35,23 @@ extern char mast_ec_enters[], mast_ec_filled[], mast_ec_entered[], mast_ec_helpe
     mast_ec_again[], mast_ec_left[], mast_ec_end[];
 extern char mast_ec_thunk_begins[], mast_ec_thunk_returns[], mast_ec_thunk_ends[];
 extern char mast_ec_check[], mast_ec_return[], mast_ec_information[];
+extern uint64_t mast_counter_rate(void);
+// What ECQ of ec-quick.h made: the functions, and a record of each.
+extern char mast_ec_slow[], mast_ec_slow_ends[], mast_ec_finish[];
+extern char quick_begins[] __asm("section$start$__TEXT$__mast_ecq"), quick_ends[] __asm("section$end$__TEXT$__mast_ecq");
+typedef struct { const char *name; char *function; } Quick;
+extern const Quick quicks[] __asm("section$start$__DATA$__mast_ecq"), quicks_end[] __asm("section$end$__DATA$__mast_ecq");
 
 // A bit for each page of 4 KB that has ARM64EC code, 1 for those of the lowest addresses.
 uint8_t *mast_ec_map;
 // Where the program's memory has the thunk for functions that have none.
 uint64_t mast_ec_thunk;
+// The exports with ARM64 versions, see mast_ec_check, and by how many bits the counter of rdtsc is ahead of the Mac's.
+typedef struct { uint64_t export, begins, function, unused; } Export;
+#define EXPORTS (1u << EC_QUICK_BITS)
+#define EXPORTS_BEHIND 512
+Export *mast_ec_quick;
+uint32_t mast_ec_ahead;
 static pthread_key_t key;
 
 static int is_ec(uint64_t at) { return at >> 47 == 0 && mast_ec_map[at >> 15] >> (at >> 12 & 7) & 1; }
@@ -97,6 +110,51 @@ void mast_ec_took(uint64_t t) {
     uint64_t mxcsr = F(t, CPU_MXCSR), control = F(t, E_FPCR), marks = F(t, E_FPSR);
     if ((control & 0x1C00000) != control_of(mxcsr)) mxcsr = (mxcsr & ~0xE000ull) | (control >> 23 & 1) << 13 | (control >> 22 & 1) << 14 | (control >> 24 & 1) << 15;
     F(t, CPU_MXCSR) = (mxcsr & ~63ull) | (marks & 1) | (marks >> 7 & 1) << 1 | (marks >> 1 & 15) << 2;
+}
+
+// Mast's functions that ARM64EC code calls without a crossing, see ec-quick.h.
+
+static int in_quick(uint64_t pc) { return pc >= (uint64_t)quick_begins && pc < (uint64_t)quick_ends; }
+static int by_name(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+
+// One of Mast's own DLLs is in the process, which stays: its exports with an ARM64 version go into the table. What they begin with is from the
+// signature table and not from memory, where a hook may be already.
+uint64_t mast_ec_library(uint64_t base) {
+    const uint8_t *b = (const uint8_t *)base;
+    uint32_t place = *(uint32_t *)(b + *(uint32_t *)(b + 60) + 24 + 112), size = *(uint32_t *)(b + *(uint32_t *)(b + 60) + 24 + 116);
+    if (!place || !mast_ec_quick) return 0;
+    const uint32_t *exports = (const uint32_t *)(b + place);
+    uint32_t count = exports[6];
+    const uint32_t *functions = (const uint32_t *)(b + exports[7]), *names = (const uint32_t *)(b + exports[8]);
+    const uint16_t *numbers = (const uint16_t *)(b + exports[9]);
+    uint64_t found = 0;
+    for (const Quick *q = quicks; q < quicks_end; q++) {
+        uint32_t low = 0, high = count;
+        while (low < high) { uint32_t i = (low + high) / 2; if (strcmp((const char *)b + names[i], q->name) < 0) low = i + 1; else high = i; }
+        if (low == count || strcmp((const char *)b + names[low], q->name)) continue;
+        uint32_t at = functions[numbers[low]];
+        // It is another DLL's, which comes here itself.
+        if (at >= place && at < place + size) continue;
+        uint64_t export = base + at;
+        const Begins *begins = bsearch(&q->name, quick_begin, sizeof quick_begin / sizeof *quick_begin, sizeof *quick_begin, by_name);
+        Export *e = mast_ec_quick + ((export ^ export >> EC_QUICK_BITS) >> 5 & (EXPORTS - 1));
+        while (e->export && e->export != export) e++;
+        // The last place stays empty, where every search ends.
+        if (e->export || e + 1 >= mast_ec_quick + EXPORTS + EXPORTS_BEHIND) continue;
+        e->begins = begins ? begins->first : QUICK_NONE;
+        e->function = (uint64_t)q->function;
+        __atomic_store_n(&e->export, export, __ATOMIC_RELEASE);
+        found++;
+    }
+    return found;
+}
+
+// The thread is in one of these functions, or on the slow way, and nothing has happened yet: it stands at the first instruction of the
+// caller's thunk instead, as if the caller had called that right away.
+static void to_thunk(ucontext_t *u) {
+    uint64_t thunk = u->uc_mcontext->__ss.__x[10];
+    if (!is_ec(thunk)) thunk = mast_ec_thunk;
+    u->uc_mcontext->__ss.__x[11] = u->uc_mcontext->__ss.__pc = thunk;
 }
 
 static uint64_t refused(uint64_t t, uint64_t at, uint64_t kind) {
@@ -204,8 +262,8 @@ uint64_t mast_ec_next(uint64_t t) {
             if (called(t)) return STOP_SYSCALL;
         }
         uint64_t rip = F(t, RIP);
-        // A helper that was stopped goes on where it was.
-        int helper = F(t, THREAD_ARM_HOW) == EC_WHOLE && rip >= (uint64_t)mast_ec_helpers && rip < (uint64_t)mast_ec_again;
+        // A function of Mast's that a page had to be made ready for goes on where it was.
+        int helper = F(t, THREAD_ARM_HOW) == EC_WHOLE && in_quick(rip);
         if (!is_ec(rip) && !helper) {
             F(t, THREAD_ARM_HOW) = EC_BOUNDARY;
             returned(t);
@@ -310,9 +368,24 @@ int mast_ec_signal(int number, siginfo_t *info, void *context) {
     if (pc >= (uint64_t)mast_ec_again && pc < (uint64_t)mast_ec_end) return number == SIGEMT;
     // No memory where a function was to be: that is for whoever calls it.
     if (number != SIGEMT && pc >= (uint64_t)mast_ec_looks && pc < (uint64_t)mast_ec_looked) { u->uc_mcontext->__ss.__pc = (uint64_t)mast_ec_plain; return 1; }
+    int quick = in_quick(pc), stops = number == SIGEMT;
+    if (quick || (pc >= (uint64_t)mast_ec_helpers && pc < (uint64_t)mast_ec_again)) {
+        int slow = pc >= (uint64_t)mast_ec_slow && pc < (uint64_t)mast_ec_slow_ends, done = pc == (uint64_t)mast_ec_finish;
+        // It goes on to its end and stops there: what a debugger, a profiler or a collector of garbage sees is the program's own code.
+        // All of these are leaves, so the way to do that is to have them return somewhere else.
+        if (stops && !slow && !done) {
+            if (!F(t, E_LATER)) { F(t, E_LATER) = u->uc_mcontext->__ss.__lr; u->uc_mcontext->__ss.__lr = (uint64_t)mast_ec_finish; }
+            return 1;
+        }
+        if (F(t, E_LATER)) { u->uc_mcontext->__ss.__lr = F(t, E_LATER); F(t, E_LATER) = 0; stops = 1; }
+        if (done) u->uc_mcontext->__ss.__pc = u->uc_mcontext->__ss.__lr;
+        // A refused access: the export meets it again. Not if something was done already, which x9 says.
+        else if (quick && (slow || u->uc_mcontext->__ss.__x[9])) { to_thunk(u); if (!stops) return 1; }
+        else stops = 0;
+    }
     take(t, u);
     int over = back_from_apart(t);
-    u->uc_mcontext->__ss.__x[0] = number == SIGEMT ? STOP_SAFEPOINT : over ? 0 : meaning(t, u, number);
+    u->uc_mcontext->__ss.__x[0] = stops ? STOP_SAFEPOINT : over ? 0 : meaning(t, u, number);
     u->uc_mcontext->__ss.__x[19] = t;
     u->uc_mcontext->__ss.__sp = F(t, E_HOST);
     u->uc_mcontext->__ss.__pc = (uint64_t)mast_ec_left;
@@ -333,6 +406,12 @@ uint64_t mast_ec_start(uint64_t maps) {
     void *map = mmap(NULL, maps << 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     if (map == MAP_FAILED) return 0;
     mast_ec_map = map;
+    Export *exports = mmap(NULL, (EXPORTS + EXPORTS_BEHIND) * sizeof *exports, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (exports == MAP_FAILED) { munmap(map, maps << 32); return 0; }
+    mast_ec_quick = exports;
+    uint64_t rate;
+    __asm__("mrs %0, cntfrq_el0" : "=r"(rate));
+    while (rate << mast_ec_ahead < mast_counter_rate()) mast_ec_ahead++;
     pthread_key_create(&key, done_with);
     struct sigaction act = { .sa_sigaction = on_signal, .sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESTART };
     sigfillset(&act.sa_mask);

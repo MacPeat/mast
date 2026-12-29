@@ -60,6 +60,7 @@ fn begin<S: Sys>(s: &S) -> bool {
     vm::mark_ec(s, at, size, true);
     s.set_p(EC_THUNK, s.ec_thunk(at));
     if !vm::image_pages(s, at, size, 0x20) { return false; }
+    for i in 0..s.p(MODULE_COUNT) { let m = module::nth(s, i); if peek(m + module::STATE) & module::SYSTEM != 0 { s.ec_library(peek(m + module::BASE)); } }
     s.set_t(ARM, MIXED);
     let mut t = s.p(THREADS);
     while t != 0 { poke(t + ARM, MIXED); t = peek(t + NEXT_THREAD); }
@@ -369,6 +370,8 @@ fn refused<S: Sys>(s: &S, at: u64, kind: u64) {
         if kind == 1 && value & WRITE != 0 && (at ^ s.t(RIP)) & !0xFFF == 0 { s.set_t(E_ONE, s.t(RIP)); }
         if kind < 2 && value & (kind + 1) != 0 { if s.t(E_LAST + 16) != 0 { s.guard(at & !0xFFF, 4096, value); } return; }
     }
+    // One of Mast's functions that ARM64EC code calls directly had begun to change memory: it is the caller's, where the call returns.
+    if kind < 2 && !vm::is_ec(s, s.t(RIP)) { s.set_t(RIP, s.t(X87)); }
     exception::access(s, at, kind)
 }
 /// What stopped the program in such code, see host/ec.c. False if it is what stops translated code.

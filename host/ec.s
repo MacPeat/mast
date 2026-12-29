@@ -104,7 +104,7 @@ _mast_ec_helpers:
 // __os_arm64x_check_icall and __os_arm64x_check_icall_cfg: x11 is a function's address, and x10 a thunk that calls an x86-64
 // one of its kind. An ARM64EC function stays in x11. Else x9 gets the address, and x11 the thunk. No register that an argument may
 // be in changes. __os_arm64x_check_call has an ARM64EC function in x9 and what stands for it in x86-64 code in x11: as long as
-// nobody has changed the latter, it leads to the former.
+// nobody has changed the latter, it leads to the former. For an export of Mast's with an ARM64 version x11 gets that, see ec-quick.h.
 .globl _mast_ec_check
 _mast_ec_check:
     adrp x16, _mast_ec_map@PAGE
@@ -117,11 +117,30 @@ _mast_ec_check:
     lsr w17, w17, w9
     tbz w17, #0, 1f
     ret
-    // The x86-64 stand-in that a linker makes for an ARM64EC function that others find by its name:
-    // mov rax, rsp; mov [rax+20h], rbx; push rbp; pop rbp; jmp. Nobody may have changed it. A page that isn't there is no such.
+    // Is it such an export? The table has its address, the 8 bytes that it begins with as long as no hook is there, and its ARM64 version. The
+    // place follows from the address, and is the next one for as long as another export has it, see mast_ec_library in ec.c.
+1:  adrp x17, _mast_ec_quick@PAGE
+    ldr x17, [x17, _mast_ec_quick@PAGEOFF]
+    eor x9, x11, x11, lsr #EC_QUICK_BITS
+    and x9, x9, #(((1 << EC_QUICK_BITS) - 1) << 5)
+    add x17, x17, x9
+2:  ldr x9, [x17]
+    cmp x9, x11
+    b.ne 3f
 .globl _mast_ec_looks
 _mast_ec_looks:
-1:  ldr x17, [x11]
+    ldr x9, [x11]
+    ldp x16, x17, [x17, #8]
+    cmp x9, x16
+    b.ne Lplain
+    mov x9, x11
+    mov x11, x17
+    ret
+3:  add x17, x17, #32
+    cbnz x9, 2b
+    // The x86-64 stand-in that a linker makes for an ARM64EC function that others find by its name:
+    // mov rax, rsp; mov [rax+20h], rbx; push rbp; pop rbp; jmp. Nobody may have changed it. A page that isn't there is no such.
+    ldr x17, [x11]
     movz x9, #0x8B48
     movk x9, #0x48C4, lsl #16
     movk x9, #0x5889, lsl #32
