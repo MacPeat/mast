@@ -839,7 +839,8 @@ fn cannot_start<S: Sys>(s: &S, kind: &[u8], what: &[(&[u8], Wide)]) {
     let (exe, mac) = (full_path(nth(s, 0)), scratch(s, 1032));
     let size = crate::bridge::mac_path(s, { let mut w = Buffer::new(s); w.wide(exe); w.done().at }, mac, 1025);
     b.byte(9);
-    if size < 1025 { b.bytes(mac, size); }
+    // Its size has the zero at its end, which is no part of the path.
+    if size > 0 && size < 1025 { b.bytes(mac, size - 1); }
     s.event(kind, b.at, b.size);
 }
 

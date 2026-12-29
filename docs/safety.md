@@ -39,6 +39,7 @@ So use it for programs that you don't trust.
 ## What Mast itself does
 
 - It sends nothing: no analytics, no account, no licence check.
+- If a program needs Visual C++ or DirectX, Mast can download it from Microsoft. It [asks you first](launching.md#a-game-that-brings-none), and runs only what Microsoft signed.
 - It installs no service that keeps running.
 
 More: [Full Mast Specification, Security and privacy](specification.md#16-security-and-privacy).

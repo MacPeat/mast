@@ -97,6 +97,31 @@ heard installed "^addon 3010 "; heard installed "^ended 0 "; runs installed 2
 touch -t 202601010103 "$own"; MAST_ADDON_ANSWER=install opens "$own"; heard "there already" "^ended 0 "; runs "there already" 2
 [ ! -e "$MAST_CONTAINERS/shared/Windows/System32/OpenAL32.dll" ] || fail "an installer that nobody signed got to every program"
 
+# A game with no installer beside it: Microsoft's is downloaded once somebody agreed, here from a server of the test's own. Without Microsoft's
+# signature it never runs, nor does what a broken connection left. The real one is for runtimes.sh.
+served=$out/served; mkdir -p "$served" "$out/tmp" "$out/Games/Bare"; bare=$out/Games/Bare/game.exe
+printf 'LIBRARY MSVCP110.dll\nEXPORTS\nalGetError\n' > "$out/vc.def"; x86_64-w64-mingw32-dlltool -d "$out/vc.def" -l "$out/vc.a"
+part -mwindows -DGAME tests/launching/addon.c "$out/vc.a" -o "$bare"
+cp "$out/setup.exe" "$served/vcredist_x64.exe"
+python3 tests/launching/server.py "$served" & server=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$served/port" ] && break; sleep 0.5; done
+fetches() { # WHAT HOW ANSWER THE-LOG'S-LINE
+  echo "$2" > "$served/how"; : > "$served/asked"
+  MAST_DOWNLOADS=http://127.0.0.1:$(cat "$served/port") MAST_FETCH_ANSWER=$3 TMPDIR=$out/tmp/ opens "$bare"
+  heard "$1" "^missing 0 MSVCP110.dll"; heard "$1" "$4"
+  ! grep -q "^addon\|^noaddon" "$MAST_APP_LOG" || fail "$1: an installer ran: $(cat "$MAST_APP_LOG")"
+  [ -z "$(find "$out/tmp" -name 'mast-fetch*')" ] || fail "$1: the download is still there"
+}
+fetches "nobody said yes" "" no "^ended"; [ ! -s "$served/asked" ] || fail "the server was asked before anybody said yes"
+fetches "a download that nobody signed" "" fetch "^nofetch 4 msvcp110.dll$"
+grep -q "^/vcredist_x64.exe Mast$" "$served/asked" || fail "what the server was asked for: $(cat "$served/asked")"
+fetches "a connection that breaks" cut fetch "^nofetch 2 "
+fetches "a file that isn't there" gone fetch "^nofetch 2 "
+fetches "a server that sends it elsewhere" away fetch "^nofetch 2 "
+kill $server; wait $server 2> /dev/null
+fetches "a server that doesn't answer" "" fetch "^nofetch 2 "
+rm -r "$out/Games/Bare"; "$mast" apps update
+
 # Its app in the Trash: what it saved stays unless the person says so, then it can be put back, and not while a program uses it.
 id=$("$mast" inspect "$own" | awk '/^container/ {print $2}'); place=$MAST_CONTAINERS/$id; echo mine > "$place/saved.txt"
 mkdir -p "$MAST_TRASH/Folder.app/Contents"

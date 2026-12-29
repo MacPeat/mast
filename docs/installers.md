@@ -27,13 +27,14 @@ Steam is at its library page in 8 to 10 seconds.
 
 Before a game's first start, Steam runs the setups that the game needs. These run through by themselves:
 
-- Visual C++ 2008, 2010, 2013, and 2015 to 2022
+- Visual C++ 2005 to 2022
 - DirectX of June 2010, and its web setup
 - XNA Framework 4.0
 - PhysX: the setups of 2008 that older games bring along, and NVIDIA's current 9.26, with their windows and without
 - .NET 10 Desktop, and the WebView2 runtime
 
 Opened by yourself, setups of DirectX, Visual C++, .NET and PhysX install once for all your programs: [Good to know](containers.md#good-to-know).
+A game from no launcher that needs Visual C++ or DirectX [gets it from Microsoft](launching.md#a-game-that-brings-none) after one click.
 
 ## How setups are run
 

@@ -45,9 +45,21 @@ Many games need something of Microsoft's or others that Windows doesn't have by 
 - **It worked if the DLL is there**, whatever the installer said. One that failed isn't run again by itself.
 - **A game of Steam's, Epic's or another launcher's** is left to the launcher, which installs these itself.
 
-**If a program can't start because a DLL is missing, an alert names it**, says what brings it, and offers the installer if there is one. If the folder has none for a Visual C++, a button downloads the right file from Microsoft: open it with Mast,
-and start the game again. In Terminal, `mast run`
-says the same and asks nothing.
+## A game that brings none
+
+**If a program can't start because something of these is missing, an alert names it**, and what brings it. If the folder has the installer, it offers that. If not:
+
+1. Click **Download and Open**.
+2. Mast downloads the installer of Visual C++ or DirectX from Microsoft, checks that Microsoft signed it, and installs it for all your Windows programs.
+3. The program opens.
+
+- **Nothing is downloaded before you click.** By installing you accept Microsoft's licence. **Cancel** stops the download.
+- **What isn't Microsoft's own signed installer never runs.** It is deleted, and so is the right one once it did its work.
+- **If the download fails,** the alert says why, and has a button to Microsoft's page.
+- **OpenAL, PhysX and DLLs of the game itself** aren't downloaded. The alert only names them.
+- **A program that another one started,** as a game by its launcher, is that one's to start again: Mast says when it is time.
+
+In Terminal, `mast run` says the same with the address, asks nothing and downloads nothing.
 
 ## Games of launchers
 

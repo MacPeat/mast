@@ -50,6 +50,7 @@ static struct {
     void (*lacks_free)(mast_lack **, size_t);
     int (*lacks_answer)(const char *, mast_container *, const char *);
     mast_status (*lack_install)(const char *, mast_container *, const mast_lack *, uint32_t, int *, int *);
+    mast_status (*lack_fetch)(mast_lack *, int (*)(uint64_t, uint64_t, void *), void *);
 } mast;
 
 static void note(const char *what, const char *path, int code) {
@@ -92,6 +93,7 @@ static BOOL load_framework(void) {
     mast.lacks_free = dlsym(h, "mast_lacks_free");
     mast.lacks_answer = dlsym(h, "mast_lacks_answer");
     mast.lack_install = dlsym(h, "mast_lack_install");
+    mast.lack_fetch = dlsym(h, "mast_lack_fetch");
     if (!mast.lacks_free || !mast.lacks_answer || !mast.lack_install) mast.lacks = NULL;
     return mast.launch && mast.wait_async && mast.release && mast.strerror && mast.container_open
         && mast.container_free && mast.container_grant && mast.container_path && mast.container_for && mast.signer && mast.is_addon && mast.app_add && mast.apps_update;
@@ -129,6 +131,9 @@ static NSArray *arguments_of(NSString *command, NSString *link) {
     NSMutableSet<NSString *> *started, *told;
     NSString *container_id;         // the container of what was started last, where the programs that it starts are too
     NSPanel *progress;
+    NSProgressIndicator *bar;
+    NSButton *stopper;
+    _Atomic int stopping;           // the person doesn't want the download any more
     BOOL installing;                // an add-on for every program runs, and these wait for its end
     NSMutableArray<NSString *> *waiting;
 }
@@ -216,40 +221,73 @@ enum { NO_DLL = (int)0xC0000135, NO_FUNCTION = (int)0xC0000139 };
     [alert release];
     return r;
 }
-- (void)showProgress:(NSString *)text {
+// How far a download is, or that something is installed, which has no end that anybody knows and isn't stopped halfway.
+- (void)showProgress:(NSString *)text done:(uint64_t)done of:(uint64_t)all loading:(BOOL)loading {
     if (quiet()) return;
     if (!progress) {
-        progress = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 380, 84) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+        progress = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 400, 116) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
         [progress setTitle:@"Mast"];
         [progress setReleasedWhenClosed:NO];
         [progress setHidesOnDeactivate:NO];
-        NSTextField *label = [NSTextField labelWithString:@""];
-        [label setFrame:NSMakeRect(20, 48, 340, 18)];
+        NSTextField *label = [NSTextField labelWithString:@""], *size = [NSTextField labelWithString:@""];
+        [label setFrame:NSMakeRect(20, 80, 360, 18)];
         [label setLineBreakMode:NSLineBreakByTruncatingMiddle];
         [label setTag:1];
-        NSProgressIndicator *bar = [[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 18, 340, 20)] autorelease];
-        [bar setIndeterminate:YES];
-        [bar startAnimation:nil];
-        [[progress contentView] addSubview:label];
-        [[progress contentView] addSubview:bar];
+        [size setFrame:NSMakeRect(20, 20, 250, 16)];
+        [size setTextColor:[NSColor secondaryLabelColor]];
+        [size setFont:[NSFont monospacedDigitSystemFontOfSize:[NSFont smallSystemFontSize] weight:NSFontWeightRegular]];
+        [size setTag:2];
+        bar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 50, 360, 20)];
+        stopper = [[NSButton buttonWithTitle:@"Cancel" target:self action:@selector(stopLoading:)] retain];
+        [stopper setFrame:NSMakeRect(286, 12, 94, 32)];
+        [stopper setKeyEquivalent:@"\e"];
+        for (NSView *one in @[label, size, bar, stopper]) [[progress contentView] addSubview:one];
         [progress center];
     }
     [(NSTextField *)[[progress contentView] viewWithTag:1] setStringValue:text];
+    NSString *(^bytes)(uint64_t) = ^(uint64_t n) { return [NSByteCountFormatter stringFromByteCount:(long long)n countStyle:NSByteCountFormatterCountStyleFile]; };
+    [(NSTextField *)[[progress contentView] viewWithTag:2] setStringValue:!loading || !done ? @"" : all ? [NSString stringWithFormat:@"%@ of %@", bytes(done), bytes(all)] : bytes(done)];
+    [bar setIndeterminate:!loading || !all];
+    if (loading && all) [bar setDoubleValue:100.0 * (double)done / (double)all]; else [bar startAnimation:nil];
+    [stopper setHidden:!loading];
+    if ([progress isVisible]) return;
     [NSApp activateIgnoringOtherApps:YES];
     [progress makeKeyAndOrderFront:nil];
 }
+- (void)stopLoading:(id)sender { stopping = 1; }
 
-// Runs the installers of these lacks, one after another, away from the main thread, and then says how many DLLs aren't there still. It
-// takes the list.
-- (void)install:(mast_lack **)list count:(size_t)count which:(NSIndexSet *)which for:(NSString *)path container:(mast_container *)container then:(void (^)(NSUInteger))then {
+// Called as a download goes on, away from the main thread, by mast_lack_fetch.
+struct loading { MastAppDelegate *app; const char *package; };
+static int loads(uint64_t done, uint64_t all, void *ctx) {
+    struct loading *l = ctx;
+    MastAppDelegate *app = l->app;
+    if (quiet()) return 0;
+    NSString *text = [[NSString alloc] initWithFormat:@"Downloading %s…", l->package];
+    dispatch_async(dispatch_get_main_queue(), ^{ if (!app->stopping) [app showProgress:text done:done of:all loading:YES]; [text release]; });
+    return app->stopping;
+}
+
+// Runs the installers of these lacks, one after another, away from the main thread, and then says how many DLLs aren't there still. Those of
+// `load`, which may be nil, are downloaded first: if that fails, nothing more is done, and `loaded` says why. It takes the list.
+- (void)install:(mast_lack **)list count:(size_t)count which:(NSIndexSet *)which load:(NSIndexSet *)load for:(NSString *)path container:(mast_container *)container then:(void (^)(NSUInteger left, mast_status loaded))then {
     NSString *program = [path copy];
-    void (^after)(NSUInteger) = [then copy];
-    NSIndexSet *these = [which copy];
+    void (^after)(NSUInteger, mast_status) = [then copy];
+    NSIndexSet *these = [which copy], *absent = [load copy];
+    stopping = 0;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         __block NSUInteger left = 0;
-        [these enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
+        __block mast_status loaded = MAST_OK;
+        // All of the downloads first: what is installed then is all that was asked for, or nothing.
+        [absent enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
+            struct loading how = {self, list[i]->package};
+            loads(0, 0, &how);
+            loaded = mast.lack_fetch(list[i], loads, &how);
+            note(loaded == MAST_OK ? "fetched" : "nofetch", loaded == MAST_OK ? list[i]->installer : list[i]->dll, (int)loaded);
+            if (loaded != MAST_OK) *stop = YES;
+        }];
+        if (loaded == MAST_OK) [these enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
             const mast_lack *l = list[i];
-            dispatch_sync(dispatch_get_main_queue(), ^{ [self showProgress:[NSString stringWithFormat:@"Installing %s…", l->package]]; });
+            dispatch_sync(dispatch_get_main_queue(), ^{ [self showProgress:[NSString stringWithFormat:@"Installing %s…", l->package] done:0 of:0 loading:NO]; });
             int code = 0, there = 0;
             // Once it has failed without its windows, it shows them: they say more than its number.
             mast_status status = mast.lack_install([program fileSystemRepresentation], container, l, l->state == MAST_INSTALL_ENDED ? MAST_INSTALL_SHOWN : 0, &code, &there);
@@ -257,10 +295,11 @@ enum { NO_DLL = (int)0xC0000135, NO_FUNCTION = (int)0xC0000139 };
             note(there ? "addon" : "noaddon", l->installer, status == MAST_OK ? code : -(int)status);
         }];
         dispatch_async(dispatch_get_main_queue(), ^{
+            self->stopping = 1;
             [self->progress orderOut:nil];
             mast.lacks_free(list, count);
-            after(left);
-            [after release]; [program release]; [these release];
+            after(left, loaded);
+            [after release]; [program release]; [these release]; [absent release];
         });
     });
 }
@@ -315,7 +354,7 @@ static NSString *joined(NSArray<NSString *> *words) {
     if (!which.count) { mast.lacks_answer([path fileSystemRepresentation], container, "open"); mast.lacks_free(list, count); go(); return; }
     NSString *program = [path copy];
     void (^start)(void) = [go copy];
-    [self install:list count:count which:which for:path container:container then:^(NSUInteger left) {
+    [self install:list count:count which:which load:nil for:path container:container then:^(NSUInteger left, mast_status loaded) {
         // Written down only now: if the Mac is switched off meanwhile, the next start asks again.
         mast.lacks_answer([program fileSystemRepresentation], container, "install");
         start();
@@ -323,21 +362,9 @@ static NSString *joined(NSArray<NSString *> *words) {
     }];
 }
 
-// Microsoft's own file for a package of Visual C++, by "Microsoft Visual C++ Redistributable latest supported downloads" on
-// learn.microsoft.com, or nil: that page has none for 2005.
-static NSString *download_of(const char *package) {
-    static const char *const files[][2] = {
-        {"Microsoft Visual C++ 2008 (x86)", "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe"},
-        {"Microsoft Visual C++ 2008 (x64)", "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe"},
-        {"Microsoft Visual C++ 2010 (x86)", "https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x86.exe"},
-        {"Microsoft Visual C++ 2010 (x64)", "https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x64.exe"},
-        {"Microsoft Visual C++ 2012 (x86)", "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe"},
-        {"Microsoft Visual C++ 2012 (x64)", "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe"},
-        {"Microsoft Visual C++ 2013 (x86)", "https://aka.ms/highdpimfc2013x86enu"}, {"Microsoft Visual C++ 2013 (x64)", "https://aka.ms/highdpimfc2013x64enu"},
-        {"Microsoft Visual C++ 2015-2022 (x86)", "https://aka.ms/vc14/vc_redist.x86.exe"}, {"Microsoft Visual C++ 2015-2022 (x64)", "https://aka.ms/vc14/vc_redist.x64.exe"},
-        {"Microsoft Visual C++ 2015-2022 (arm64)", "https://aka.ms/vc14/vc_redist.arm64.exe"}};
-    for (size_t i = 0; package && i < sizeof files / sizeof *files; i++) if (!strcmp(files[i][0], package)) return [NSString stringWithUTF8String:files[i][1]];
-    return nil;
+// Where the maker has the package for a Mac that Mast can download it for, or NULL. An older framework doesn't say.
+static const char *download_of(const mast_lack *l) {
+    return mast.lack_fetch && l->struct_size > offsetof(mast_lack, download) ? l->download : NULL;
 }
 
 // Says why a program didn't start, and what helps. `arguments` are those that it was started with, or nil if another program started it.
@@ -346,64 +373,89 @@ static NSString *download_of(const char *package) {
     NSString *what = words.count > 1 ? words[1] : @"";
     BOOL dll = ![[words firstObject] isEqual:@"nofunction"];
     note(dll ? "missing" : "nofunction", [[NSString stringWithFormat:@"%@ %@", what, path] UTF8String], 0);
-    if (quiet()) return;
-    NSString *title = [NSString stringWithFormat:@"“%@” can't start", [path lastPathComponent]];
-    if (!dll) {
-        NSArray *parts = [what componentsSeparatedByString:@"!"];
-        [self ask:title text:[NSString stringWithFormat:@"It needs the function %@ of %@, which isn't there. If the DLL is part of the game, its files may be damaged or of another version. If it is one of Windows', Mast doesn't have the function yet.", [parts lastObject], [parts firstObject]] buttons:@[@"Close"]];
-        return;
-    }
+    const char *answer = getenv("MAST_FETCH_ANSWER");
+    if (quiet() && !answer) return;
+    NSString *name = [path lastPathComponent], *title = [NSString stringWithFormat:@"“%@” can't start", name];
     mast_lack **list = NULL;
     size_t count = 0;
     if (mast.lacks) mast.lacks([path fileSystemRepresentation], container, 0, &list, &count);
+    // A function that Mast's own copy of a DLL hasn't got, and that of a package has.
+    NSArray *parts = [what componentsSeparatedByString:@"!"];
+    NSString *part = dll ? nil : [[parts firstObject] lowercaseString];
+    BOOL whole = NO;
+    for (size_t i = 0; part && i < count; i++) whole = whole || (list[i]->package && [part isEqual:[NSString stringWithUTF8String:list[i]->dll]]);
+    if (!dll && !whole) {
+        if (list) mast.lacks_free(list, count);
+        if (quiet()) return;
+        [self ask:title text:[NSString stringWithFormat:@"It needs the function %@ of %@, which isn't there. If the DLL is part of the game, its files may be damaged or of another version. If it is one of Windows', Mast doesn't have the function yet.", [parts lastObject], [parts firstObject]] buttons:@[@"Close"]];
+        return;
+    }
     NSMutableString *text = [NSMutableString string];
-    NSMutableIndexSet *which = [NSMutableIndexSet indexSet];
-    BOOL launcher = [self isOfLauncher:path container:container], visual = NO;
-    // What Microsoft has a file of its own for, if that is one alone.
-    NSString *file_of = nil;
-    int wanted = 0;
+    NSMutableIndexSet *which = [NSMutableIndexSet indexSet], *load = [NSMutableIndexSet indexSet];
+    NSMutableArray *packages = [NSMutableArray array];
+    BOOL launcher = [self isOfLauncher:path container:container], direct = NO;
     for (size_t i = 0; i < count; i++) {
         const mast_lack *l = list[i];
         if (!l->needed) continue;
-        NSString *file = l->installer ? [[NSString stringWithUTF8String:l->installer] lastPathComponent] : nil;
-        [text appendFormat:l->package ? @"%s is missing. It comes with %s.\n" : @"%s is missing. It isn't part of Windows, and may belong to the game: its files may not be complete.\n", l->dll, l->package];
-        if (l->package && strstr(l->package, "Visual C++")) visual = YES, wanted++, file_of = download_of(l->package);
-        if (!file || launcher || !container) continue;
+        NSString *file = l->installer && !launcher ? [[NSString stringWithUTF8String:l->installer] lastPathComponent] : nil;
+        if ([part isEqual:[NSString stringWithUTF8String:l->dll]]) [text appendFormat:@"It needs the function %@ of %s, which Mast's own copy doesn't have. %s has it.\n", [parts lastObject], l->dll, l->package];
+        else [text appendFormat:l->package ? @"%s is missing. It comes with %s.\n" : @"%s is missing. It isn't part of Windows, and may belong to the game: its files may not be complete.\n", l->dll, l->package];
+        if (!container) continue;
+        // One that ran and didn't bring it is no better the second time, and Microsoft's own may be newer.
+        BOOL failed = file && l->state == MAST_INSTALL_ENDED;
+        if (!file || (failed && download_of(l))) {
+            if (!download_of(l)) continue;
+            if (failed) [text appendFormat:@"The installer “%@” in the game's folder ran already and ended with code %d, but the DLL still isn't there.\n", file, l->exit_code];
+            [which addIndex:i];
+            [packages addObject:[NSString stringWithUTF8String:l->package]];
+            direct = direct || !strstr(l->package, "Visual C++");
+            [load addIndex:i];
+            continue;
+        }
         [which addIndex:i];
-        if (l->state == MAST_INSTALL_ENDED) [text appendFormat:@"Its installer “%@” ran already and ended with code %d, but the DLL still isn't there.\n", file, l->exit_code];
+        if (failed) [text appendFormat:@"Its installer “%@” ran already and ended with code %d, but the DLL still isn't there.\n", file, l->exit_code];
         else if (l->state == MAST_INSTALL_BEGAN) [text appendFormat:@"Its installer “%@” began once and wasn't finished.\n", file];
         else [text appendFormat:@"Its installer “%@” is in the game's folder%@.\n", file, l->verified ? @", signed by its maker" : @"; Mast can't verify who made it, so install it only if you trust where the game comes from"];
     }
     if (!text.length) [text appendFormat:@"%@ is missing.\n", what.length ? what : @"A DLL that it needs"];
-    if (launcher) [text appendString:@"\nA launcher installed this game, and usually this too: let it verify the game's files, then start the game again."];
-    NSMutableArray *buttons = [NSMutableArray array];
-    if (which.count) [buttons addObject:arguments ? @"Install and Open" : @"Install"]; else if (visual) [buttons addObject:wanted == 1 && file_of ? @"Download from Microsoft" : @"Microsoft's Downloads…"];
-    [buttons addObject:@"Close"];
-    if (visual && !which.count && !launcher) [text appendString:wanted == 1 && file_of
-        ? @"\nThe game's folder has no installer for it, but Microsoft gives it out for free. Download it in your browser, open the file with Mast, and start this again. Every Windows program has it then."
-        : @"\nMicrosoft gives it out for free. Open its installer once, and every Windows program has it."];
-    NSInteger r = [self ask:title text:[text stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]] buttons:buttons];
-    if (r == 0 && which.count) {
-        running++;
-        NSString *program = [path copy];
-        NSArray *given = [arguments copy];
-        char *id = strdup([[[NSString stringWithUTF8String:mast.container_path(container)] lastPathComponent] UTF8String]);
-        mast_container *kept = NULL;
-        mast.container_open(id, &kept);
-        free(id);
-        [self install:list count:count which:which for:path container:kept then:^(NSUInteger left) {
-            // Its own end says what still lacks. What another program started is that one's to start again.
-            if (given) [self start:program arguments:given container:kept];
-            else [self ask:left ? @"It isn't there yet" : @"It is installed" text:left ? @"The installer ended, but what the program needs still isn't there." : [NSString stringWithFormat:@"Start “%@” again.", [program lastPathComponent]] buttons:@[@"Close"]];
-            mast.container_free(kept);
-            [program release]; [given release];
-            self->running--;
-            [self quitIfIdle];
-        }];
-        return;
+    if (launcher && !which.count) [text appendString:@"\nA launcher installed this game, and usually this too: let it verify the game's files, then start the game again."];
+    if (packages.count) {
+        title = [NSString stringWithFormat:@"“%@” needs %@", name, joined(packages)];
+        [text appendFormat:@"\nMast can download %@ from Microsoft, check that Microsoft signed %@, and install %@ for all your Windows programs. By installing you accept Microsoft's licence.", packages.count > 1 ? @"them" : @"it", packages.count > 1 ? @"them" : @"it", packages.count > 1 ? @"them" : @"it"];
     }
-    if (r == 0 && visual) [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:wanted == 1 && file_of ? file_of : @"https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"]];
-    if (list) mast.lacks_free(list, count);
+    NSMutableArray *buttons = [NSMutableArray array];
+    if (which.count) [buttons addObject:packages.count ? arguments ? @"Download and Open" : @"Download and Install" : arguments ? @"Install and Open" : @"Install"];
+    [buttons addObject:@"Close"];
+    NSInteger r = quiet() ? strcmp(answer, "fetch") != 0 : [self ask:title text:[text stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]] buttons:buttons];
+    if (r || !which.count) { if (list) mast.lacks_free(list, count); return; }
+    running++;
+    NSString *program = [path copy], *wanted = [joined(packages) copy];
+    NSArray *given = [arguments copy];
+    char *id = strdup([[[NSString stringWithUTF8String:mast.container_path(container)] lastPathComponent] UTF8String]);
+    mast_container *kept = NULL;
+    mast.container_open(id, &kept);
+    free(id);
+    [self install:list count:count which:which load:load for:path container:kept then:^(NSUInteger left, mast_status loaded) {
+        BOOL stopped = loaded == MAST_ACCESS_DENIED;
+        // The browser is what is left if Mast can't do it: Microsoft may have moved the file.
+        if (wanted.length && !stopped && (loaded != MAST_OK || left)) {
+            NSString *why = loaded == MAST_NOT_A_PROGRAM ? @"What came isn't what Microsoft signed, so Mast didn't open it. A network that asks you to sign in first may do that."
+                : loaded == MAST_SYSTEM_ERROR ? @"It couldn't be saved. The Mac's disk may be full."
+                : loaded != MAST_OK ? @"Microsoft's server can't be reached, or the connection broke. Check that the Mac is online, then start the program again."
+                : @"Microsoft's installer ended, but what the program needs still isn't there. Start it again to run the installer with its own windows, which may say why.";
+            note("notloaded", [program fileSystemRepresentation], (int)loaded);
+            if (!quiet() && [self ask:loaded == MAST_OK ? @"It isn't there yet" : [NSString stringWithFormat:@"Mast couldn't download %@", wanted]
+                text:[why stringByAppendingString:@"\n\nYou can also download it from Microsoft's page yourself and open the file with Mast."] buttons:@[@"Close", @"Open Microsoft's Page"]] == 1)
+                [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:direct ? @"https://www.microsoft.com/download/details.aspx?id=35" : @"https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"]];
+        }
+        // Its own end says what still lacks. What another program started is that one's to start again.
+        else if (given && !stopped) [self start:program arguments:given container:kept];
+        else if (!stopped && !quiet()) [self ask:left ? @"It isn't there yet" : @"It is installed" text:left ? @"The installer ended, but what the program needs still isn't there." : [NSString stringWithFormat:@"Start “%@” again.", [program lastPathComponent]] buttons:@[@"Close"]];
+        mast.container_free(kept);
+        [program release]; [given release]; [wanted release];
+        self->running--;
+        [self quitIfIdle];
+    }];
 }
 
 #ifndef MAST_APP_STUB

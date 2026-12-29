@@ -7,6 +7,8 @@
 // - `mast_lacks` says which DLLs a program needs and hasn't got, which package has each, and which installer beside the game brings that.
 // - `mast_lack_install` runs such an installer, one at a time in a container. Whether it did its work is told by the DLL, not by its exit
 //   code: newer packages of Visual C++ say that they failed if a still newer one is there.
+// - `mast_lack_fetch` downloads one from Microsoft where none is beside the game. It is used only if it is the package that it should be, with
+//   Microsoft's good signature, so it is no matter of trust which way it came.
 //
 // One whose maker's signature is good works in the container of add-ons for every program, and shows no window if its maker documents how.
 // Any other works in the program's own container, and always shows its windows. Nothing is run here without somebody having asked for it.
@@ -55,7 +57,27 @@ static int package_of(const char *dll) {
     if (!strncmp(dll, "physxloader", 11)) return PHYSX;
     return NOTHING;
 }
+enum { MOST = 256 << 20 };        // more than any of the downloads has
 static BOOL has_kinds(int package) { return package >= VC2005 && package <= VC14; }
+
+// Microsoft's own file for a package, or nil. Visual C++'s are of "Microsoft Visual C++ Redistributable latest supported downloads" on
+// learn.microsoft.com, but for the one of 2005, which that page sends to details.aspx?id=26347 of microsoft.com/download. DirectX's web
+// setup is id=35 there: it downloads what the Mac hasn't got, for programs of both widths.
+static NSString *download_of(int package, uint32_t machine) {
+    static const struct { int package; const char *x86, *x64, *arm64; } files[] = {
+        {VC2005, "https://download.microsoft.com/download/8/b/4/8b42259f-5d70-43f4-ac2e-4b208fd8d66a/vcredist_x86.EXE", "https://download.microsoft.com/download/8/b/4/8b42259f-5d70-43f4-ac2e-4b208fd8d66a/vcredist_x64.EXE", NULL},
+        {VC2008, "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe", "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe", NULL},
+        {VC2010, "https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x86.exe", "https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x64.exe", NULL},
+        {VC2012, "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe", "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe", NULL},
+        {VC2013, "https://aka.ms/highdpimfc2013x86enu", "https://aka.ms/highdpimfc2013x64enu", NULL},
+        {VC14, "https://aka.ms/vc14/vc_redist.x86.exe", "https://aka.ms/vc14/vc_redist.x64.exe", "https://aka.ms/vc14/vc_redist.arm64.exe"},
+        {DIRECTX, "https://download.microsoft.com/download/1/7/1/1718ccc4-6315-4d8e-9543-8e28a4e18c4c/dxwebsetup.exe", "https://download.microsoft.com/download/1/7/1/1718ccc4-6315-4d8e-9543-8e28a4e18c4c/dxwebsetup.exe", NULL}};
+    for (size_t i = 0; i < sizeof files / sizeof *files; i++) if (files[i].package == package) {
+        const char *file = machine == 0x14C ? files[i].x86 : machine == 0xAA64 ? files[i].arm64 : files[i].x64;
+        return file ? [NSString stringWithUTF8String:file] : nil;
+    }
+    return nil;
+}
 
 // The person's name for it. Those of Visual C++ are apart for each kind of processor.
 static NSString *package_name(int package, uint32_t machine) {
@@ -125,7 +147,17 @@ static NSString *named_in(NSString *program) {
     return [[all array] componentsJoinedByString:@"\n"];
 }
 
-// An installer beside a game.
+static NSString *digest_of(NSString *path) {
+    NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+    if (!data) return nil;
+    uint8_t sum[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, sum);
+    NSMutableString *text = [NSMutableString string];
+    for (int i = 0; i < 16; i++) [text appendFormat:@"%02x", sum[i]];
+    return text;
+}
+
+// An installer beside a game, or a downloaded one.
 @interface MastInstaller : NSObject { @public NSString *path; int package; uint32_t machine; BOOL verified; NSString *product; }
 @end
 @implementation MastInstaller
@@ -152,6 +184,13 @@ static MastInstaller *installer_at(NSString *path) {
     else if ([low hasPrefix:@"openal installer"]) package = OPENAL;
     else if (!strncmp(info.description, "NVIDIA PhysX", 12) || [name hasPrefix:@"physx"]) package = PHYSX;
     int is = package ? mast_is_addon(file) : 0;
+    // The packages of 2005 say nothing of themselves, but that Microsoft signed them. The last ones are known by their digests.
+    if (!package && [name hasPrefix:@"vcredist"]) {
+        NSString *digest = digest_of(path);
+        if ([digest isEqual:@"8648c5fc29c44b9112fe52f9a33f80e7"]) machine = 0x14C; else if ([digest isEqual:@"4487570bd86e2e1aac29db2a1d0a91eb"]) machine = 0x8664;
+        char maker[256];
+        if (machine && mast_signer(file, maker, sizeof maker) == 1) package = VC2005, is = 1;
+    }
     if (!is) return nil;
     MastInstaller *one = [[[MastInstaller alloc] init] autorelease];
     one->path = [path copy], one->package = package, one->machine = machine, one->verified = is == 1, one->product = [product copy];
@@ -222,15 +261,6 @@ static void add_line(NSString *list, NSString *line) {
     const char *text = [[line stringByAppendingString:@"\n"] UTF8String];
     if (f >= 0) { (void)!write(f, text, strlen(text)); close(f); }
 }
-static NSString *digest_of(NSString *path) {
-    NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
-    if (!data) return nil;
-    uint8_t sum[CC_SHA256_DIGEST_LENGTH];
-    CC_SHA256(data.bytes, (CC_LONG)data.length, sum);
-    NSMutableString *text = [NSMutableString string];
-    for (int i = 0; i < 16; i++) [text appendFormat:@"%02x", sum[i]];
-    return text;
-}
 // How it went last: MAST_INSTALL_NEW, _BEGAN or _ENDED.
 static uint32_t state_of(NSString *list, NSString *digest, int32_t *code) {
     uint32_t state = MAST_INSTALL_NEW;
@@ -249,7 +279,21 @@ static NSString *file_mark(NSString *program) {
 }
 
 static char *kept(NSString *text) { return text ? strdup([text UTF8String]) : NULL; }
-static void free_lack(mast_lack *l) { if (!l) return; free((void *)l->dll); free((void *)l->package); free((void *)l->installer); free(l); }
+// A downloaded installer is in a folder of its own.
+static void drop_file(const char *path) {
+    char folder[PATH_MAX];
+    snprintf(folder, sizeof folder, "%s", path);
+    char *slash = strrchr(folder, '/');
+    if (!slash) return;
+    *slash = 0;
+    unlink(path);
+    rmdir(folder);
+}
+static void free_lack(mast_lack *l) {
+    if (!l) return;
+    if (l->fetched && l->installer) drop_file(l->installer);
+    free((void *)l->dll); free((void *)l->package); free((void *)l->installer); free((void *)l->download); free(l);
+}
 void mast_lacks_free(mast_lack **list, size_t count) {
     if (list) for (size_t i = 0; i < count; i++) free_lack(list[i]);
     free(list);
@@ -291,7 +335,7 @@ mast_status mast_lacks(const char *exe_path, mast_container *container, uint32_t
             if (!from && (!needed || (flags & MAST_LACKS_INSTALLABLE))) continue;
             mast_lack *l = calloc(1, sizeof *l);
             *l = (mast_lack){.struct_size = sizeof *l, .needed = needed, .dll = kept(dll), .package = package ? kept(package_name(package, info.machine)) : NULL,
-                .installer = kept(from ? from->path : nil), .verified = from && from->verified};
+                .installer = kept(from ? from->path : nil), .verified = from && from->verified, .download = kept(download_of(package, info.machine))};
             if (from) {
                 mast_container *shared = NULL;
                 if (from->verified) mast_container_open("shared", &shared);
@@ -335,15 +379,19 @@ static BOOL in_use(const mast_container *c) {
     close(f);
     return used;
 }
-// The words that keep an installer from asking, only where its maker documents them: Visual C++'s of 2015 and later by "Redistributing
-// Visual C++ Files", and DXSETUP by "DirectX Installation for Game Developers", both on learn.microsoft.com. The packages of 2012 and 2013
-// take the same words as the later ones do; the 2013 one was tried.
+// The words that keep an installer from asking. Visual C++'s of 2015 and later has them in "Redistributing Visual C++ Files", DXSETUP in
+// "DirectX Installation for Game Developers", and the packages of 2010 in "How to perform a silent install of the Visual C++ 2010
+// redistributable packages", all on learn.microsoft.com. Those of 2012 and 2013 take the same as the later ones. That those of 2005 and 2008
+// and DirectX's web setup take `/q` was found by running them. The ones of 2008 and 2010 show a small window while they unpack.
 static const char *const *quiet_words(NSString *path) {
-    static const char *const visual[] = {"/install", "/quiet", "/norestart", NULL}, *const direct[] = {"/silent", NULL}, *const none[] = {NULL};
+    static const char *const visual[] = {"/install", "/quiet", "/norestart", NULL}, *const older[] = {"/q", "/norestart", NULL}, *const oldest[] = {"/q", NULL}, *const direct[] = {"/silent", NULL}, *const none[] = {NULL};
     MastInstaller *one = installer_at(path);
     if (!one || !one->verified) return none;
     if (one->package == VC2012 || one->package == VC2013 || one->package == VC14) return visual;
-    return one->package == DIRECTX && ![[path lastPathComponent] caseInsensitiveCompare:@"dxsetup.exe"] ? direct : none;
+    if (one->package == VC2010) return older;
+    if (one->package == VC2005 || one->package == VC2008) return oldest;
+    if (one->package == DIRECTX) return [[path lastPathComponent] caseInsensitiveCompare:@"dxsetup.exe"] ? oldest : direct;
+    return none;
 }
 
 mast_status mast_lack_install(const char *exe_path, mast_container *container, const mast_lack *lack, uint32_t flags, int *exit_code, int *there) {
@@ -389,6 +437,96 @@ mast_status mast_lack_install(const char *exe_path, mast_container *container, c
     }
 }
 
+// Where a download may come from. What it is told apart by is its signature; this only keeps the Mac from asking anybody else. For the tests,
+// MAST_DOWNLOADS is a server on this Mac that has all of the files.
+static NSString *test_server(void) {
+    const char *given = getenv("MAST_DOWNLOADS");
+    return given && !strncmp(given, "http://127.0.0.1:", 17) ? [NSString stringWithUTF8String:given] : nil;
+}
+static BOOL may_ask(NSURL *url) {
+    NSString *host = [[url host] lowercaseString];
+    if (test_server()) return [host isEqual:@"127.0.0.1"];
+    return [[[url scheme] lowercaseString] isEqual:@"https"] && ([host isEqual:@"aka.ms"] || [host hasSuffix:@".microsoft.com"]);
+}
+
+@interface MastFetch : NSObject <NSURLSessionDataDelegate> { @public int file; _Atomic uint64_t done, all; BOOL whole, full; dispatch_semaphore_t end; }
+@end
+@implementation MastFetch
+- (void)URLSession:(NSURLSession *)s task:(NSURLSessionTask *)t willPerformHTTPRedirection:(NSHTTPURLResponse *)r newRequest:(NSURLRequest *)to completionHandler:(void (^)(NSURLRequest *))next {
+    next(may_ask([to URL]) ? to : nil);
+}
+- (void)URLSession:(NSURLSession *)s dataTask:(NSURLSessionDataTask *)t didReceiveResponse:(NSURLResponse *)r completionHandler:(void (^)(NSURLSessionResponseDisposition))next {
+    long long size = [r expectedContentLength];
+    BOOL good = [r isKindOfClass:[NSHTTPURLResponse class]] && [(NSHTTPURLResponse *)r statusCode] == 200 && size <= MOST;
+    if (size > 0) all = (uint64_t)size;
+    next(good ? NSURLSessionResponseAllow : NSURLSessionResponseCancel);
+}
+- (void)URLSession:(NSURLSession *)s dataTask:(NSURLSessionDataTask *)t didReceiveData:(NSData *)data {
+    [data enumerateByteRangesUsingBlock:^(const void *bytes, NSRange range, BOOL *stop) {
+        for (size_t at = 0; at < range.length;) {
+            ssize_t n = write(self->file, (const char *)bytes + at, range.length - at);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) { self->full = YES; *stop = YES; [t cancel]; return; }
+            at += (size_t)n;
+        }
+    }];
+    done += data.length;
+    if (done > MOST) [t cancel];
+}
+- (void)URLSession:(NSURLSession *)s task:(NSURLSessionTask *)t didCompleteWithError:(NSError *)error {
+    whole = !error && !full && done && (!all || done == all);
+    dispatch_semaphore_signal(end);
+}
+@end
+
+mast_status mast_lack_fetch(mast_lack *lack, int (*heard)(uint64_t done, uint64_t all, void *ctx), void *ctx) {
+    if (!lack || lack->struct_size < sizeof *lack || !lack->download || !lack->package || lack->fetched) return MAST_INVALID_ARGUMENT;
+    @autoreleasepool {
+        int package = NOTHING;
+        for (int i = VC2005; i <= PHYSX; i++) if (!strncmp(lack->package, [names[i] UTF8String], strlen([names[i] UTF8String]))) package = i;
+        const char *kind = strrchr(lack->package, '(');
+        uint32_t machine = !has_kinds(package) || !kind ? 0 : !strcmp(kind, "(x86)") ? 0x14C : !strcmp(kind, "(arm64)") ? 0xAA64 : 0x8664;
+        NSString *address = [NSString stringWithUTF8String:lack->download];
+        // Its name, where the address has none: the setups look at their own.
+        NSString *name = package == DIRECTX ? @"dxwebsetup.exe" : [NSString stringWithFormat:package == VC14 ? @"vc_redist.%s.exe" : @"vcredist_%s.exe", machine_name(machine)];
+        if (test_server()) address = [NSString stringWithFormat:@"%@/%@", test_server(), [address lastPathComponent]];
+        NSURL *url = [NSURL URLWithString:address];
+        if (!url || !may_ask(url)) return MAST_INVALID_ARGUMENT;
+        char folder[PATH_MAX];
+        snprintf(folder, sizeof folder, "%s/mast-fetch.XXXXXX", [NSTemporaryDirectory() fileSystemRepresentation]);
+        if (!mkdtemp(folder)) return MAST_SYSTEM_ERROR;
+        NSString *path = [[NSString stringWithUTF8String:folder] stringByAppendingPathComponent:name];
+        MastFetch *fetch = [[[MastFetch alloc] init] autorelease];
+        fetch->file = open([path fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (fetch->file < 0) { rmdir(folder); return MAST_SYSTEM_ERROR; }
+        fetch->end = dispatch_semaphore_create(0);
+        NSURLSessionConfiguration *plan = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        plan.timeoutIntervalForRequest = 30;
+        plan.HTTPAdditionalHeaders = @{@"User-Agent": @"Mast", @"Accept-Encoding": @"identity"};
+        NSURLSession *session = [NSURLSession sessionWithConfiguration:plan delegate:fetch delegateQueue:nil];
+        NSURLSessionDataTask *task = [session dataTaskWithURL:url];
+        [task resume];
+        BOOL stopped = NO;
+        while (dispatch_semaphore_wait(fetch->end, dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC)))
+            if (!stopped && heard && heard(fetch->done, fetch->all, ctx)) { stopped = YES; [task cancel]; }
+        [session finishTasksAndInvalidate];
+        BOOL closed = !close(fetch->file);
+        dispatch_release(fetch->end);
+        mast_status status = stopped ? MAST_ACCESS_DENIED : fetch->full || !closed ? MAST_SYSTEM_ERROR : !fetch->whole ? MAST_NOT_FOUND : MAST_OK;
+        if (status == MAST_OK) {
+            MastInstaller *one = installer_at(path);
+            if (!one || !one->verified || one->package != package || (has_kinds(package) && one->machine != machine)) status = MAST_NOT_A_PROGRAM;
+        }
+        if (status != MAST_OK) { drop_file([path fileSystemRepresentation]); return status; }
+        free((void *)lack->installer);
+        lack->installer = kept(path), lack->verified = 1, lack->fetched = 1;
+        mast_container *shared = NULL;
+        if (mast_container_open("shared", &shared) == MAST_OK) lack->state = state_of(list_of(shared), digest_of(path), &lack->exit_code);
+        mast_container_free(shared);
+        return MAST_OK;
+    }
+}
+
 const char *mast_addon_name(const char *dll, uint32_t machine) {
     static _Thread_local char name[128];
     if (!dll) return NULL;
@@ -414,6 +552,7 @@ int64_t mast_lacks_say(const char *program, mast_container *chosen) {
         if (l->package) fprintf(stderr, ", which comes with %s", l->package);
         fputs("\n", stderr);
         if (l->installer) fprintf(stderr, "mast: its installer is beside the program: mast run %s%s%s'%s'\n", l->verified ? "" : "--container ", l->verified ? "" : mast_container_id(chosen ?: own), l->verified ? "" : " ", l->installer);
+        else if (l->download) fprintf(stderr, "mast: Microsoft gives it out: download %s and run it with Mast, for all your programs\n", l->download);
     }
     mast_lacks_free(list, count);
     mast_container_free(own);
