@@ -37,6 +37,11 @@
 // thread goes on with one. And where it is to go on after such a one, which runs somewhere else.
 #define E_ONE 0x11D8
 #define E_BACK 0x11E0
+// Where a function of ec-quick.h, or a helper, returns to in truth, while the thread is to stop once it does.
+#define E_LATER 0x11E8
+
+// The table of exports with ARM64 versions has 1 << this many places of 32 bytes, and some more behind them.
+#define EC_QUICK_BITS 13
 
 // The x87 registers, which carry the registers that x86-64 hasn't got.
 #define X87_AT(n) (0x220 + 16 * (n))

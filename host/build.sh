@@ -21,7 +21,7 @@ compile() { clang -target arm64-apple-macos27.0 ${MAST_VERSION:+"-DMAST_VERSION_
 
 rm -rf build/host "$framework"
 mkdir -p build/host "$app/Contents/MacOS" "$version"/{Libraries,Headers,Resources,Helpers}
-for part in dispatch arm ec shims entry threads launch keychain native narrow; do compile -I . -x assembler-with-cpp -c "host/$part.s" -o "build/host/$part.o"; done
+for part in dispatch arm ec ec-quick shims entry threads launch keychain native narrow; do compile -I . -x assembler-with-cpp -c "host/$part.s" -o "build/host/$part.o"; done
 compile -I . -x assembler-with-cpp -c build/thunks.s -o build/host/thunks.o
 # The readers in Blood: a library with nothing to be seen from outside.
 bash readers/build.sh

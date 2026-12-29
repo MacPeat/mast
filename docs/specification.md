@@ -649,6 +649,9 @@ arm64 build, together with x86-64 ones in the same process. To the program it is
   in any other. A program without ARM64EC code of its own can't ask for such memory. `RtlIsEcCode` tells the two apart.
 - **Cost**, on an M6: a call of a function of Windows takes 35 ns instead of 20, one from ARM64EC code to an x86-64 DLL about 45,
   and one that goes to the Mac's side, such as Direct3D's, about 70 instead of 25.
+- **Small functions that programs call all the time** need no crossing: ids, the last error, TLS slots, clocks, SRW locks, critical sections,
+  `InitOnceExecuteOnce`, and events, semaphores and mutexes that nobody waits for have an ARM64 version beside the x86-64 one, and take 2 to
+  12 ns. The first eight bytes of the export are compared at each call, so a hook that a program writes there, at any time, is still run.
 
 **What isn't there**
 
@@ -662,7 +665,7 @@ arm64 build, together with x86-64 ones in the same process. To the program it is
   that Mast hasn't met yet can't be used, and thread-local data can't either. The same goes for a thread
   on which a framework runs code that it made itself. The program's own threads and all others have no such limit.
 
-Code: `runtime/src/ec.rt`, `host/ec.c`, `host/ec.s`, `host/ec.h`. Tests: `tests/arm/ec`, and `KIND=arm64ec tests/arm/suites.sh` for the suites of x86-64 programs. Tests of `threads` that are
+Code: `runtime/src/ec.rt`, `host/ec.c`, `host/ec.s`, `host/ec.h`, and `host/ec-quick.h` with the rules for the small functions, which are in `host/ec-quick.s`. Tests: `tests/arm/ec`, and `KIND=arm64ec tests/arm/suites.sh` for the suites of x86-64 programs. Tests of `threads` that are
 written in x86-64's own instructions, or are about the cache of translated code, are left out there.
 
 ---

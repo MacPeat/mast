@@ -180,6 +180,7 @@ impl Vm for Fake {
     fn ec_start(&self, _maps: u64) -> u64 { 0 }
     fn ec_helper(&self, _which: u64) -> u64 { 0 }
     fn ec_thunk(&self, _at: u64) -> u64 { 0 }
+    fn ec_library(&self, _base: u64) {}
     fn ec_code(&self, _at: u64, _size: u64) -> bool { false }
     fn ec_data(&self, _at: u64, _size: u64) -> bool { false }
     fn show_clocks(&self) {}
