@@ -469,7 +469,7 @@ fn wake_queue<S: Sys>(s: &S) -> u64 {
     s.set_p(SOCKET_WAKE, w);
     w
 }
-fn wake_all<S: Sys>(s: &S) {
+pub fn wake_all<S: Sys>(s: &S) {
     let w = s.p(SOCKET_WAKE);
     if w == 0 { return; }
     // EVFILT_USER, EV_ADD and NOTE_TRIGGER: the queue has an event from now on.
@@ -490,8 +490,9 @@ fn wake_done<S: Sys>(s: &S, w: u64) {
 }
 
 /// poll for `count` pollfds, after which there is room for one more: how many are ready. With time left that may be none, when a
-/// socket was closed that some thread waits for.
+/// socket was closed that some thread waits for, or a thread that waits is to end. One that is to end already doesn't wait.
 fn poll_awake<S: Sys>(s: &S, fds: u64, count: u64, ms: u64) -> Done {
+    let ms = if s.t(TERMINATING) != 0 { 0 } else { ms };
     let w = if ms == 0 { 0 } else { wake_queue(s) };
     // Without a queue, which takes a descriptor, nothing wakes it: it looks again soon.
     if w == 0 { return s.net(NET_POLL, fds, count, least(ms, 100), 1, 0, 0); }
@@ -529,7 +530,7 @@ fn left_until<S: Sys>(s: &S, end: u64) -> u64 {
 }
 
 /// Waits until a socket is ready for `events`, for so many milliseconds or FOREVER: what poll gave, 0 if the time ran out. EINTR if
-/// its last handle was closed, and then it is no more.
+/// its last handle was closed, and then it is no more, or if the thread is to end, which it does as the call returns.
 fn wait_on<S: Sys>(s: &S, o: u64, events: u64, ms: u64) -> Result<u64, u64> {
     let p = scratch(s, 16);
     let end = end_of(s, ms);
@@ -539,7 +540,7 @@ fn wait_on<S: Sys>(s: &S, o: u64, events: u64, ms: u64) -> Result<u64, u64> {
         poke32(p, fd(o));
         poke32(p + 4, events);
         let r = poll_awake(s, p, 1, left);
-        if state_of(o) & GONE != 0 { break Err(EINTR); }
+        if state_of(o) & GONE != 0 || s.t(TERMINATING) != 0 { break Err(EINTR); }
         match r {
             Ok(n) => if n != 0 { break Ok(peek16(p + 6)); } else if left == 0 { break Ok(0); },
             Err(EINTR) => {}
@@ -2289,6 +2290,7 @@ fn poll_many<S: Sys>(s: &S, fds: u64, count: u64, ms: u64, objects: u64, held: u
         i = 0;
         while i < held { let o = peek(objects + 8 * i) & 0xFFFFFFFFFFFF; if o != 0 && state_of(o) & GONE != 0 { gone = true; } i += 1; }
         if gone { break Ok(true); }
+        if s.t(TERMINATING) != 0 { break Err(wsa_error(EINTR)); }
         match r {
             Ok(n) => if n != 0 || left == 0 { break Ok(false); },
             Err(EINTR) => {}

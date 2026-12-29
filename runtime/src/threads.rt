@@ -465,6 +465,7 @@ pub fn terminate<S: Sys>(s: &S, o: u64, code: u64) {
     if t == s.thread() { finish(s, code); }
     poke(t + TERMINATING, ENDING | (code & 0xFFFFFFFF));
     ask(s, t);
+    crate::winsock::wake_all(s);
 }
 /// Has every other thread end when it next can, while the process ends.
 pub fn end_others<S: Sys>(s: &S) {
