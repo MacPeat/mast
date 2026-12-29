@@ -94,7 +94,7 @@ The programs that run are listed at the bottom of the sidebar. The red button th
 | An installer into a container that is there, from the game's page or Storage | ● Works |
 | MetalVR: its install, its server, SteamVR's set-up, and this app as the headset's home | ◐ [Tried with MetalVR's made-up headset](../docs/vr.md), not with a real one |
 | Several versions of D3DMetal | ● One is in use, the others stay beside it |
-| Pictures of games | ● From Steam's cache on the Mac, else from its public server by the game's number, or the person's own |
+| Pictures of games | ● From Steam's cache on the Mac, else from its public server by the game's number, or the person's own. A game or program without one shows the icon of its `.exe` |
 | Clearing shader caches, of one game or of all, by engine | ● Works, tried on made-up folders. A game that runs keeps its own. D3DMetal's is [shared with MetalSharp](CORE.md#the-caches-that-the-app-clears) |
 | Engine and switches for a program started in the app | ● Works, by the variables that Mast has now |
 | Engine and switches for a game that Steam starts: for the next one alone, for each, or for all | ◐ Kept in `choices.conf`, which a framework with `choices 1` reads. No game has shown it yet |
