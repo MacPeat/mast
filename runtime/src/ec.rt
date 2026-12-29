@@ -245,6 +245,8 @@ pub fn unwind<S: Sys>(s: &S, kind: u64, base: u64, pc: u64, entry: u64, context:
 }
 fn note(places: u64, register: u64, at: u64) { if at != 0 { exception::note(places, register, at); } }
 
+const THUNK_ROOM: u64 = 32 + 64;
+
 /// One step from a context to its caller's in a process with such code, like `exception::step`.
 pub fn step<S: Sys>(s: &S, kind: u64, context: u64) -> Result<(u64, u64, u64, u64, u64), Fault> {
     let (pc, sp) = (exception::pc_of(s, context), exception::sp_of(s, context));
@@ -259,8 +261,9 @@ pub fn step<S: Sys>(s: &S, kind: u64, context: u64) -> Result<(u64, u64, u64, u6
         return Ok(r);
     }
     if pc == s.p(EC_THUNK) {
-        // The registers of ours are x29's pair, and the frame has nothing else.
-        let frame = peek(context + exception::C_RAX + RBP);
+        // The registers of ours are x29's pair, and the frame has nothing else but the room below it, see mast_ec_thunk_begins. x29 itself is
+        // another one here if this called a handler, which let a filter run with those of the function that it belongs to.
+        let frame = sp + THUNK_ROOM;
         poke(context + exception::C_RAX + RBP, s.r64(frame)?);
         poke(context + exception::C_RAX + RSP, frame + 16);
         exception::set_pc(s, context, s.r64(frame + 8)?);
