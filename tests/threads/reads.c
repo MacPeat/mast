@@ -121,6 +121,8 @@ static DWORD local; static void *main_fiber;
 static VOID WINAPI fiber(void *p) { *(int *)p = FlsGetValue(local) == NULL; FlsSetValue(local, (void *)100); FlsSetValue(local, (void *)200); *(int *)p += FlsGetValue(local) == (void *)200; SwitchToFiber(main_fiber); }
 static DWORD WINAPI values(void *me) {
     if (FlsGetValue(local)) return 1;
+    // As Windows' C runtime does it: -1 until it has the thread's block. The callback gets what is there at the end, and no bit of it.
+    if (!FlsSetValue(local, (void *)-1) || FlsGetValue(local) != (void *)-1) InterlockedIncrement(&wrong);
     for (INT_PTR i = 1; i < 2000; i++) { if (!FlsSetValue(local, (void *)(i << 4 | (INT_PTR)me)) || FlsGetValue(local) != (void *)(i << 4 | (INT_PTR)me)) InterlockedIncrement(&wrong); }
     errno = 5 + (int)(INT_PTR)me; Sleep(1); if (errno != 5 + (int)(INT_PTR)me) InterlockedIncrement(&wrong);
     FlsSetValue(local, (void *)1); return 0;

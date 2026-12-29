@@ -1270,7 +1270,7 @@ pub fn FlsFree<S: Sys>(s: &S, i: u64) -> Answer {
     Ok(1)
 }
 pub fn FlsGetValue<S: Sys>(s: &S, i: u64) -> Answer { if i == 0 || i >= FLS_COUNT { return fail(s, ERROR_BAD_PARAMETER); } set_last_error(s, 0); Ok(match fls_value(s, i) { Some(at) => peek(at), None => 0 }) }
-pub fn FlsSetValue<S: Sys>(s: &S, i: u64, value: u64) -> Answer { if i == 0 || i >= FLS_COUNT || peek(fls(s) + 24 * i) == 0 { return fail(s, ERROR_BAD_PARAMETER); } match fls_value(s, i) { Some(at) => { poke(at, value); Ok(1) } None => fail(s, ERROR_NOT_ENOUGH_MEMORY) } }
+pub fn FlsSetValue<S: Sys>(s: &S, i: u64, value: u64) -> Answer { if i == 0 || i >= FLS_COUNT || peek(fls(s) + 24 * i) == 0 { return fail(s, ERROR_BAD_PARAMETER); } match fls_value(s, i) { Some(at) => { poke(at, if s.narrow() { value & 0xFFFFFFFF } else { value }); Ok(1) } None => fail(s, ERROR_NOT_ENOUGH_MEMORY) } }
 
 // File mappings. A section is a file, or memory, and a size. Each view of it is a region of its own whose pages are
 // the file's through the Mac's mmap: shared with the file when the view may write, and the process's own copy when

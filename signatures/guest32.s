@@ -1138,8 +1138,10 @@ QUICK FlsSetValue
     jz 9f
     cmp dword ptr [ecx + edx * 8], 0
     je 9f
+    // Each value has 64 bits, and the upper ones of what was there may be set.
     mov eax, [esp + 8]
     mov [ecx + edx * 8], eax
+    mov dword ptr [ecx + edx * 8 + 4], 0
     mov eax, 1
     ret 8
 9:
