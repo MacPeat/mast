@@ -169,7 +169,7 @@
 "updates.failed" = "업데이트가 설치되지 않았습니다";
 "updates.auto" = "자동으로 업데이트";
 "updates.auto.text" = "Mast를 시작할 때 새 버전을 찾아 다운로드하고 다음에 시작할 때 설치합니다.";
-"updates.new" = "{0}의 새로운 기능";
+"updates.notes" = "릴리스 노트";
 "updates.current" = "Mast {0}이(가) 설치되어 있습니다";
 "updates.uptodate" = "Mast {0}은(는) 최신 버전입니다";
 "updates.found.text" = "다운로드 크기는 {0}입니다. 게임, 설정, 저장 데이터는 그대로 유지됩니다.";

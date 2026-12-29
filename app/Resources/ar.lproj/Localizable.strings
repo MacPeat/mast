@@ -169,7 +169,7 @@
 "updates.failed" = "لم يُثبَّت التحديث";
 "updates.auto" = "التحديث تلقائيًا";
 "updates.auto.text" = "يبحث عن إصدار جديد عند تشغيل Mast، وينزّله، ثم يثبّته عند التشغيل التالي.";
-"updates.new" = "الجديد في {0}";
+"updates.notes" = "ملاحظات الإصدار";
 "updates.current" = "Mast {0} مثبّت";
 "updates.uptodate" = "Mast {0} هو أحدث إصدار";
 "updates.found.text" = "حجم التنزيل {0}. تبقى ألعابك وإعداداتك والألعاب المحفوظة كما هي.";

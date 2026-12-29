@@ -169,7 +169,7 @@
 "updates.failed" = "更新未安装";
 "updates.auto" = "自动更新";
 "updates.auto.text" = "Mast 启动时查找新版本，下载后在下次启动时安装。";
-"updates.new" = "{0} 的新内容";
+"updates.notes" = "发行说明";
 "updates.current" = "已安装 Mast {0}";
 "updates.uptodate" = "Mast {0} 已是最新版本";
 "updates.found.text" = "需下载 {0}。你的游戏、设置和存档保持不变。";

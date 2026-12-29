@@ -15,11 +15,6 @@ struct UpdatesPage: View {
         Page(title: L("updates.title"), text: L("updates.text")) {
             card
             if let around = model.around { surroundings(around) }
-            if let release = model.release, let body = release.body, !body.isEmpty {
-                Part(title: L("updates.new", release.version?.description ?? release.tag_name)) {
-                    Text(verbatim: String(body.prefix(4000))).font(Face.text).foregroundStyle(paint.soft).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                }
-            }
             Table {
                 Toggle(isOn: $model.settings.automaticUpdates) { Words(title: L("updates.auto"), text: L("updates.auto.text")) }.toggleStyle(SkeletonToggle()).padding(14)
             }
@@ -38,6 +33,7 @@ struct UpdatesPage: View {
         case .found(let release):
             StateCard(title: L("updates.found", release.version?.description ?? ""), text: release.image(for: model.build).map { L("updates.found.text", $0.size.asSize) }, sign: .mark(.half), lit: true) {
                 Button(L("updates.now")) { model.load(release, thenInstall: true) }.buttonStyle(SkeletonButton(kind: .main))
+                releaseNotes(for: release)
             }
         case .loading(let done):
             StateCard(title: L("updates.loading"), sign: .busy, done: done, lit: true) { Button(L("cancel")) { model.stopLoading() }.buttonStyle(SkeletonButton()) }
@@ -45,6 +41,7 @@ struct UpdatesPage: View {
         case .ready(let version):
             StateCard(title: L("updates.ready", version), text: L("updates.ready.text"), sign: .mark(.full), lit: true) {
                 Button(L("updates.install")) { Task { await model.install() } }.buttonStyle(SkeletonButton(kind: .main))
+                if let release = model.release { releaseNotes(for: release) }
             }
         case .waiting(let version, let programs):
             StateCard(title: L("updates.waiting", version), text: L("updates.waiting.text", programs.isEmpty ? L("updates.programs") : programs.joined(separator: ", ")), sign: .busy, lit: true) {
@@ -61,6 +58,15 @@ struct UpdatesPage: View {
     }
 
     private var check: some View { Button(L("updates.check")) { Task { await model.checkForUpdates() } }.buttonStyle(SkeletonButton()) }
+
+    @ViewBuilder private func releaseNotes(for release: Release) -> some View {
+        if let url = URL(string: "https://github.com/metalsharp/mast/releases/tag/\(release.tag_name)") {
+            Button { NSWorkspace.shared.open(url) } label: {
+                Label(L("updates.notes"), systemImage: "link")
+            }
+            .buttonStyle(SkeletonButton(kind: .light))
+        }
+    }
 
     private var parts: some View {
         Table {
