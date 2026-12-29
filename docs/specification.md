@@ -1469,6 +1469,11 @@ take places among the same four pads. Steam itself keeps the Steam Controller as
 `controllers` part of `tests/input` has SDL's virtual joysticks with their numbers, so SDL's drivers for the real ones aren't
 tested by it. Two processes can have the same HID device open.
 
+The Mac gives what needs libusb, Microsoft's controllers with a cable among it, to one process alone. So Mast's programs take turns
+with those (`bridges/input/turn.cpp`): a program that begins to look for controllers gets them, then the one in front, and a launcher
+in the background closes them for its game. All of the user's programs share one file for that, in whatever container they are. The
+`turns` part of `tests/input` has two programs that want one controller; no real one with a cable was tried.
+
 DirectInput's force feedback (`force.cpp`) is on the controllers' two motors: constant forces, ramps, periodic waves and
 samples, with envelopes, gains, delays, repeats and trigger buttons. Slow waves go to the heavy motor and quick ones to the light
 one. A motor has no direction and can't resist, so directions don't matter, and springs, dampers, inertia and friction aren't

@@ -125,6 +125,36 @@ static void controllers() {
     IS(XInputGetState(2, &s), 0); IS(s.Gamepad.wButtons, XINPUT_GAMEPAD_A);
 }
 
+// Two programs and the controllers that the Mac gives to one alone. `keeper` is the launcher: it says in a file which it has, until it
+// is told to end. Both always have the Steam Controller.
+static DWORD has() { XINPUT_STATE s; DWORD r = 0; for (DWORD i = 0; i < 4; i++) if (!XInputGetState(i, &s)) r |= s.Gamepad.wButtons & XINPUT_GAMEPAD_A ? 1 : 2; return r; }
+static bool comes(DWORD want, DWORD ms) { for (DWORD end = GetTickCount() + ms; has() != want; Sleep(10)) if ((int)(GetTickCount() - end) > 0) return false; return true; }
+static bool other(const char *want, DWORD ms) { for (DWORD end = GetTickCount() + ms; get(pads + "-keeper") != want; Sleep(10)) if ((int)(GetTickCount() - end) > 0) return false; return true; }
+static void keeper() {
+    for (DWORD was = ~0u; GetFileAttributesA((pads + "-end").c_str()) == INVALID_FILE_ATTRIBUTES; Sleep(10))
+        if (DWORD now = has(); now != was) { was = now; put(pads + "-keeper", std::to_string(now)); }
+}
+static void turns() {
+    const std::string front = pads + "-one.front", mine = pads + "-two.front";
+    CHECK(other("3", 20000));
+    // The launcher is in front, and has them. A game that begins has them with its first question, and longer than for a moment.
+    put(front, "");
+    DWORD began = GetTickCount();
+    XINPUT_STATE s;
+    XInputGetState(0, &s);
+    CHECK(comes(3, 1500)); CHECK(other("1", 1000));
+    Sleep(2000);
+    IS(has(), 3);
+    // It gets no window, so the launcher has them again.
+    CHECK(other("3", 6000)); IS(has(), 1); CHECK(GetTickCount() - began >= 4500);
+    // The game comes to the front, and has them for as long as it is there, and when nobody is.
+    DeleteFileA(front.c_str()); put(mine, "");
+    CHECK(comes(3, 3000)); CHECK(other("1", 1000));
+    DeleteFileA(mine.c_str());
+    Sleep(1500);
+    IS(has(), 3); CHECK(get(pads + "-keeper") == "1");
+}
+
 static LRESULT CALLBACK plain(HWND w, UINT m, WPARAM a, LPARAM l) { return DefWindowProcW(w, m, a, l); }
 static HWND window(WNDPROC p, bool shown = true) {
     WNDCLASSW c = {}; c.lpfnWndProc = p; c.hInstance = GetModuleHandleW(NULL); c.lpszClassName = L"input"; c.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
@@ -869,7 +899,7 @@ static void stuck() { quit_it(true); }
 
 int main(int count, char **a) {
     static const struct { const char *name; void (*run)(); } all[] = { { "xinput", xinput }, { "controllers", controllers }, { "dinput", dinput }, { "rawinput", rawinput }, { "hid", hid_device }, { "devices", devices }, { "olddinput", olddinput },
-        { "forces", forces }, { "actions", actions }, { "pointer", pointer }, { "quit", quit }, { "stuck", stuck } };
+        { "forces", forces }, { "actions", actions }, { "pointer", pointer }, { "quit", quit }, { "stuck", stuck }, { "keeper", keeper }, { "turns", turns } };
     if (count < 3) return 2;
     if (!strcmp(a[1], "opens")) return !opens(std::wstring(a[2], a[2] + strlen(a[2])).c_str());
     pads = std::string(a[2]) + "\\pads";
