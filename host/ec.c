@@ -355,7 +355,11 @@ int mast_ec_signal(int number, siginfo_t *info, void *context) {
     if (!key) return 0;
     ucontext_t *u = context;
     uint64_t t = mine(), pc = u->uc_mcontext->__ss.__pc;
-    if (!t || !F(t, E_RUNS)) return number == SIGEMT;
+    if (!t || !F(t, E_RUNS)) {
+        // Native code called an ARM64EC function, which has no TEB there: the thunk's call is for mast_ec_from_native.
+        if (number != SIGEMT && in_quick(pc) && u->uc_mcontext->__ss.__x[9]) { to_thunk(u); return 1; }
+        return number == SIGEMT;
+    }
     if (pc >= (uint64_t)mast_ec_enters && pc < (uint64_t)mast_ec_entered) {
         if (number == SIGEMT) u->uc_mcontext->__ss.__pc = (uint64_t)mast_ec_again;
         else if (number == SIGILL && pc == (uint64_t)mast_ec_filled) fill(t, u);

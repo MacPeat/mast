@@ -371,7 +371,7 @@ fn refused<S: Sys>(s: &S, at: u64, kind: u64) {
         if kind < 2 && value & (kind + 1) != 0 { if s.t(E_LAST + 16) != 0 { s.guard(at & !0xFFF, 4096, value); } return; }
     }
     // One of Mast's functions that ARM64EC code calls directly had begun to change memory: it is the caller's, where the call returns.
-    if kind < 2 && !vm::is_ec(s, s.t(RIP)) { s.set_t(RIP, s.t(X87)); }
+    if s.t(ARM_HOW) == WHOLE && kind < 2 && !vm::is_ec(s, s.t(RIP)) { s.set_t(RIP, s.t(X87)); }
     exception::access(s, at, kind)
 }
 /// What stopped the program in such code, see host/ec.c. False if it is what stops translated code.
