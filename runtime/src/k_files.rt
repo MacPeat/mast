@@ -448,7 +448,7 @@ fn parts<S: Sys>(s: &S, a: u64, b: u64, size: u64, p: Progress, from: u64, to: u
         let n = match s.read(a, room, PART, Some(at)) { Ok(n) => n, Err(e) => return Ok(Err(from_host(e))) };
         if n == 0 { break; }
         if p.kind == 2 { match told(s, p, 1, size, at, part, n, from, to)? { 0 => {} 3 => p.kind = 0, end => return Ok(Ok(end)) } }
-        match s.write(b, room, n, Some(at)) { Ok(m) if m == n => {} Ok(_) => return Ok(Err(DISK_FULL)), Err(e) => return Ok(Err(from_host(e))) }
+        match s.write_apart(b, room, n, at) { Ok(m) if m == n => {} Ok(_) => return Ok(Err(DISK_FULL)), Err(e) => return Ok(Err(from_host(e))) }
         at += n;
         if p.kind != 0 { match told(s, p, 2, size, at, part, n, from, to)? { 0 => {} 3 => p.kind = 0, end => return Ok(Ok(end)) } }
         part += 1;
