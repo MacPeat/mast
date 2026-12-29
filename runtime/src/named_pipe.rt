@@ -296,7 +296,7 @@ fn read_now<S: Sys>(s: &S, o: u64, fd: u64, to: u64, size: u64, near: &mut u64) 
     let me = s.thread();
     if peek(o + READER) != 0 && peek(o + READER) != me { return None; }
     poke(o + READER, me);
-    let r = if !messages { take_shells(s, fd, to, size) } else if has(s, o, fd) { Some(message(s, o, fd, to, size, near)) } else { None };
+    let r = if !messages { take_shells(s, fd, to, size) } else { message(s, o, fd, to, size, near) };
     pass_on(s, o + READER);
     r
 }
@@ -561,21 +561,23 @@ fn at_once<S: Sys>(s: &S, o: u64, to: u64, size: u64) -> Option<Result<(u64, boo
 }
 /// Whether a connected pipe has something to read, or its end, for the one whose turn it is. Nothing else runs meanwhile.
 fn has<S: Sys>(s: &S, o: u64, fd: u64) -> bool { (peek(o + P_STATE) & MESSAGES != 0 && peek(o + P_LEFT) != 0) || state_of(s, fd) != 0 }
-/// Reads from a pipe of messages, for the one reader that it has now.
-fn message<S: Sys>(s: &S, o: u64, fd: u64, to: u64, size: u64, near: &mut u64) -> Result<(u64, bool), u64> {
+/// Reads from a pipe of messages, for the one reader that it has now: None if the next one hasn't begun to come.
+fn message<S: Sys>(s: &S, o: u64, fd: u64, to: u64, size: u64, near: &mut u64) -> Option<Result<(u64, bool), u64>> {
     if peek(o + P_LEFT) == 0 {
         let header = scratch(s, 8);
         poke(header, 0);
-        gather(s, o, fd, header, 4, near)?;
+        // The look and the first bytes are one call of the Mac's: the lock is kept, and who wants it meanwhile may have to sleep for it.
+        let n = match take(s, fd, header, 4) { Ok(None) => return None, Ok(Some(0)) => return Some(Err(PIPE_BROKEN)), Ok(Some(n)) => n, Err(e) => return Some(Err(from_host(e))) };
+        if let Err(e) = gather(s, o, fd, header + n, 4 - n, near) { return Some(Err(e)); }
         let length = peek32(header);
-        if length == 0 { return Ok((0, false)); }
+        if length == 0 { return Some(Ok((0, false))); }
         poke(o + P_LEFT, length);
     }
     let left = peek(o + P_LEFT);
     let want = if size < left { size } else { left };
-    gather(s, o, fd, to, want, near)?;
+    if let Err(e) = gather(s, o, fd, to, want, near) { return Some(Err(e)); }
     poke(o + P_LEFT, left - want);
-    Ok((want, left > want && peek(o + P_STATE) & READ_MESSAGES != 0))
+    Some(Ok((want, left > want && peek(o + P_STATE) & READ_MESSAGES != 0)))
 }
 /// Reads so many bytes, or tells that the stream ended first.
 pub fn fill<S: Sys>(s: &S, fd: u64, to: u64, size: u64) -> Result<bool, u64> {
