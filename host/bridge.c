@@ -1270,7 +1270,7 @@ static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Na
 #endif
         }
     // What the function gives in memory, and its address, before the guest's stack can change.
-    uint64_t gives[4], given[4], iid[4], arrays[4], lengths[4], few[4][8], *had[4];
+    uint64_t gives[4], given[4], iid[4], arrays[4], lengths[4], few[4][8], *had[4], kept[4];
     const mbi_interface *of[4];
     int count = 0, array_count = 0;
     if (types->after) {
@@ -1300,11 +1300,16 @@ static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Na
     }
     // A function may give fewer objects than there is room for, or none with S_FALSE, which is a success. What the program had there is no
     // object of a bridge's then, and may be nothing at all.
+    // How many there is room for says nothing without a list: a program that asks how many there are leaves anything there.
     for (int i = 0; i < array_count; i++) {
-        had[i] = lengths[i] <= 8 ? few[i] : malloc(8 * lengths[i]);
-        for (uint64_t k = 0; had[i] && k < lengths[i]; k++) {
-            uint64_t at = arrays[i] + 8 * k;
-            had[i][k] = guests(at) && (page_of(at) & PAGE_READ) ? *(uint64_t *)at : 0;
+        enum { MOST = 0x10000 };
+        if (!arrays[i]) lengths[i] = 0;
+        uint64_t many = lengths[i] < MOST ? lengths[i] : MOST;
+        had[i] = many <= 8 ? few[i] : malloc(8 * many);
+        for (kept[i] = 0; had[i] && kept[i] < many; kept[i]++) {
+            uint64_t at = arrays[i] + 8 * kept[i];
+            if (!guests(at) || !(page_of(at) & PAGE_READ)) break;
+            had[i][kept[i]] = *(uint64_t *)at;
         }
     }
     int side = mast_ec_to(EC_OUTSIDE);
@@ -1345,11 +1350,11 @@ static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Na
                 if (iid[i]) see_object(object, (const mbi_interface *)iid[i], types->scope);
             }
             for (int i = 0; i < array_count; i++)
-                for (uint64_t k = 0; arrays[i] && k < lengths[i]; k++) {
+                for (uint64_t k = 0; k < lengths[i]; k++) {
                     behind_there(&((uint64_t *)arrays[i])[k]);
                     uint64_t object = ((uint64_t *)arrays[i])[k];
                     // The same object may have come once more, or another where it was.
-                    if (!had[i] || object != had[i][k] || is_object(object)) see_object(object, of[i], types->scope);
+                    if (k >= kept[i] || object != had[i][k] || is_object(object)) see_object(object, of[i], types->scope);
                 }
         }
         for (int i = 0; i < array_count; i++) if (had[i] != few[i]) free(had[i]);
