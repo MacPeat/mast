@@ -494,6 +494,7 @@ pub fn create<S: Sys>(s: &S, spot: Spot, wanted: u64, attributes: u64, share: u6
 pub fn closed<S: Sys>(s: &S, o: u64) {
     if peek(o + DEVICE) == crate::path::PIPE_DEVICE { crate::named_pipe::closed(s, o); return; }
     if peek(o + DEVICE) == crate::path::SOCKET_DEVICE { crate::winsock::closed(s, o); return; }
+    if peek(o + DEVICE) == crate::path::HTTP_DEVICE { crate::httpapi::closed(s, o); return; }
     if peek(o + DEVICE) == 0 { opens::left(s, o); }
     if peek(o + STATE) & DELETE_LATER != 0 { remove_open(s, o); }
     if peek(o + DEVICE) == 0 && peek(o + STATE) & STANDARD_STREAM == 0 { s.close(peek(o + FD)); }
@@ -810,6 +811,7 @@ pub fn read<S: Sys>(s: &S, o: u64, to: u64, count: u64, offset: Option<u64>) -> 
         CONSOLE_OUT => return Err(INVALID_HANDLE),
         crate::path::PIPE_DEVICE => return crate::named_pipe::read(s, o, to, count),
         crate::path::SOCKET_DEVICE => return crate::winsock::read(s, o, to, count),
+        crate::path::HTTP_DEVICE => return Err(INVALID_DEVICE_REQUEST),
         _ => {}
     }
     if peek(o + STATE) & SEEKS == 0 {
@@ -853,6 +855,7 @@ pub fn write<S: Sys>(s: &S, o: u64, from: u64, count: u64, offset: Option<u64>) 
         CONSOLE_IN => return Err(INVALID_HANDLE),
         crate::path::PIPE_DEVICE => return crate::named_pipe::write(s, o, from, count),
         crate::path::SOCKET_DEVICE => return crate::winsock::write(s, o, from, count),
+        crate::path::HTTP_DEVICE => return Err(INVALID_DEVICE_REQUEST),
         _ => {}
     }
     // A stream that the process was started with is written where the host has it: at the end each time if it was opened to add to

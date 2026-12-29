@@ -203,7 +203,7 @@ pub fn wait_for<S: Sys>(s: &S, h: u64, overlapped: u64, time: u64, alertable: bo
 }
 pub fn CancelIo<S: Sys>(s: &S, h: u64) -> Answer {
     match file_of(s, h) {
-        Ok(o) => { if crate::winsock::is_socket(o) { crate::winsock::cancel(s, o, 0, false); } else if is_pipe(o) { crate::named_pipe::cancel(s, o, 0, true); } else { crate::changes::cancel(s, o, 0, true); crate::opens::cancel(s, o, 0, true); } Ok(1) }
+        Ok(o) => { if crate::winsock::is_socket(o) { crate::winsock::cancel(s, o, 0, false); } else if peek(o + file::DEVICE) == path::HTTP_DEVICE { crate::httpapi::cancel(s, o, 0, false); } else if is_pipe(o) { crate::named_pipe::cancel(s, o, 0, true); } else { crate::changes::cancel(s, o, 0, true); crate::opens::cancel(s, o, 0, true); } Ok(1) }
         Err(e) => refuse(s, e),
     }
 }
@@ -213,7 +213,7 @@ pub fn CancelIoEx<S: Sys>(s: &S, h: u64, overlapped: u64) -> Answer { match canc
 /// Whether there was one to cancel.
 pub fn cancel_one<S: Sys>(s: &S, h: u64, overlapped: u64) -> Result<bool, u64> {
     let o = file_of(s, h)?;
-    Ok(if crate::winsock::is_socket(o) { crate::winsock::cancel(s, o, overlapped, true) } else if is_pipe(o) { crate::named_pipe::cancel(s, o, overlapped, false) } else { crate::changes::cancel(s, o, overlapped, false) || crate::opens::cancel(s, o, overlapped, false) })
+    Ok(if crate::winsock::is_socket(o) { crate::winsock::cancel(s, o, overlapped, true) } else if peek(o + file::DEVICE) == path::HTTP_DEVICE { crate::httpapi::cancel(s, o, overlapped, true) } else if is_pipe(o) { crate::named_pipe::cancel(s, o, overlapped, false) } else { crate::changes::cancel(s, o, overlapped, false) || crate::opens::cancel(s, o, overlapped, false) })
 }
 pub fn FlushFileBuffers<S: Sys>(s: &S, h: u64) -> Answer {
     let o = match file_of(s, h) { Ok(o) => o, Err(e) => return refuse(s, e) };

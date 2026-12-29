@@ -347,7 +347,7 @@ fn host_family(family: u64) -> Option<u64> {
 }
 
 /// Sets an option of the host's that is an int.
-fn set_int<S: Sys>(s: &S, fd: u64, level: u64, name: u64, value: u64) -> Done {
+pub fn set_int<S: Sys>(s: &S, fd: u64, level: u64, name: u64, value: u64) -> Done {
     let v = scratch(s, 4);
     poke32(v, value);
     s.net(NET_SET_OPTION, fd, level, name, v, 4, 0)
@@ -361,7 +361,7 @@ fn get_int<S: Sys>(s: &S, fd: u64, level: u64, name: u64) -> Done {
 }
 
 /// Makes the descriptor non-blocking, and keeps writes to a socket that was shut from raising SIGPIPE.
-fn prepare<S: Sys>(s: &S, fd: u64) {
+pub fn prepare<S: Sys>(s: &S, fd: u64) {
     let flags = s.net(NET_FLAGS, fd, F_GETFL, 0, 0, 0, 0).unwrap_or(0);
     let _ = s.net(NET_FLAGS, fd, F_SETFL, flags | O_NONBLOCK, 0, 0, 0);
     let _ = set_int(s, fd, SOL_SOCKET, SO_NOSIGPIPE, 1);
@@ -754,7 +754,7 @@ fn wanted(o: u64) -> u64 {
 }
 
 /// Starts the waiter, once a process.
-fn waiter_queue<S: Sys>(s: &S) -> Option<u64> {
+pub fn waiter_queue<S: Sys>(s: &S) -> Option<u64> {
     if s.p(SOCKET_QUEUE) != 0 { return Some(s.p(SOCKET_QUEUE) - 1); }
     let kq = match s.net(NET_KQUEUE, 0, 0, 0, 0, 0, 0) { Ok(kq) => kq, Err(_) => return None };
     let w = s.new_thread();
@@ -818,6 +818,7 @@ pub fn waiter(r: u64) -> u64 {
         while i < n {
             let e = events + 32 * i;
             let key = peek(e + 24);
+            if key & crate::httpapi::OURS != 0 { crate::httpapi::ready(&s, key, peek(e), peek16(e + 8)); i += 1; continue; }
             let read = peek16(e + 8) == 0xFFFF;
             let mut o = s.p(SOCKET_LIST);
             while o != 0 && peek(record(o) + SR_KEY) != key { o = peek(record(o) + SR_NEXT); }

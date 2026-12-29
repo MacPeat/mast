@@ -155,7 +155,7 @@ pub fn NtWriteFile<S: Sys>(s: &S, handle: u64, event: u64, routine: u64, context
 /// built on, ends the program if the pipe to its parent process says that it is synchronous.
 fn mode(o: u64) -> u64 {
     let device = peek(o + file::DEVICE);
-    if if device == crate::path::PIPE_DEVICE { crate::named_pipe::is_overlapped(o) } else { device == crate::path::SOCKET_DEVICE || peek(o + file::STATE) & file::OVERLAPPED != 0 } { 0 } else { 0x20 }
+    if if device == crate::path::PIPE_DEVICE { crate::named_pipe::is_overlapped(o) } else { device == crate::path::SOCKET_DEVICE || device == crate::path::HTTP_DEVICE || peek(o + file::STATE) & file::OVERLAPPED != 0 } { 0 } else { 0x20 }
 }
 /// The parts of the FILE_INFORMATION_CLASS structures.
 pub fn file_information<S: Sys>(s: &S, o: u64, class: u64) -> Result<(u64, u64, u64), u64> {

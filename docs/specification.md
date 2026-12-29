@@ -1253,6 +1253,12 @@ A program doesn't start when a DLL among its imports is missing, even if it woul
 | `amsi.dll` | Says "not detected", as there is no scanner against malware |
 | `fltlib.dll`, `virtdisk.dll`, `wofutil.dll`, `ksuser.dll`, `newdev.dll` | Say that there is no such filter, disk, overlay or device. No driver of Windows runs in Mast. `FilterGetDosName` finds a volume's letter |
 | `rtutils.dll`, `davclnt.dll`, `dhcpcsvc6.dll` | Tracing that is off, a WebDAV client without connections, and DHCP options that the Mac doesn't tell (`everyday.rt`) |
+| `atl.dll` | ActiveX controls in a program's windows (`atl.rt`): the window class `AtlAxWin`, `AtlAxCreateControl` and the rest of them, with a host that has the interfaces of a container and the ambient properties; connection points, interfaces for other threads, sizes in 1/100 mm. What only ATL's headers describe isn't there, above all `AtlModuleInit` and its like, so a component that was built against `atl.dll` doesn't run |
+| `mlang.dll` | Code pages, the names of languages, conversions with a state, the fonts and scripts of a text, breaks of lines, and guesses at a text's code page (`mlang.rt`). The Asian code pages are described and not converted |
+| `httpapi.dll` | An HTTP server for programs (`httpapi.rt`), inside of the program's process: both versions of the interface, URL groups, request queues, bodies in parts. No HTTPS, and no port that is shared by processes |
+| `websocket.dll` | The frames of WebSocket for a client and a server, which the program carries itself (`websocket.rt`) |
+| `mferror.dll` | The texts of Media Foundation's errors, in words of Mast's own (`signatures/mferror.messages`) |
+| `sfc_os.dll`, `softpub.dll`, `mssip32.dll` | They pass on to `sfc`, `wintrust` and `crypt32` |
 
 ### The C runtimes of the nineties
 
