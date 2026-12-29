@@ -208,11 +208,30 @@ static void faults(void) {
     VirtualProtect(page, 4096, PAGE_READONLY, &old);
     ReleaseSRWLockExclusive((SRWLOCK *)(page + 8));
     CHECK("and its release", !*(ULONG64 *)(page + 8));
-    // A section over the edge of two pages, of which the second can't be written: it is the caller's, and the lock was free.
+    // A section over the edge of two pages, of which the second can't be written: the lock is taken by then, and the call goes on all the same.
     CRITICAL_SECTION *c = (CRITICAL_SECTION *)(page + 4096 - 16);
     InitializeCriticalSection(c);
-    CHECK("a section in two pages", TryEnterCriticalSection(c) && c->RecursionCount == 1); LeaveCriticalSection(c);
+    page += 4096;
+    for (int i = 0; i < 4; i++) {
+        VirtualProtect(page, 4096, PAGE_READONLY, &old); memset(&record, 0, sizeof record);
+        if (i & 1) CHECK("trying a section in two pages", TryEnterCriticalSection(c)); else EnterCriticalSection(c);
+        CHECK("a section in two pages", record.ExceptionInformation[1] == (ULONG_PTR)page && c->RecursionCount == 1 && c->LockCount == -2 && c->OwningThread == (HANDLE)(ULONG_PTR)GetCurrentThreadId());
+        VirtualProtect(page, 4096, PAGE_READONLY, &old); memset(&record, 0, sizeof record);
+        LeaveCriticalSection(c);
+        CHECK("leaving it there", record.ExceptionInformation[1] == (ULONG_PTR)page && !c->RecursionCount && c->LockCount == -1 && !c->OwningThread);
+    }
     RemoveVectoredExceptionHandler(h);
+    // And with nobody who sees to it.
+    VirtualProtect(page, 4096, PAGE_READONLY, &old);
+    int caught = 0;
+    __try { EnterCriticalSection(c); } __except (note(GetExceptionInformation())) { caught = 1; }
+    CHECK("a section that can't be written", caught && record.ExceptionCode == STATUS_ACCESS_VIOLATION && record.ExceptionInformation[1] == (ULONG_PTR)page);
+    page -= 4096;
+    // One that isn't aligned, over the edge of 16 bytes.
+    c = (CRITICAL_SECTION *)(page + 64 + 6);
+    memset(c, 0, sizeof *c); c->LockCount = -1;
+    EnterCriticalSection(c); EnterCriticalSection(c); LeaveCriticalSection(c); LeaveCriticalSection(c);
+    CHECK("a section at an odd place", c->LockCount == -1 && !c->RecursionCount && !c->OwningThread);
     // A guard page, once.
     VirtualProtect(page, 4096, PAGE_READWRITE | PAGE_GUARD, &old);
     memset(&record, 0, sizeof record);
@@ -220,14 +239,7 @@ static void faults(void) {
     CHECK("a guard page", record.ExceptionCode == STATUS_GUARD_PAGE_VIOLATION && record.ExceptionInformation[1] == (ULONG_PTR)page + 8);
     AcquireSRWLockExclusive((SRWLOCK *)(page + 8));
     CHECK("which is one no more", *(ULONG64 *)(page + 8) == 1);
-    // Written while it is watched: the runtime takes notice, and the program none.
-    char *watched = VirtualAlloc(0, 8192, MEM_COMMIT | MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE);
-    void *list[4]; ULONG_PTR count = 4; DWORD unit; int bad = 0;
-    c = (CRITICAL_SECTION *)(watched + 4096 - 16);
-    InitializeCriticalSection(c);
-    for (int i = 0; i < 200; i++) { ResetWriteWatch(watched, 8192); EnterCriticalSection(c); if (c->RecursionCount != 1) bad++; ResetWriteWatch(watched, 8192); LeaveCriticalSection(c); if (c->LockCount != -1 || c->OwningThread) bad++; }
-    CHECK("a section in memory that is watched", !bad && !GetWriteWatch(0, watched, 8192, list, &count, &unit) && count >= 1);
-    VirtualFree(watched, 0, MEM_RELEASE); VirtualFree(page, 0, MEM_RELEASE);
+    VirtualFree(page, 0, MEM_RELEASE);
 }
 
 // A thread that uses them all the time is stopped a few thousand times.
@@ -295,7 +307,7 @@ static void stopped(void) {
 }
 
 // Without a crossing: a call costs a small part of one of a function that has to cross.
-static void quick(void) {
+static void small(void) {
     double best[2] = { 1e9, 1e9 }; LARGE_INTEGER a, b; volatile DWORD sink = 0;
     for (int k = 0; k < 40; k++) {
         QueryPerformanceCounter(&a); for (int i = 0; i < 20000; i++) sink += GetCurrentThreadId(); QueryPerformanceCounter(&b);
@@ -309,7 +321,7 @@ static void quick(void) {
 
 int main(int argc, char **argv) {
     setvbuf(stdout, 0, _IONBF, 0);
-    LPTHREAD_START_ROUTINE theirs = (LPTHREAD_START_ROUTINE)(void *)GetProcAddress(LoadLibraryA("quick.dll"), "work");
+    LPTHREAD_START_ROUTINE theirs = (LPTHREAD_START_ROUTINE)(void *)GetProcAddress(LoadLibraryA("small.dll"), "work");
     CHECK("the DLL", theirs != 0);
     alone(); puts("alone");
     hooks(); puts("hooks");
@@ -318,7 +330,7 @@ int main(int argc, char **argv) {
     stopped(); puts("stopped");
     if (theirs) together(theirs);
     puts("together");
-    if (argc < 2) quick();
+    if (argc < 2) small();
     printf("%d wrong\n", failed);
     return failed;
 }

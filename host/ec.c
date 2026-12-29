@@ -428,9 +428,10 @@ uint64_t mast_ec_start(uint64_t maps) {
     return (uint64_t)map;
 }
 // The helper for one of the pointers in the metadata, in their order there: call, return, check of a call, check of a pointer, reading
-// and writing what only x86-64 has, and a jump.
+// and writing what only x86-64 has, and a jump. Then where the functions of ec-quick.h begin and end, for the runtime.
 uint64_t mast_ec_helper(uint64_t which) {
-    char *const helpers[] = { mast_ec_call, mast_ec_return, mast_ec_check, mast_ec_check, mast_ec_information, mast_ec_information, mast_ec_call };
+    char *const helpers[] = { mast_ec_call, mast_ec_return, mast_ec_check, mast_ec_check, mast_ec_information, mast_ec_information, mast_ec_call,
+        quick_begins, quick_ends };
     return which < sizeof helpers / sizeof *helpers ? (uint64_t)helpers[which] : 0;
 }
 

@@ -302,6 +302,9 @@ ECQ RtlTryEnterCriticalSection
 9:  b _mast_ec_slow
 ECQ RtlLeaveCriticalSection
     // Whichever thread calls, as sync.rt has it. One that nobody has is the runtime's.
+    // The processor refuses an exchange over the edge of 16 bytes, and here that would be too late.
+    tst x0, #3
+    b.ne 9f
     ldr w16, [x0, #DEPTH]
     subs w16, w16, #1
     b.mi 9f

@@ -14,8 +14,8 @@
 //   sees Mast's addresses in a CONTEXT, and stops then. So it waits for no other thread without a limit.
 // - A load or store that the Mac refuses sends it the slow way too, by itself, and the x86-64 version meets the same: the
 //   exception is where the program expects it. A function that changed something in memory that can't be changed twice puts 0 into x9 before
-//   the next access: then the runtime sees to the page and the thread goes on at the same instruction. Whoever goes the
-//   slow way after that puts the memory and x9 back first.
+//   the next access: then the runtime sees to the page and the thread goes on at the same instruction, also after a handler of the
+//   program's. Whoever goes the slow way after that puts the memory and x9 back first.
 // - The Mac's own code may run ARM64EC code too, see mast_ec_from_native, and then x18 is 0. So whoever wants something of the TEB reads
 //   it before that, and goes the slow way like for any other address where nothing is.
 #pragma once

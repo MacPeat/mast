@@ -80,9 +80,9 @@ if wanted ec; then
     flags=(-O1 -Wall -fms-extensions)
     # Each with the other kind of DLL: what both do with the same locks, and the program's own checks with x86-64 code to compare.
     for pair in "arm64ec x86_64" "x86_64 arm64ec"; do
-        set -- $pair; at="$out/ec/quick-$1"; mkdir -p "$at"
-        "$tools/$2-w64-mingw32-clang" "${flags[@]}" -shared -DDLL tests/arm/ec/quick.c -o "$at/quick.dll" && "$tools/$1-w64-mingw32-clang" "${flags[@]}" tests/arm/ec/quick.c -o "$at/quick.exe" \
-            && try "ARM64EC: small functions of Windows, a program of $1, a library of $2" "$at/quick.exe" || failed=$((failed + 1))
+        set -- $pair; at="$out/ec/small-$1"; mkdir -p "$at"
+        "$tools/$2-w64-mingw32-clang" "${flags[@]}" -shared -DDLL tests/arm/ec/small.c -o "$at/small.dll" && "$tools/$1-w64-mingw32-clang" "${flags[@]}" tests/arm/ec/small.c -o "$at/small.exe" \
+            && try "ARM64EC: small functions of Windows, a program of $1, a library of $2" "$at/small.exe" || failed=$((failed + 1))
     done
     for kind in arm64ec x86_64; do
         mkdir -p "$out/ec/$kind"
