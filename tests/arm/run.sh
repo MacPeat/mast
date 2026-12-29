@@ -125,9 +125,11 @@ if wanted quick; then
         signatures/guest.s signatures/numbers.inc | sort > "$at/there"
     diff "$at/there" "$at/names" || { echo "FAILED: quick, ec/side.c has no test of a function, or one too many"; failed=$((failed + 1)); }
     # Each function by its import from the DLL that programs have it from.
-    waits="QueryInterruptTimePrecise WaitOnAddress WakeByAddressSingle WakeByAddressAll"
+    waits="QueryInterruptTimePrecise WaitOnAddress WakeByAddressSingle WakeByAddressAll FlsGetValue2"
     system="GetCurrentThreadId GetCurrentProcessId GetCurrentProcess GetCurrentThread GetProcessHeap GetLastError SetLastError TlsGetValue TlsGetValue2 TlsSetValue QueryPerformanceCounter
-        QueryPerformanceFrequency GetTickCount GetTickCount64 SetEvent ResetEvent ReleaseSemaphore WaitForSingleObject ReleaseMutex InitOnceExecuteOnce"
+        QueryPerformanceFrequency GetTickCount GetTickCount64 SetEvent ResetEvent ReleaseSemaphore WaitForSingleObject ReleaseMutex InitOnceExecuteOnce
+        FlsGetValue FlsSetValue IsDebuggerPresent GetACP GetOEMCP GetModuleHandleW GetModuleHandleA GetActiveProcessorCount IsProcessorFeaturePresent GetSystemTimeAsFileTime GetSystemTimePreciseAsFileTime
+        GetEnvironmentVariableW GetEnvironmentVariableA MultiByteToWideChar WideCharToMultiByte"
     exports() { echo "LIBRARY $1"; echo EXPORTS; cat; }
     grep '^Rtl' "$at/names" | exports ntdll.dll > "$at/ntdll.def"
     printf '%s\n' $system | exports kernel32.dll > "$at/kernel32.def"

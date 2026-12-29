@@ -49,7 +49,7 @@ static void numbers(unsigned char *p, size_t n) { for (size_t i = 0; i < n; i++)
 static int numbered(const unsigned char *p, size_t n) { for (size_t i = 0; i < n; i++) if (p[i] != (unsigned char)(i * 7 + 1)) return 0; return 1; }
 
 #define SLOTS_USED 80
-static DWORD slots[SLOTS_USED];
+static DWORD slots[SLOTS_USED], fibers[SLOTS_USED];
 #define HEAPS 5
 #define FIXED 3
 static HANDLE heaps[HEAPS], manual, automatic, semaphore, mutex;
@@ -226,6 +226,9 @@ __declspec(dllimport) void NTAPI RtlReleaseSRWLockShared(SRWLOCK *); __declspec(
 __declspec(dllimport) void NTAPI RtlWakeConditionVariable(CONDITION_VARIABLE *); __declspec(dllimport) void NTAPI RtlWakeAllConditionVariable(CONDITION_VARIABLE *);
 __declspec(dllimport) void NTAPI RtlWakeAddressSingle(void *); __declspec(dllimport) void NTAPI RtlWakeAddressAll(void *);
 __declspec(dllimport) NTSTATUS NTAPI RtlRunOnceExecuteOnce(INIT_ONCE *, PINIT_ONCE_FN, void *, void **);
+__declspec(dllimport) void *WINAPI FlsGetValue2(DWORD); __declspec(dllimport) void *NTAPI RtlEncodePointer(void *); __declspec(dllimport) void *NTAPI RtlDecodePointer(void *);
+__declspec(dllimport) NTSTATUS NTAPI RtlWaitOnAddress(const volatile void *, const void *, SIZE_T, const LARGE_INTEGER *);
+static const UINT pages[] = { CP_ACP, CP_UTF8, 1252, CP_OEMCP };
 short _dclass(double); short _ldclass(double); short _fdclass(float); int _dsign(double); int _ldsign(double); int _fdsign(float);
 
 #define T(type, name, args) typedef type (*name##_t) args; NOINLINE static void name##_via(name##_t way_)
@@ -273,7 +276,10 @@ short _dclass(double); short _ldclass(double); short _fdclass(float); int _dsign
     X(isupper) X(iswupper) X(islower) X(iswlower) X(isdigit) X(iswdigit) X(isalpha) X(iswalpha) X(isalnum) X(iswalnum) X(isxdigit) X(iswxdigit) X(isspace) X(iswspace) X(iscntrl) X(iswcntrl) \
     X(isgraph) X(iswgraph) X(isprint) X(iswprint) X(ispunct) X(iswpunct) X(tolower) X(toupper) X(towlower) X(towupper) \
     X(floor) X(floorf) X(ceil) X(ceilf) X(trunc) X(truncf) X(round) X(roundf) X(modf) X(modff) X(fabs) X(fabsf) X(sqrt) X(sqrtf) X(_finite) X(_isnan) X(_finitef) X(_isnanf) X(_fpclass) \
-    X(_dclass) X(_ldclass) X(_fdclass) X(_dsign) X(_ldsign) X(_fdsign) X(qsort) X(qsort_s) X(bsearch) X(bsearch_s)
+    X(_dclass) X(_ldclass) X(_fdclass) X(_dsign) X(_ldsign) X(_fdsign) X(qsort) X(qsort_s) X(bsearch) X(bsearch_s) \
+    X(FlsGetValue) X(FlsGetValue2) X(FlsSetValue) X(_errno) X(IsDebuggerPresent) X(GetACP) X(GetOEMCP) X(GetModuleHandleW) X(GetModuleHandleA) X(GetActiveProcessorCount) X(IsProcessorFeaturePresent) \
+    X(RtlEncodePointer) X(RtlDecodePointer) X(GetSystemTimeAsFileTime) X(GetSystemTimePreciseAsFileTime) X(WaitOnAddress) X(RtlWaitOnAddress) X(GetEnvironmentVariableW) X(GetEnvironmentVariableA) \
+    X(MultiByteToWideChar) X(WideCharToMultiByte)
 #define X(name) #name,
 static const char *const names[] = { NAMES 0 };
 #undef X
@@ -289,7 +295,7 @@ static void prepare(void) {
     if (manual) return;
     manual = CreateEventW(0, TRUE, FALSE, 0); automatic = CreateEventW(0, FALSE, FALSE, 0); semaphore = CreateSemaphoreW(0, 0, 3, 0); mutex = CreateMutexW(0, FALSE, 0);
     ask = CreateEventW(0, FALSE, FALSE, 0); answer = CreateEventW(0, FALSE, FALSE, 0); CloseHandle(CreateThread(0, 0, there, 0, 0, 0));
-    for (int i = 0; i < SLOTS_USED; i++) slots[i] = TlsAlloc();
+    for (int i = 0; i < SLOTS_USED; i++) { slots[i] = TlsAlloc(); fibers[i] = FlsAlloc(0); }
     heaps[0] = HeapCreate(0, 0, 0); heaps[1] = HeapCreate(HEAP_NO_SERIALIZE, 0, 0); heaps[2] = HeapCreate(HEAP_GENERATE_EXCEPTIONS, 0x10000, 0); heaps[FIXED] = HeapCreate(0, 0x1000, 0x200000); heaps[4] = GetProcessHeap();
     places[0] = (void *)room_sections[0]; places[1] = (void *)(room_sections[1] + 6); slims[0] = (void *)room_slims[0]; slims[1] = (void *)(room_slims[1] + 12);
     for (int i = 0; i < 2; i++) { InitializeCriticalSection(places[i]); InitializeSRWLock(slims[i]); text_ends[i] = before_nothing(i); room_ends[i] = before_nothing(i); }

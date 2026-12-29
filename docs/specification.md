@@ -655,8 +655,10 @@ arm64 build, together with x86-64 ones in the same process. To the program it is
   its own functions and a bridge's by their stubs, and calls them without a way through translated code. Where a program put a hook,
   and in a trace, each call goes the long way.
 - **Small functions that programs call all the time** need no crossing: ids, the last error, TLS slots, clocks, SRW locks, critical sections,
-  `InitOnceExecuteOnce`, events, semaphores and mutexes that nobody waits for, the heap, and the C runtime's strings, characters and rounding
-  have an ARM64 version beside the x86-64 one, and take 2 to 12 ns. The first eight bytes of the export are compared at each call, so a hook that a program writes there, at any time, is still run.
+  `InitOnceExecuteOnce`, events, semaphores and mutexes that nobody waits for, the heap, fiber-local values, the time of day, variables of the
+  environment, ASCII in other code pages, and the C runtime's strings, characters and rounding have an ARM64 version beside the x86-64 one, and
+  take 2 to 12 ns, or a little more for text. The first eight bytes of the export are compared at each call, so a hook that a program writes there, at any time, is
+  still run.
 
 **What isn't there**
 

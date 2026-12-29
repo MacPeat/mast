@@ -31,7 +31,7 @@ __declspec(dllimport) void NTAPI RtlZeroMemory(void *, SIZE_T);
 __declspec(dllimport) BOOLEAN NTAPI RtlIsEcCode(DWORD64);
 
 // One run of all answers by one side in one way.
-#define MOST 160
+#define MOST 180
 typedef struct { ULONG64 hash[MOST]; int asked[MOST], bad; } Answers;
 
 typedef int (*Compare)(const void *, const void *);

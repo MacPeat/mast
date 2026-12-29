@@ -428,3 +428,104 @@ T(void *, bsearch_s, (const void *, const void *, size_t, size_t, CompareWith, v
     for (int k = 0; k < 2; k++) for (int key = -2; key < 304; key++) { int *p = F(bsearch_s)(&key, v, 100, 4, k && other ? other->compare_with : compare_with, &calls); is(p ? p - v : -1, key >= 0 && key < 300 && key % 3 == 0 ? key / 3 : -1); }
     say(calls); kept();
 }
+
+// What programs read all the time.
+T(void *, FlsGetValue, (DWORD)) {
+    for (ULONG_PTR i = 0; i < SLOTS_USED; i++) { FlsSetValue(fibers[i], (void *)(i * 0x100000001ull)); SetLastError(5); is(F(FlsGetValue)(fibers[i]), i * 0x100000001ull); is(GetLastError(), 0); }
+    static const DWORD none[] = { 0, 4080, 100000, 0xFFFFFFFF };
+    for (int i = 0; i < 4; i++) { SetLastError(5); is(F(FlsGetValue)(none[i]), 0); is(GetLastError(), ERROR_INVALID_PARAMETER); }
+}
+T(void *, FlsGetValue2, (DWORD)) {
+    for (ULONG_PTR i = 0; i < SLOTS_USED; i++) { FlsSetValue(fibers[i], (void *)(i + 9)); SetLastError(5); is(F(FlsGetValue2)(fibers[i]), i + 9); is(GetLastError(), 5); }
+    is(F(FlsGetValue2)(0), 0); is(F(FlsGetValue2)(100000), 0);
+}
+T(BOOL, FlsSetValue, (DWORD, void *)) {
+    for (ULONG_PTR i = 0; i < SLOTS_USED; i++) for (int k = 0; k < 3; k++) { void *v = k == 1 ? 0 : (void *)~i; is(F(FlsSetValue)(fibers[i], v) != 0, 1); is(FlsGetValue(fibers[i]), v); }
+    DWORD gone = FlsAlloc(0); is(F(FlsSetValue)(gone, (void *)3) != 0, 1); FlsFree(gone);
+    SetLastError(5); is(F(FlsSetValue)(gone, (void *)3), 0); is(GetLastError(), ERROR_INVALID_PARAMETER);
+    SetLastError(5); is(F(FlsSetValue)(0, 0), 0); is(GetLastError(), ERROR_INVALID_PARAMETER);
+}
+T(int *, _errno, (void)) { int *p = F(_errno)(); *p = 4711; is(*F(_errno)(), 4711); is(p, error_now()); *p = 0; kept(); }
+T(BOOL, IsDebuggerPresent, (void)) { unsigned char *peb = RtlGetCurrentPeb(); is(F(IsDebuggerPresent)(), 0); peb[2] = 1; is(F(IsDebuggerPresent)(), 1); peb[2] = 0; is(F(IsDebuggerPresent)(), 0); kept(); }
+T(UINT, GetACP, (void)) { is(F(GetACP)(), 1252); kept(); }
+T(UINT, GetOEMCP, (void)) { is(F(GetOEMCP)(), 437); kept(); }
+#define MODULE(name, text) T(HMODULE, name, (__typeof__(&*text))) { is(F(name)(0), *(void **)((char *)RtlGetCurrentPeb() + 0x10)); kept(); is(F(name)(text), own_base_of(text)); SetLastError(5); is(F(name)(text + 1), 0); is(GetLastError(), ERROR_MOD_NOT_FOUND); }
+#define own_base_of(text) (sizeof *text == 1 ? (void *)GetModuleHandleW(L"ntdll.dll") : (void *)GetModuleHandleA("ntdll.dll"))
+MODULE(GetModuleHandleW, (const wchar_t *)L"ntdll.dll")
+MODULE(GetModuleHandleA, (const char *)"ntdll.dll")
+#undef MODULE
+#undef own_base_of
+T(DWORD, GetActiveProcessorCount, (WORD)) {
+    SYSTEM_INFO i; GetSystemInfo(&i); is(F(GetActiveProcessorCount)(0), i.dwNumberOfProcessors); is(F(GetActiveProcessorCount)(0xFFFF), i.dwNumberOfProcessors); kept();
+    is(F(GetActiveProcessorCount)(3), 0); is(GetLastError(), ERROR_INVALID_PARAMETER);
+}
+T(BOOL, IsProcessorFeaturePresent, (DWORD)) { for (DWORD i = 0; i < 64; i++) is(F(IsProcessorFeaturePresent)(i), *(volatile BYTE *)(ULONG_PTR)(0x7FFE0274 + i) != 0); is(F(IsProcessorFeaturePresent)(64), 0); is(F(IsProcessorFeaturePresent)(0xFFFFFFFF), 0); kept(); }
+T(void *, RtlEncodePointer, (void *)) { for (ULONG64 i = 0; i < 200; i++) { void *p = (void *)(mixed((int)i) * (i != 0)), *e = F(RtlEncodePointer)(p); is(e, EncodePointer(p)); is(DecodePointer(e), p); } kept(); }
+T(void *, RtlDecodePointer, (void *)) { for (ULONG64 i = 0; i < 200; i++) { void *p = (void *)(mixed((int)i) * (i != 0)); is(F(RtlDecodePointer)(EncodePointer(p)), p); is(F(RtlDecodePointer)(p), DecodePointer(p)); } kept(); }
+// The same clock whoever asks, and a place that needn't be aligned.
+#define CLOCK(name) T(void, name, (FILETIME *)) { \
+    char three[40]; ULONG64 *times[3] = { (ULONG64 *)three, (ULONG64 *)(three + 12), (ULONG64 *)(three + 26) }; \
+    for (int i = 0; i < 3000; i++) { GetSystemTimeAsFileTime((FILETIME *)times[0]); F(name)((FILETIME *)times[1]); GetSystemTimePreciseAsFileTime((FILETIME *)times[2]); if (*times[0] > *times[1] || *times[1] > *times[2] || *times[2] - *times[0] > 100000000) is(*times[1], *times[0]); } \
+    SYSTEMTIME s; ULONG64 t; GetSystemTime(&s); SystemTimeToFileTime(&s, (FILETIME *)&t); is(t - *times[0] + 1000000 < 100000000, 1); kept(); }
+CLOCK(GetSystemTimeAsFileTime)
+CLOCK(GetSystemTimePreciseAsFileTime)
+#undef CLOCK
+// The value is another at each size. That the same one waits is said for the shortest time.
+#define WAITS(name, time, over, yes, no) T(__typeof__(name(0, 0, 0, 0)), name, (const volatile void *, const void *, SIZE_T, __typeof__(time))) { \
+    unsigned char x[24], y[24]; LARGE_INTEGER least = { .QuadPart = -1 }; (void)least; \
+    for (int by = 0; by < 2; by++) for (int size = 1; size <= 8; size *= 2) for (int i = 0; i <= size; i++) { \
+        fill(x, 1, 24); fill(y, 1, 24); y[by * 8 + i] = 2; \
+        if (i < size) { SetLastError(KEPT); is(F(name)(x + by * 8, y + by * 8, size, time), yes); kept(); } else is(F(name)(x + by * 8, y + by * 8, size, over), no); } \
+    int bad = F(name)(x, y, 3, over); say(bad); is(bad != yes || yes != no, 1); }
+WAITS(WaitOnAddress, INFINITE, 0, 1, 0)
+WAITS(RtlWaitOnAddress, (const LARGE_INTEGER *)0, &least, 0, STATUS_TIMEOUT)
+#undef WAITS
+#define VARIABLE(name, type, set, L) T(DWORD, name, (const type *, type *, DWORD)) { \
+    static const type one[] = { 'Q', 'u', 'i', 'c', 'k', '_', '1', 0 }, other[] = { 'q', 'U', 'I', 'C', 'K', '_', '1', 0 }, more[] = { 'Q', 'U', 'I', 'C', 'K', '_', '1', '1', 0 }, less[] = { 'Q', 'U', 'I', 'C', 'K', '_', 0 }, nothing[] = { 0 }, wrong_[] = { 'Q', '=', 0 }, at_[] = { 'Q', 'U', 'I', 'C', 'K', 0x7F, '1', 0 }; \
+    type value[200]; set(more, one); \
+    ROUNDS { \
+        int n = r < 100 ? r : (int)(random() % 199); for (int i = 0; i < n; i++) value[i] = (type)(1 + random() % 127); if (r % 5 == 4 && n) value[random() % n] = 0xE4; value[n] = 0; is(set(one, value) != 0, 1); \
+        unsigned char *to = room(r, (n + 1) * sizeof(type)); expect_copy(to, (unsigned char *)value, (n + 1) * sizeof(type)); \
+        SetLastError(5); is(F(name)(r & 2 ? one : other, (type *)to, n + 1 + r % 3), n); is(GetLastError(), 0); is(as_expected(), 1); \
+        to = room(r, n * sizeof(type)); is(F(name)(one, (type *)to, n), n + 1); is(as_expected(), 1); SetLastError(5); is(F(name)(other, 0, 0), n + 1); is(GetLastError(), 0); \
+        SetLastError(5); is(F(name)(r & 1 ? less : at_, (type *)to, 0), 0); is(GetLastError(), ERROR_ENVVAR_NOT_FOUND); \
+    } \
+    /* The name is in the room for the value, or ends where memory does. */ \
+    set(one, more); type both[40]; for (int k = 0; k < 8; k++) { copy((unsigned char *)(both + k), (const unsigned char *)one, sizeof one); is(F(name)(both + k, both + 4, 30), 8); is(memcmp(both + 4, more, sizeof more), 0); } \
+    unsigned char *to = room(0, sizeof one); copy(to, (const unsigned char *)one, sizeof one); is(F(name)((type *)to, both, 40), 8); \
+    SetLastError(5); is(F(name)(nothing, both, 40), 0); is(GetLastError(), ERROR_ENVVAR_NOT_FOUND); SetLastError(5); is(F(name)(wrong_, both, 40), 0); say(GetLastError()); \
+    set(one, 0); SetLastError(5); is(F(name)(one, both, 40), 0); is(GetLastError(), ERROR_ENVVAR_NOT_FOUND); is(F(name)(more, both, 40), 7); set(more, 0); SetLastError(KEPT); }
+VARIABLE(GetEnvironmentVariableW, wchar_t, SetEnvironmentVariableW, 0)
+VARIABLE(GetEnvironmentVariableA, char, SetEnvironmentVariableA, 0)
+#undef VARIABLE
+// ASCII is the same in all of `pages`. With a letter past it both kinds of code have to say the same.
+T(int, MultiByteToWideChar, (UINT, DWORD, const char *, int, wchar_t *, int)) {
+    for (int p = 0; p < 4; p++) ROUNDS {
+        text(r % 4 ? ASCII | r : r, 1); int n = (int)length_of(a, 1) + 1, plain = 1; for (int i = 0; i < n; i++) if (a[i] > 127) plain = 0;
+        unsigned char *to = room(r, n * 2); int k = F(MultiByteToWideChar)(pages[p], 0, (char *)a, r & 8 ? n : -1, (wchar_t *)to, n + r % 3);
+        if (plain) { is(k, n); wchar_t w[600]; for (int i = 0; i < n; i++) w[i] = a[i]; expect_copy(to, (unsigned char *)w, n * 2); is(as_expected(), 1); } else { say(k); say(digest(to, n * 2)); }
+        k = F(MultiByteToWideChar)(pages[p], 0, (char *)a, r & 8 ? -1 : n, 0, 0); if (plain) is(k, n); else say(k);
+        is(same_text(), 1); if (plain) kept();
+        if (n > 1 && plain) { SetLastError(5); is(F(MultiByteToWideChar)(pages[p], 0, (char *)a, n, (wchar_t *)to, n - 1), 0); is(GetLastError(), ERROR_INSUFFICIENT_BUFFER); }
+        SetLastError(KEPT);
+    }
+    // Over each other a little is allowed, and to be the same isn't.
+    wchar_t w[30]; static const wchar_t same[] = L"0123456789";
+    for (int by = 0; by < 12; by++) { char *t = (char *)w + by; copy((unsigned char *)t, (const unsigned char *)"0123456789", 11); is(F(MultiByteToWideChar)(CP_UTF8, 0, t, 11, w, 30), by ? 11 : 0); say(memcmp(w, same, 22) == 0); }
+    SetLastError(5); is(F(MultiByteToWideChar)(CP_UTF8, 0, "a", 0, w, 9), 0); is(GetLastError(), ERROR_INVALID_PARAMETER); SetLastError(5); is(F(MultiByteToWideChar)(CP_UTF8, 0, 0, 1, w, 9), 0); is(GetLastError(), ERROR_INVALID_PARAMETER);
+    SetLastError(5); is(F(MultiByteToWideChar)(CP_UTF8, 0, "a", 1, w, -1), 0); is(GetLastError(), ERROR_INVALID_PARAMETER); SetLastError(5); is(F(MultiByteToWideChar)(CP_UTF8, 1, "a", 1, w, 9), 0); is(GetLastError(), ERROR_INVALID_FLAGS);
+}
+T(int, WideCharToMultiByte, (UINT, DWORD, const wchar_t *, int, char *, int, const char *, BOOL *)) {
+    for (int p = 0; p < 4; p++) ROUNDS {
+        text(r % 4 ? ASCII | r : r, 2); int n = (int)length_of(a, 2) + 1, plain = 1; for (int i = 0; i < n; i++) if (((wchar_t *)a)[i] > 127) plain = 0;
+        unsigned char *to = room(r, n); int k = F(WideCharToMultiByte)(pages[p], 0, (wchar_t *)a, r & 8 ? n : -1, (char *)to, n, 0, 0);
+        if (plain) { is(k, n); unsigned char c[600]; for (int i = 0; i < n; i++) c[i] = a[2 * i]; expect_copy(to, c, n); is(as_expected(), 1); } else say(k);
+        k = F(WideCharToMultiByte)(pages[p], 0, (wchar_t *)a, r & 8 ? -1 : n, 0, 0, 0, 0); if (plain) is(k, n); else say(k);
+        is(same_text(), 1); if (plain) kept();
+        if (n > 1 && plain) { SetLastError(5); is(F(WideCharToMultiByte)(pages[p], 0, (wchar_t *)a, n, (char *)to, n - 1, 0, 0), 0); is(GetLastError(), ERROR_INSUFFICIENT_BUFFER); }
+        SetLastError(KEPT);
+    }
+    char c[60]; BOOL used = 7; is(F(WideCharToMultiByte)(CP_ACP, 0, L"abc\x3B1", 4, c, 9, "?", &used), 4); is(used, 1); say(c[3]); is(F(WideCharToMultiByte)(CP_ACP, 0, L"abc", 3, c, 9, 0, &used), 3); is(used, 0);
+    for (int by = 0; by < 24; by += 2) { copy((unsigned char *)c + by, (const unsigned char *)L"0123456789", 22); is(F(WideCharToMultiByte)(CP_UTF8, 0, (wchar_t *)(c + by), 11, c + 8, 40, 0, 0), by != 8 ? 11 : 0); say(digest((unsigned char *)c + 8, 11)); }
+    SetLastError(5); is(F(WideCharToMultiByte)(CP_UTF8, 0, L"a", 0, c, 9, 0, 0), 0); is(GetLastError(), ERROR_INVALID_PARAMETER); SetLastError(5); is(F(WideCharToMultiByte)(CP_UTF8, 0, L"a", 1, c, 9, "?", 0), 0); is(GetLastError(), ERROR_INVALID_PARAMETER);
+}
