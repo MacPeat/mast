@@ -1389,7 +1389,7 @@ static inline __attribute__((always_inline)) uint64_t call_direct(uint64_t t, Na
     int matters = calls_matter(n->call);
     if (matters) calls_begin(&crossing, n, v);
     // The switch and back takes longer than all else here. It is there for calls of the program's functions, which a quiet function makes none
-    // of. If one did, ARM64EC code would run as native code does until it calls something, see on_fault.
+    // of. If one did, ARM64EC code would run without its TEB until it calls something, see on_fault.
     int quiet = mast_ec_here && n->quiet == QUIET && !__atomic_load_n(&quiet_over, __ATOMIC_RELAXED), side = quiet ? 0 : mast_ec_to(EC_OUTSIDE);
     uint64_t result = ((uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t))n->function)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
     if (!quiet) mast_ec_back(side);

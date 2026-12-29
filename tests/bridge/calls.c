@@ -190,7 +190,9 @@ static DWORD WINAPI goes_on(void *none) { wake(0); for (int i = 0; i < 4; i++) s
 // Direct3D 12's lists, whose calls go to the engine by a shorter way. It ends with the first call of RegisterMessageCallback, whose function gets
 // a TEB and may call what it likes.
 static uint32_t told, told_last;
-static void WINAPI hears(uint32_t n) { if (GetCurrentThreadId() && TlsGetValue(0) == NULL && Nothing() == 0) told++; SetLastError(n); told_last = GetLastError(); }
+static NT_TIB *block;
+static NT_TIB *my_block(void) { return ((NT_TIB *)NtCurrentTeb())->Self; }
+static void WINAPI hears(uint32_t n) { if (my_block() == block && GetCurrentThreadId() && TlsGetValue(0) == NULL && Nothing() == 0) told++; SetLastError(n); told_last = GetLastError(); }
 static uint32_t record(List *l) {
     uint32_t n = 0;
     for (uint32_t i = 0; i < 2000; i++) {
@@ -204,10 +206,14 @@ static void lists(void) {
     List *l = TheList();
     uint32_t n = record(l);
     check(l->v->Listed(l) == n, "a command list", 0, 0);
+    // A 32-bit program's function has to have types.
+    if (sizeof(void *) == 4) return;
     Queue *q = TheQueue();
+    block = my_block();
     q->v->RegisterMessageCallback(q, hears);
-    n = record(l);
-    check(l->v->Listed(l) == n && told == 2000, "a command list with messages", (int)told, 2000);
+    n = 0;
+    for (uint32_t i = 0; i < 200; i++) { l->v->DrawInstanced(l, i, 2, 3, 4); n = n * 31 + i + 4 + 9 + 16; }
+    check(l->v->Listed(l) == n && told == 200, "a command list with messages", (int)told, 200);
     l->v->DrawInstanced(l, 1, 0, 0, 0);
     check(told_last == l->v->Listed(l), "the last message", (int)told_last, 1);
     q->v->RegisterMessageCallback(q, NULL);

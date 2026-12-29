@@ -127,7 +127,8 @@ static Thing sound_object = { sound_table, 1 };
 static Thing *TheSound(void) { return &sound_object; }
 
 // A command list of Direct3D 12, whose calls Mast makes in a shorter way as they call nothing of the program's, until the program asked for
-// messages. This one has a message for each draw then.
+// messages. This one has a message for each draw then, whose function comes without types, as Mast sees a call of such a one only by
+// the switch that the shorter way does without.
 static uint32_t listed;
 static void (*message)(uint32_t);
 static void list_draw(void *self, uint32_t a, uint32_t b, uint32_t c, uint32_t d) { (void)self; listed = listed * 31 + a + 2 * b + 3 * c + 4 * d; if (message) message(listed); }
@@ -140,11 +141,10 @@ static const mbi_function list_methods[] = { { "QueryInterface", "ipqQ", 0 }, { 
     { "SetPipelineState", "vpO", to_thing }, { "RSSetViewports", "vpIp", 0 }, { "Listed", "Ip", 0 } };
 static const void *const to_list[] = { &interfaces[5] };
 static Thing *TheList(void) { return &list_object; }
-static const void *const message_types[] = { "vI" };
 static int32_t RegisterMessageCallback(void *self, void (*f)(uint32_t)) { (void)self; message = f; return 0; }
 static const void *const queue_table[] = { thing_query, thing_more, thing_less, RegisterMessageCallback };
 static Thing queue_object = { queue_table, 1 };
-static const mbi_function queue_methods[] = { { "QueryInterface", "ipqQ", 0 }, { "AddRef", "Ip", 0 }, { "Release", "Ip", 0 }, { "RegisterMessageCallback", "ipc", message_types } };
+static const mbi_function queue_methods[] = { { "QueryInterface", "ipqQ", 0 }, { "AddRef", "Ip", 0 }, { "Release", "Ip", 0 }, { "RegisterMessageCallback", "ipp", 0 } };
 static const void *const to_queue[] = { &interfaces[6] };
 static Thing *TheQueue(void) { return &queue_object; }
 
