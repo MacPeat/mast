@@ -462,8 +462,8 @@ pub fn local_now<S: Sys>(s: &S) -> u64 { let now = s.now(); now.wrapping_add(ahe
 pub fn SetSystemTime<S: Sys>(s: &S, from: u64) -> Answer { s.span(from, 16, READ)?; crate::k_base::fail(s, 1314) }
 pub fn SetLocalTime<S: Sys>(s: &S, from: u64) -> Answer { s.span(from, 16, READ)?; crate::k_base::fail(s, 1314) }
 pub fn GetLocalTime<S: Sys>(s: &S, to: u64) -> Answer { let now = s.now(); put_system(s.span(to, 16, WRITE)?, now.wrapping_add(ahead(s, now))); Ok(0) }
-pub fn GetSystemTimeAsFileTime<S: Sys>(s: &S, to: u64) -> Answer { s.w64(to, s.now())?; Ok(0) }
-pub fn GetSystemTimePreciseAsFileTime<S: Sys>(s: &S, to: u64) -> Answer { s.w64(to, s.now())?; Ok(0) }
+pub fn GetSystemTimeAsFileTime<S: Sys>(s: &S, to: u64) -> Answer { s.w64(to, crate::reads::time(s))?; Ok(0) }
+pub fn GetSystemTimePreciseAsFileTime<S: Sys>(s: &S, to: u64) -> Answer { GetSystemTimeAsFileTime(s, to) }
 pub fn SystemTimeToFileTime<S: Sys>(s: &S, from: u64, to: u64) -> Answer { match system_time(s.span(from, 16, READ)?) { Some(t) => { s.w64(to, t)?; Ok(1) } None => fail(s, ERROR_BAD_PARAMETER) } }
 pub fn FileTimeToSystemTime<S: Sys>(s: &S, from: u64, to: u64) -> Answer { let t = s.r64(from)?; if negative(t) { return fail(s, ERROR_BAD_PARAMETER); } put_system(s.span(to, 16, WRITE)?, t); Ok(1) }
 /// These two use the zone's offset of today, whatever the date is.
