@@ -25,7 +25,7 @@ const WM_ENDSESSION: u64 = 0x16;
 const ENDSESSION_CLOSEAPP: u64 = 1;
 /// The most processes of a program that count.
 const MOST: u64 = 64;
-/// How long a program has to end once it was told to, in units of 100 ns. One without a window can't be told.
+/// How long a program has to end once it was told to, in units of 100 ns. A program without a window may never have been told.
 const PATIENCE: u64 = 20 * 10000000;
 const PATIENCE_UNTOLD: u64 = 3 * 10000000;
 /// In QUIT_TOLD's lowest bits: this process was told, or the first one has no window and so couldn't be.
@@ -96,7 +96,10 @@ pub fn event<S: Sys>(s: &S, turn: u64) {
             told = tell(s, list, 0);
             i = 1;
             while told == 0 && i < count { told = tell(s, list, peek(program + 8 * i)); i += 1; }
-            s.set_p(QUIT_TOLD, (s.now() + if told != 0 { PATIENCE } else { PATIENCE_UNTOLD }) & !MARKS | SELF_TOLD);
+            // The program may have destroyed its last window in answer to the close. It was told on turn 0
+            // and needs the same time to finish as one that still has a window to tell.
+            let closed = turn != 0 && until == 0;
+            s.set_p(QUIT_TOLD, (s.now() + if told != 0 || closed { PATIENCE } else { PATIENCE_UNTOLD }) & !MARKS | SELF_TOLD);
         } else if s.now() > until {
             if led && until & FIRST_DEAF != 0 {
                 crate::peers::end(s, peek(program + 8));
