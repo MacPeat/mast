@@ -354,6 +354,8 @@ fn copy_up<S: Sys>(s: &S, found: Found, given: u64) -> Result<Found, u64> {
         s.set_times(file, found.stat.accessed, found.stat.written);
         s.close(from);
         s.close(file);
+        // Another thread may have done the same meanwhile, and may have written to its copy already: that one stays.
+        if let Ok(theirs) = look(s, root, to) { s.remove(root, part, false); return Ok(theirs); }
         if result.is_ok() { result = s.rename(root, part, root, to); }
         match result { Ok(_) => {}, Err(e) => { s.remove(root, part, false); return Err(from_host(e)); } }
     }
