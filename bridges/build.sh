@@ -31,7 +31,7 @@ build() { # NAME LIBRARY FRAMEWORKS... : the C++ of bridges/NAME and of bridges/
   cp "bridges/$name/bridge.conf" LICENSE "$out/$name/"
 }
 build audio libmast-audio.dylib CoreAudio AudioToolbox CoreFoundation CoreMIDI
-build input libmast-input.dylib Foundation GameController CoreHaptics IOKit Metal CoreFoundation
+build input libmast-input.dylib AppKit Foundation GameController CoreHaptics IOKit Metal CoreFoundation
 build net libmast-net.dylib Foundation Network Security CFNetwork
 build gdiplus libmast-gdiplus.dylib CoreFoundation CoreGraphics CoreText ImageIO
 build drawing libmast-drawing.dylib CoreFoundation CoreGraphics CoreText ImageIO Metal QuartzCore Foundation

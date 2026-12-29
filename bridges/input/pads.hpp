@@ -43,6 +43,8 @@ void unlisten(uint64_t number);
 void leave();
 // Whether the framework takes care of a device, an IOHIDDeviceRef.
 bool handles(void *device);
+// Whether this program is the one that the person uses.
+bool in_front();
 // What Metal calls the GPU.
 std::string gpu();
 

@@ -6,6 +6,7 @@
 //
 // MAST_PADS=FILE takes the place of the controllers, for tests: a line for each pad that is there, with its number, the
 // buttons in hexadecimal, both triggers and the four axes. The motors' values are written to FILE.motors.
+#import <AppKit/AppKit.h>
 #import <CoreHaptics/CoreHaptics.h>
 #import <GameController/GameController.h>
 #import <IOKit/hid/IOHIDDevice.h>
@@ -336,6 +337,8 @@ void rumble(uint32_t pad, uint16_t low, uint16_t high) {
 uint64_t listen(Listener listener) { start(); std::lock_guard g(lock); listeners[next_listener] = std::move(listener); return next_listener++; }
 void unlisten(uint64_t number) { std::lock_guard g(lock); listeners.erase(number); }
 bool handles(void *device) { return [GCController supportsHIDDevice:static_cast<IOHIDDeviceRef>(device)]; }
+// The host's application object, which programs without windows have too, or haven't.
+bool in_front() { return NSApp && NSApp.active; }
 std::string gpu() { id<MTLDevice> d = MTLCreateSystemDefaultDevice(); return d ? d.name.UTF8String : "Apple GPU"; }
 // Nothing is to be stopped, and no controller to be looked for, if the program asked for none: its DLLs are there for many that use none.
 void leave() { if (!begun) return; for (uint32_t i = 0; i < MOST; i++) rumble(i, 0, 0); if (queue) dispatch_sync(queue, ^{}); sdl::leave(); }

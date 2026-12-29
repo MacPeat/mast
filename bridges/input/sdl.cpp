@@ -5,7 +5,9 @@
 //
 // MAST_SDL_PADS=FILE takes the place of the controllers, for tests: a line for each that is there, with its vendor and
 // product, SDL's buttons as bits, all in hexadecimal, and SDL's six axes. They are SDL's virtual joysticks, so what comes
-// after its drivers is as with real ones. The motors' values are written to FILE.motors.
+// after its drivers is as with real ones. The motors' values are written to FILE.motors. Microsoft's are there for one program at a
+// time, as real ones with a cable are, see turn.hpp: programs whose files are in the same folder share them, and the one with a file
+// FILE.front is in front.
 #define __COREFOUNDATION_CFPLUGINCOM__ 1
 #define IUNKNOWN_C_GUTS void *unused
 #include <IOKit/hid/IOHIDManager.h>
@@ -21,6 +23,7 @@
 #include <vector>
 #include "../common/windows.hpp"
 #include "sdl.hpp"
+#include "turn.hpp"
 
 namespace sdl {
 namespace {
@@ -170,6 +173,21 @@ void motors(uint32_t id, Pad &p) {
     p.since = milliseconds();
 }
 
+// The drivers whose devices SDL opens through libusb, which has each for one process alone. SDL closes them when their hint says 0, and
+// looks for them again when it says 1.
+bool turned;
+void turn_to(bool on) {
+    turned = on;
+    for (const char *hint : { SDL_HINT_JOYSTICK_HIDAPI_XBOX, SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE, SDL_HINT_JOYSTICK_HIDAPI_SWITCH2 }) the.SDL_SetHint(hint, on ? "1" : "0");
+}
+bool in_front() { return fake.empty() ? pads::in_front() : !access((fake + ".front").c_str(), F_OK); }
+// One file for all of the user's programs, in the folder that the sandbox leaves open too.
+std::string shared_file() {
+    if (!fake.empty()) return fake.substr(0, fake.rfind('/') + 1) + "controllers.turn";
+    char folder[PATH_MAX];
+    return confstr(_CS_DARWIN_USER_CACHE_DIR, folder, sizeof folder) ? std::string(folder) + "framework.mast.controllers" : "";
+}
+
 // The virtual joysticks of the file.
 std::map<std::pair<unsigned, unsigned>, SDL_JoystickID> virtuals;
 void read_file() {
@@ -177,6 +195,7 @@ void read_file() {
     if (FILE *f = fopen(fake.c_str(), "r")) {
         unsigned v, p, b; int a[6];
         while (fscanf(f, "%x %x %x %d %d %d %d %d %d", &v, &p, &b, a, a + 1, a + 2, a + 3, a + 4, a + 5) == 9) {
+            if (v == 0x045E && !turned) continue;
             seen.insert({ v, p });
             auto &id = virtuals[{ v, p }];
             if (!id) {
@@ -210,25 +229,32 @@ void run() {
         { SDL_HINT_JOYSTICK_HIDAPI_STEAM, is_steam() ? "0" : "1" }, { SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, is_steam() ? "0" : "1" },
         { SDL_HINT_JOYSTICK_HIDAPI_PS4, "0" }, { SDL_HINT_JOYSTICK_HIDAPI_PS5, "0" }, { SDL_HINT_JOYSTICK_HIDAPI_SWITCH, "0" }, { SDL_HINT_JOYSTICK_HIDAPI_JOY_CONS, "0" } };
     for (auto &[name, value] : hints) the.SDL_SetHint(name, value);
+    turn::start(shared_file(), in_front);
+    turn_to(turn::ours());
     if (!the.SDL_Init(SDL_INIT_GAMEPAD)) { say(MBI_LOG_WARNING, "SDL doesn't start: %s", the.SDL_GetError()); dispatch_semaphore_signal(ready); dispatch_semaphore_signal(over); return; }
     // Its queue of events isn't used.
     the.SDL_SetEventFilter([](void *, SDL_Event *) { return false; }, nullptr);
     uint64_t looked = 0;
+    bool told = false;
     for (int round = 0; running; round++) {
+        bool now = turn::ours(), other = now != turned;
+        if (other) turn_to(now);
         if (!fake.empty()) read_file();
         the.SDL_UpdateGamepads();
+        if (other && !now) { look(); turn::over(); say(MBI_LOG_INFO, "controllers with a cable: another program's turn"); }
         // Its drivers look for controllers four times in a second or so; the first ones take two rounds.
-        if (round < 3 || milliseconds() - looked >= 250) { look(); looked = milliseconds(); }
+        if (round < 3 || other || milliseconds() - looked >= 250) { look(); looked = milliseconds(); }
         for (auto &[id, p] : open) {
             auto s = read(p.gamepad);
             if (!(s == p.state)) { p.state = s; tell.changed(id, s); }
             motors(id, p);
         }
-        if (round == 2) dispatch_semaphore_signal(ready);
-        usleep(round < 3 ? 5000 : !open.empty() ? 1000 : fake.empty() ? 250000 : 4000);
+        if (!told && round >= 2 && turn::settled()) { told = true; dispatch_semaphore_signal(ready); }
+        turn::wait(round < 3 || !told ? 5 : !open.empty() ? 1 : fake.empty() ? 250 : 4);
     }
     for (auto &[id, p] : open) { the.SDL_RumbleGamepad(p.gamepad, 0, 0, 0); the.SDL_CloseGamepad(p.gamepad); }
     the.SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    turn::over();
     dispatch_semaphore_signal(over);
 }
 
