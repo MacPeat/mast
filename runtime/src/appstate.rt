@@ -1,0 +1,25 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! Notices of an app that Windows suspends and resumes. It does so with packaged apps alone, never with a program of the desktop, so
+//! a routine that is registered here is never called. Xbox's libraries register one.
+
+use crate::effects::*;
+use crate::k_memory::free_guest;
+use crate::process::guest_keep;
+use crate::state::*;
+
+const MARK: u64 = 0x54535050;
+
+pub fn RegisterAppStateChangeNotification<S: Sys>(s: &S, routine: u64, _context: u64, to: u64) -> Answer {
+    if routine == 0 || to == 0 { return Ok(87); }
+    let at = guest_keep(s, 16);
+    if at == 0 { return Ok(8); }
+    s.w32(at, MARK)?;
+    s.wp(to, at)?;
+    Ok(0)
+}
+pub fn UnregisterAppStateChangeNotification<S: Sys>(s: &S, at: u64) -> Answer {
+    if at != 0 && s.r32(at)? == MARK { s.w32(at, 0)?; free_guest(s, at); }
+    Ok(0)
+}

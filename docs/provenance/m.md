@@ -8,6 +8,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 
 | Function | DLLs | Status | Code | Written from | Conformance tests | Review | Scan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `MailToProtocolHandler` | url.dll | implemented | `runtime/src/url.rt` | no page of its own | – | Waits | Waits |
 | `MakeAbsoluteSD` | advapi32.dll | implemented | `runtime/src/security.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-makeabsolutesd) | – | Waits | Waits |
 | `MakeDragList` | comctl32.dll | implemented | `runtime/src/common.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-makedraglist) | – | Waits | Waits |
 | `MakeSelfRelativeSD` | advapi32.dll | implemented | `runtime/src/security.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-makeselfrelativesd) | – | Waits | Waits |
@@ -952,9 +953,9 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastNetPoint_Unadvise` | netprofm.dll | implemented | `runtime/src/netlist.rt` | no page of its own | – | Waits | Waits |
 | `MastNotifyNews` | iphlpapi.dll | implemented | `runtime/src/netwatch.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-mastnotifynews) | – | Waits | Waits |
 | `MastNotifyStart` | iphlpapi.dll | implemented | `runtime/src/iphlpapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-mastnotifystart) | – | Waits | Waits |
-| `MastObject_AddRef` | ole32.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
-| `MastObject_QueryInterface` | ole32.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
-| `MastObject_Release` | ole32.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
+| `MastObject_AddRef` | ole32.dll, wintypes.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
+| `MastObject_QueryInterface` | ole32.dll, wintypes.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
+| `MastObject_Release` | ole32.dll, wintypes.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
 | `MastOldHost_Close` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |
 | `MastOldHost_Count` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |
 | `MastOldHost_CreateDomain` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |

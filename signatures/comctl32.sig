@@ -161,7 +161,7 @@ TaskDialog i32(handle,handle,ptr,ptr,ptr,u32,ptr,ptr) implemented
 MastTaskDialogProc i64(handle,u32,u64,i64) implemented
 
 module icons commctrl
-LoadIconMetric i32(handle,ptr,i32,ptr) implemented
+LoadIconMetric i32(handle,ptr,i32,ptr) @380 implemented
 LoadIconWithScaleDown i32(handle,ptr,i32,i32,ptr) @381 implemented
 
 module common commctrl

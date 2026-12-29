@@ -79,7 +79,7 @@ def page(header, name):
 def read():
     """The libraries in the order of their files, and all functions."""
     libraries, functions = {}, []
-    order = ['ntdll.sig', 'kernelbase.sig', 'kernel32.sig', 'ucrtbase.sig', 'msvcrt.sig', 'ole32.sig', 'dbghelp.sig', 'd3dcompiler_47.sig']
+    order = ['ntdll.sig', 'kernelbase.sig', 'kernel32.sig', 'ucrtbase.sig', 'msvcrt.sig', 'ole32.sig', 'dbghelp.sig', 'd3dcompiler_47.sig', 'wintypes.sig']
     names = sorted((f for f in os.listdir(TABLES) if f.endswith('.sig')), key=lambda f: (order.index(f) if f in order else 9, f))
     for file in names:
         library, module, header, rows = None, None, None, {}

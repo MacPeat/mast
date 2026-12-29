@@ -5,7 +5,8 @@
 **Mast's app has a page for a headset.** It installs [MetalVR](https://github.com/metalsharp/MetalVR), which connects the headset to the Mac, and sets up SteamVR in Mast.
 
 > [!NOTE]
-> No headset has been tried with Mast yet. What was tried is MetalVR 0.4.0 with its made-up headset: it starts, shows Mast's window in its home, and takes a
+> Of real headsets, a person has connected a Meta Quest 3: MetalVR showed its home at about 88 frames a second. No game in SteamVR has been
+> played yet. What was tested is MetalVR 0.4.0 with its made-up headset: it starts, shows Mast's window in its home, and takes a
 > controller's clicks there.
 
 <picture>

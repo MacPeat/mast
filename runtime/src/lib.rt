@@ -24,6 +24,8 @@ pub mod glyphs;
 pub mod gradient;
 pub mod hotkeys;
 pub mod images;
+pub mod url;
+pub mod appstate;
 pub mod k_actctx;
 pub mod k_atoms;
 pub mod k_buffers;

@@ -602,6 +602,16 @@ pub fn unicode(at: u64, text: u64, count: u64) {
     poke(at + 8, text);
 }
 
+/// Mast's own shader compiler of this name, which stands in for a program's copy that can't run here. Those of 2024 and later need
+/// functions of the C runtime that Microsoft hasn't documented.
+fn stand_in<S: Sys>(s: &S, wanted: Wide) -> Option<Wide> {
+    let name = wanted.from(wanted.after_last(92));
+    if !starts(s, name, b"d3dcompiler_") { return None; }
+    let place = join(s, path::system_folder(s), name);
+    if text::same(place, wanted) { return None; }
+    match path::resolve(s, place) { Ok(spot) if s.stat(s.p(ROOT_SYSTEM), spot.path).is_ok() => Some(place), _ => None }
+}
+
 /// Loads a DLL and what it needs, without running any of its code.
 fn bring<S: Sys>(s: &S, wanted: Wide, from: Wide, look: Look, depth: u64) -> Result<u64, u64> {
     // The system's DLLs of a 32-bit program are those of SysWOW64 whatever it does with its files.
@@ -645,7 +655,15 @@ fn bring_in<S: Sys>(s: &S, wanted: Wide, from: Wide, look: Look, depth: u64) -> 
     }
     match bind(s, m, look, depth + 1) {
         Ok(()) => Ok(m),
-        Err(e) => { undo(s, m); Err(e) }
+        Err(e) => {
+            let own = peek(m + STATE) & SYSTEM != 0;
+            undo(s, m);
+            // A person who wants the program's copy and no other gets the error.
+            if own || order == Order::Native { return Err(e); }
+            let Some(place) = stand_in(s, wanted) else { return Err(e); };
+            say(s, &[(b"Mast's own ", wanted.from(wanted.after_last(92))), (b" runs instead of the program's", NONE)]);
+            bring_in(s, place, NONE, look, depth + 1)
+        }
     }
 }
 
@@ -850,7 +868,7 @@ fn bind<S: Sys>(s: &S, m: u64, look: Look, depth: u64) -> Result<(), u64> {
                 // Each DLL on the way to the missing one comes by here too, and only that one is to be named.
                 if e == DLL_NOT_FOUND && nowhere(s, wanted, folder) {
                     let machine: &[u8] = if s.arm() { b" arm64 " } else if s.narrow() { b" x86 " } else { b" x64 " };
-                    cannot_start(s, b"nodll", &[(b"", wanted), (machine, name(m))]);
+                    if stand_in(s, full_path(m)).is_none() { cannot_start(s, b"nodll", &[(b"", wanted), (machine, name(m))]); }
                     say(s, &[(b"", name(m)), (b" needs ", wanted), (b", which is neither part of Mast nor beside the program", NONE)]);
                     // Microsoft gives these out apart from Windows.
                     if shipped_runtime(s, wanted) || starts(s, wanted, b"mfc") {
@@ -894,7 +912,7 @@ fn bind<S: Sys>(s: &S, m: u64, look: Look, depth: u64) -> Result<(), u64> {
                     event.bytes(what_at, what_n);
                     s.event(b"missing", event.at, event.size);
                     crate::crash::missed(s, event.at, event.size);
-                    cannot_start(s, b"nofunction", &[(b"", wanted), (b"!", what), (b" ", name(m))]);
+                    if stand_in(s, full_path(m)).is_none() { cannot_start(s, b"nofunction", &[(b"", wanted), (b"!", what), (b" ", name(m))]); }
                     return Err(if e == DLL_NOT_FOUND { e } else { ENTRYPOINT_NOT_FOUND });
                 }
             };

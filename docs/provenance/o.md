@@ -173,6 +173,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `OpenThreadWaitChainSession` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wct/nf-wct-openthreadwaitchainsession) | – | Waits | Waits |
 | `OpenTraceA` | advapi32.dll | partial | `runtime/src/advapi_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-opentracea) | – | Waits | Waits |
 | `OpenTraceW` | advapi32.dll | partial | `runtime/src/advapi_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-opentracew) | – | Waits | Waits |
+| `OpenURL` | url.dll | implemented | `runtime/src/url.rt` | no page of its own | – | Waits | Waits |
 | `OpenWaitableTimerA` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/timer.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-openwaitabletimera) | – | Waits | Waits |
 | `OpenWaitableTimerW` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/timer.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-openwaitabletimerw) | – | Waits | Waits |
 | `OpenWindowStationA` | user32.dll | implemented | `runtime/src/desktops.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-openwindowstationa) | – | Waits | Waits |

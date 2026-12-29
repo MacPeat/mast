@@ -36,7 +36,8 @@ Programs use your Mac's region, language and keyboard layout. On other layouts t
 
 - Dark mode for programs.
 - Text in printed pages can't be searched, as each page is a picture. No real printer was tried.
-- Programs without Unicode show only Western letters.
+- Programs without Unicode show only Western letters. The code pages of Japanese, Chinese and Korean (932, 936, 949 and 950) aren't there for
+  any program, so games that keep their text in one of them show it wrong or fail.
 
 More: [Full Mast Specification, Windows and the desktop](specification.md#11-windows-and-the-desktop), and [where Mast differs from Windows](deviations.md).
 

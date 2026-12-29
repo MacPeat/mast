@@ -8,6 +8,7 @@ MapFileAndCheckSumA u32(str,ptr,ptr) implemented
 ImageEnumerateCertificates bool(handle,u16,ptr,ptr,u32) implemented
 ImageGetCertificateHeader bool(handle,u32,ptr) implemented
 ImageGetCertificateData bool(handle,u32,ptr,ptr) implemented
+ImageGetDigestStream bool(handle,u32,ptr,ptr) partial
 ImageAddCertificate bool(handle,ptr,ptr) stub 0 50
 ImageRemoveCertificate bool(handle,u32) stub 0 50
 MapAndLoad bool(str,str,ptr,bool,bool) partial

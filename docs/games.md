@@ -58,7 +58,8 @@ Kernel anti-cheat can't run, as Mast has no Windows kernel. VAC isn't of that ki
 | --- | :-: | --- |
 | Steam | ● | Installs, updates, signs in, shows the library, starts games |
 | Rockstar Games | ● | Signs in and starts GTA V Enhanced |
-| Ubisoft Connect, Battle.net, Epic Games | ◐ | Install, and show their login. Nobody has signed in |
+| Epic Games | ● | Signs in, stays signed in, and starts Hogwarts Legacy, as a person reported |
+| Ubisoft Connect, Battle.net | ◐ | Install, and show their login. Nobody has signed in |
 
 ## Programs
 

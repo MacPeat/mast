@@ -13,7 +13,7 @@ runtime to install by hand, and no settings page that has to be visited.
 
 | At a glance | |
 | --- | --- |
-| **Runs on** | Apple silicon, macOS 27 or later. Tried on an M6 only |
+| **Runs on** | Apple silicon, macOS 27 or later. Built and tested on an M6; people have run it on M1 to M5 |
 | **Runs** | 64-bit and 32-bit x86 programs, and ARM64 programs with some gaps |
 | **Windows API** | 10,873 functions in about 150 DLLs. 8,784 of them answer, 2,089 only fail as documented |
 | **Games** | [Those that were tried](games.md), with how far each came |
@@ -140,6 +140,8 @@ system's first registry.
 | Windows' DLLs, the C runtimes, `vcruntime140` | Mast's own. A copy beside the program comes first |
 | The C++ libraries `msvcp…`, `d3dx9` and its kin | Microsoft's, by the game's own redistributables, which [run through](#redistributables) |
 | `d3dcompiler_47`, `d3dcompiler_33` to `_43` | [Mast's own compiler](#shaders) of HLSL |
+| `url.dll` | Opens web links for programs that run `rundll32 url.dll,FileProtocolHandler ADDRESS`, as Unity's games do |
+| `windows.gaming.input.dll` | The factory of `wintypes.dll`, where Mast has these classes |
 | .NET Framework | Mono with Windows Forms, WPF, FNA and System.Speech |
 | .NET 5 and later | Microsoft's runtime, from its installer: .NET 10 with Windows Forms and WPF runs in both widths. One that a program lacks isn't fetched: ○ |
 | Fonts | The Mac's, and free ones as wide as Segoe UI, Calibri, Cambria and Consolas |
@@ -735,7 +737,7 @@ through one interface, `Sys`, so tests can run it on a Mac that isn't there: wit
 | **TLS** | 1.0 to 1.3 on GnuTLS. The Mac decides which certificates are good | ● |
 | **Cryptography, signatures** | bcrypt, CryptoAPI, Authenticode of programs, cabinets and packages | ◐ |
 | **Installers** | MSI, INF, cabinets, assemblies. No patches (.msp) | ● |
-| **Video** | Media Foundation and DirectShow play; nothing is written or captured | ◐ |
+| **Video** | Media Foundation and DirectShow play, and MP4 is written; nothing is captured | ◐ |
 | **Speech** | Speaks with the Mac's voices. Doesn't listen | ◐ |
 | **.NET Framework** | Mono, by a `mscoree.dll` of Mast's own | ● |
 | **WinRT** | Strings, classes that a program brings, and 40 of Windows' own: controllers, boxes and maps, addresses, facts of the system, buffers, dispatcher queues, XML and notifications | ◐ |
@@ -1219,7 +1221,7 @@ installers start them.
 Microsoft doesn't document how a package's file holds tables and names. `msi_db.rt` tells what looking at two packages showed.
 
 The Epic Games Launcher installs from its MSI, silently and with its dialogs. It updates itself, also with its own service,
-and shows "Sign in to Epic Games". Nobody has signed in. The MSI packages in the Visual C++ 2013 and 2022 redistributables
+and shows "Sign in to Epic Games". A person has signed in and started a game from it. The MSI packages in the Visual C++ 2013 and 2022 redistributables
 install too, with files equal to those in their cabinets.
 
 Not there or open:
@@ -1461,7 +1463,7 @@ untested. `layout.py` compares the interfaces and GUIDs with the compiler's head
 Game Controller feeds XInput, with rumble and battery. DirectInput, raw input and hid.dll report the same devices, and
 other HID devices come through IOKit with their own report descriptors. Raw mouse movement isn't accelerated. A program
 that has the mouse for itself through DirectInput gets no messages of it. `tests/input/run.sh` uses pads and devices
-that a file describes. **No real controller has been tried yet.**
+that a file describes. Of real ones, a person has played with an Xbox One controller on a cable.
 
 Controllers that Game Controller leaves out come through SDL 3's own drivers (`bridges/input/sdl.cpp`): Steam Controllers,
 Xbox 360 controllers with a cable, which need libusb as macOS has no driver for them, and 8BitDo's in all of their modes. They
@@ -1565,7 +1567,9 @@ And without an error:
 - Fewer warnings are given than by Microsoft's, and a message gives the place of the word that is wrong, where Microsoft's
   sometimes gives the whole expression's.
 
-A copy of `d3dcompiler_47.dll` that a program has beside itself is used instead of this one, as on Windows.
+A copy of `d3dcompiler_47.dll` that a program has beside itself is used instead of this one, as on Windows. If that copy can't run, Mast's
+does after all, and a line in the log says so: Microsoft's of 2024 and later need `__CxxFrameHandler4` of the C runtime, whose data has no
+public description. A person who has chosen the program's copy alone gets the error instead.
 
 #### The older versions
 
@@ -2290,8 +2294,8 @@ How each program's API was found is in the [platform facts](platform-facts.md#th
 
 Two questions wait for hardware or a person:
 
-- [ ] Do the memory order, flags and sandbox behave the same on M1 to M5?
-- [ ] Do a real controller, real speakers and a real display in full screen behave as the scripted ones do?
+- [ ] Do the memory order, flags and sandbox behave the same on M1 to M5? Games run there by people's reports, but the tests have run on an M6 only.
+- [ ] Do real controllers, real speakers and a real display in full screen behave as the scripted ones do? One controller is known to work.
 
 ---
 
