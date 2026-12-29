@@ -146,10 +146,18 @@ static int installed_here(const char *path, size_t size) {
     closedir(d);
     return is;
 }
+// Whether the programs of a folder have to see its name. MetaEditor takes a script's files only from below its own folder, whose path it
+// puts a backslash behind: at the root of a drive, whose path ends with one, it refuses each of them, metalsharp/mast#22.
+static int wants_name(const char *path, size_t size) {
+    char at[PATH_MAX];
+    struct stat st;
+    return snprintf(at, sizeof at, "%.*sMetaEditor64.exe", (int)size, path) < (int)sizeof at && !stat(at, &st) && S_ISREG(st.st_mode);
+}
 static size_t root_of(const char *program) {
     const char *slash = strrchr(program, '/');
     if (!slash) return 0;
     size_t size = (size_t)(slash - program) + 1, steps = 0;
+    if (wants_name(program, size)) { size_t up = above(program, size); return up ? up : size; }
     int binaries = 0;
     while (steps < 3) {
         size_t start = size - 1;
