@@ -81,6 +81,7 @@ typedef struct {
     uint32_t slot;
     uint8_t call;                   // what it may do to a Direct3D 11 context, see host/calls.h
     uint8_t sight;                  // whether it could tell that draws are still to come, see there
+    uint8_t quiet;                  // whether it calls nothing of the program's, see there
 } Native;
 
 // host/bridge.c

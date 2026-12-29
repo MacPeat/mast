@@ -592,6 +592,7 @@ uint32_t bridge_native(void *function, const Types *types, const char *module, c
     n->slot = slot;
     n->call = calls_kind(module, name);
     n->sight = calls_sight(module, name);
+    n->quiet = calls_quiet(module, name, types);
     return __atomic_add_fetch(&native_count, 1, __ATOMIC_RELEASE);
 }
 const Types *bridge_types(const char *text, const void *const *refs, Scope *scope) { return types_of(text, refs, scope); }
@@ -1096,6 +1097,8 @@ static void take_doors(const Lent *l) {
 }
 #endif
 
+static int quiet_over;     // no function is known to be quiet any more, see calls_quiet
+
 // The guest called this native function. It gives 0, or the address of an argument on the guest's stack that isn't there.
 static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Native *n, int locked) {
     const Types *types = n->types;
@@ -1239,6 +1242,7 @@ static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Na
     }
     if (locked) mast_runtime_unlock();
     bridge_current = t;
+    if (__builtin_expect(n->quiet == QUIET_ENDS, 0)) __atomic_store_n(&quiet_over, 1, __ATOMIC_RELAXED);
     calls_drawn(n, types->count ? slot_of(t, types, stack, 0) : 0);
 #if defined(__x86_64__)
     Lent lent;
@@ -1379,13 +1383,16 @@ static inline __attribute__((always_inline)) uint64_t call_direct(uint64_t t, Na
         for (uint32_t k = 0; k < many; k++) if (guests(((uint64_t *)v[i])[k])) return 1;
     }
     bridge_current = t;
+    if (__builtin_expect(n->quiet == QUIET_ENDS, 0)) __atomic_store_n(&quiet_over, 1, __ATOMIC_RELAXED);
     calls_drawn(n, v[0]);
     Crossing crossing;
     int matters = calls_matter(n->call);
     if (matters) calls_begin(&crossing, n, v);
-    int side = mast_ec_to(EC_OUTSIDE);
+    // The switch and back takes longer than all else here. It is there for calls of the program's functions, which a quiet function makes none
+    // of. If one did, ARM64EC code would run as native code does until it calls something, see on_fault.
+    int quiet = mast_ec_here && n->quiet == QUIET && !__atomic_load_n(&quiet_over, __ATOMIC_RELAXED), side = quiet ? 0 : mast_ec_to(EC_OUTSIDE);
     uint64_t result = ((uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t))n->function)(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
-    mast_ec_back(side);
+    if (!quiet) mast_ec_back(side);
     if (matters) calls_end(&crossing, v);
     if (doors_in) result = door_out(result);
     FIELD(t, RAX) = types->result == 'i' || types->result == 'I' ? (uint32_t)result : result;
