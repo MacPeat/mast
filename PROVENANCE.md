@@ -27,33 +27,33 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | Functions | All | Conformant | Implemented | Partial | Stub | With conformance tests |
 | --- | --: | --: | --: | --: | --: | --: |
 | [**A**](docs/provenance/a.md) | 271 | 0 | 95 | 48 | 128 | 16 |
-| [**B**](docs/provenance/b.md) | 141 | 0 | 69 | 31 | 41 | 3 |
-| [**C**](docs/provenance/c.md) | 962 | 0 | 623 | 208 | 131 | 47 |
-| [**D**](docs/provenance/d.md) | 537 | 0 | 296 | 107 | 134 | 5 |
+| [**B**](docs/provenance/b.md) | 188 | 0 | 116 | 31 | 41 | 3 |
+| [**C**](docs/provenance/c.md) | 972 | 0 | 633 | 208 | 131 | 47 |
+| [**D**](docs/provenance/d.md) | 544 | 0 | 303 | 107 | 134 | 5 |
 | [**E**](docs/provenance/e.md) | 249 | 0 | 181 | 42 | 26 | 11 |
-| [**F**](docs/provenance/f.md) | 269 | 0 | 142 | 43 | 84 | 48 |
+| [**F**](docs/provenance/f.md) | 287 | 0 | 160 | 43 | 84 | 48 |
 | [**G**](docs/provenance/g.md) | 1,010 | 0 | 730 | 141 | 139 | 77 |
 | [**H**](docs/provenance/h.md) | 35 | 2 | 12 | 12 | 9 | 7 |
-| [**I**](docs/provenance/i.md) | 467 | 2 | 311 | 57 | 97 | 29 |
+| [**I**](docs/provenance/i.md) | 597 | 2 | 441 | 57 | 97 | 29 |
 | [**J**](docs/provenance/j.md) | 12 | 0 | 3 | 4 | 5 | 0 |
 | [**K**](docs/provenance/k.md) | 41 | 0 | 15 | 11 | 15 | 0 |
 | [**L**](docs/provenance/l.md) | 419 | 0 | 106 | 61 | 252 | 27 |
 | [**M**](docs/provenance/m.md) | 2,085 | 0 | 1,691 | 326 | 68 | 18 |
 | [**N**](docs/provenance/n.md) | 393 | 2 | 151 | 78 | 162 | 16 |
-| [**O**](docs/provenance/o.md) | 194 | 0 | 132 | 37 | 25 | 3 |
+| [**O**](docs/provenance/o.md) | 244 | 0 | 182 | 37 | 25 | 3 |
 | [**P**](docs/provenance/p.md) | 567 | 0 | 316 | 67 | 184 | 4 |
 | [**Q**](docs/provenance/q.md) | 65 | 0 | 34 | 13 | 18 | 3 |
 | [**R**](docs/provenance/r.md) | 625 | 0 | 450 | 107 | 68 | 54 |
-| [**S**](docs/provenance/s.md) | 1,334 | 0 | 742 | 230 | 362 | 57 |
-| [**T**](docs/provenance/t.md) | 131 | 0 | 78 | 33 | 20 | 15 |
+| [**S**](docs/provenance/s.md) | 1,347 | 0 | 755 | 230 | 362 | 57 |
+| [**T**](docs/provenance/t.md) | 147 | 0 | 94 | 33 | 20 | 15 |
 | [**U**](docs/provenance/u.md) | 130 | 0 | 92 | 19 | 19 | 2 |
 | [**V**](docs/provenance/v.md) | 409 | 0 | 370 | 37 | 2 | 6 |
 | [**W**](docs/provenance/w.md) | 475 | 7 | 207 | 58 | 203 | 29 |
 | [**X**](docs/provenance/x.md) | 1 | 0 | 0 | 1 | 0 | 0 |
 | [**Y**](docs/provenance/y.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Z**](docs/provenance/z.md) | 1 | 0 | 1 | 0 | 0 | 0 |
-| [**Other**](docs/provenance/other.md) | 876 | 1 | 518 | 356 | 1 | 103 |
-| **All** | **11,700** | **14** | **7,366** | **2,127** | **2,193** | **580** |
+| [**Other**](docs/provenance/other.md) | 878 | 1 | 520 | 356 | 1 | 103 |
+| **All** | **11,993** | **14** | **7,659** | **2,127** | **2,193** | **580** |
 
 <!-- rows end -->
 
@@ -120,6 +120,9 @@ What programs rely on and no page tells. All of it is part of the review.
 - The names of `crtdll.dll`, `msvcrt20.dll` and `msvcrt40.dll`, and which of `msvcrt.dll`'s names are new with them, come from the import
   libraries of mingw-w64. What `_osmode_dll` and `_cpumode_dll` hold, the frames of `_except_handler2`, and what the `_adj_` and
   `_safe_` functions stand for have no page: they were written by a language model and are part of the review.
+- `msvcirt.dll`: what the classes do is in Microsoft's reference of Visual C++ 6. The names come from the import libraries of mingw-w64 and the
+  export table of Microsoft's DLL. The members' places, the order of the virtual functions, who calls which, and what the reference leaves
+  open were measured by running that DLL with `tests/streams/streams.cpp`. It wasn't disassembled, and nothing of it is here.
 - `url.dll`'s handlers have no page. That programs run `rundll32.exe url.dll,FileProtocolHandler ADDRESS` is in the programs, such as
   Unity's, and what a function gets from rundll32 is on that command's page. The number 380 of `comctl32.dll` is `LoadIconMetric`: three
   programs that import it by number give it that function's arguments. Which bytes `ImageGetDigestStream` leaves out as import

@@ -227,6 +227,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ChrCmpIA` | shlwapi.dll | implemented | `runtime/src/shl_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-chrcmpia) | – | Waits | Waits |
 | `ChrCmpIW` | shlwapi.dll | implemented | `runtime/src/shl_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-chrcmpiw) | – | Waits | Waits |
 | `CIDLData_CreateFromIDArray` | shell32.dll | implemented | `runtime/src/shell_data.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-cidldata_createfromidarray) | – | Waits | Waits |
+| `cin_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277375(v=vs.60)) | – | Waits | Waits |
+| `cin_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `cin_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277375(v=vs.60)) | – | Waits | Waits |
+| `cin_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277377(v=vs.60)) | – | Waits | Waits |
+| `cin_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277375(v=vs.60)) | – | Waits | Waits |
 | `cldap_open` | wldap32.dll | stub | `runtime/src/urls.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winldap/nf-winldap-cldap_open) | – | Waits | Waits |
 | `cldap_openA` | wldap32.dll | stub | `runtime/src/urls.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winldap/nf-winldap-cldap_opena) | – | Waits | Waits |
 | `cldap_openW` | wldap32.dll | stub | `runtime/src/urls.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winldap/nf-winldap-cldap_openw) | – | Waits | Waits |
@@ -493,6 +498,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `CoUnmarshalHresult` | ole32.dll | implemented | `runtime/src/marshal.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-counmarshalhresult) | – | Waits | Waits |
 | `CoUnmarshalInterface` | ole32.dll | implemented | `runtime/src/marshal.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-counmarshalinterface) | – | Waits | Waits |
 | `CountClipboardFormats` | user32.dll | implemented | `runtime/src/clipboard.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-countclipboardformats) | – | Waits | Waits |
+| `cout_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277823(v=vs.60)) | – | Waits | Waits |
+| `cout_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `cout_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277823(v=vs.60)) | – | Waits | Waits |
+| `cout_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277824(v=vs.60)) | – | Waits | Waits |
+| `cout_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277823(v=vs.60)) | – | Waits | Waits |
 | `CoWaitForMultipleHandles` | ole32.dll | implemented | `runtime/src/apartment.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-cowaitformultiplehandles) | – | Waits | Waits |
 | `CoWaitForMultipleObjects` | ole32.dll | implemented | `runtime/src/apartment.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-cowaitformultipleobjects) | – | Waits | Waits |
 | `CreateAcceleratorTableA` | user32.dll | implemented | `runtime/src/menu.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createacceleratortablea) | – | Waits | Waits |

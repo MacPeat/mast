@@ -394,6 +394,13 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `DnsQueryConfig` | dnsapi.dll | implemented | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsqueryconfig) | – | Waits | Waits |
 | `DnsQueryEx` | dnsapi.dll | partial | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsqueryex) | – | Waits | Waits |
 | `DnsRecordListFree` | dnsapi.dll | implemented | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsrecordlistfree) | – | Waits | Waits |
+| `do_dec` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277314(v=vs.60)) | – | Waits | Waits |
+| `do_endl` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277808(v=vs.60)) | – | Waits | Waits |
+| `do_ends` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277809(v=vs.60)) | – | Waits | Waits |
+| `do_flush` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277810(v=vs.60)) | – | Waits | Waits |
+| `do_hex` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277315(v=vs.60)) | – | Waits | Waits |
+| `do_oct` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277316(v=vs.60)) | – | Waits | Waits |
+| `do_ws` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277357(v=vs.60)) | – | Waits | Waits |
 | `DocumentPropertiesA` | winspool.drv | implemented | `runtime/src/printing.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winspool/nf-winspool-documentpropertiesa) | – | Waits | Waits |
 | `DocumentPropertiesW` | winspool.drv | implemented | `runtime/src/printing.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winspool/nf-winspool-documentpropertiesw) | – | Waits | Waits |
 | `DoDragDrop` | ole32.dll | partial | `runtime/src/dragdrop.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-dodragdrop) | – | Waits | Waits |

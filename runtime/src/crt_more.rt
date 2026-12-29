@@ -599,5 +599,7 @@ const LOCALE_IDS: u64 = 0x6C0;
 /// whose flags such programs set, filled as the DLL starts.
 pub fn prepare<S: Sys>(s: &S, m: u64) {
     let at = crate::module::own(s, m, b"__pioinfo");
-    if at != 0 { poke(at, guest_keep(s, 32 * 0x60)); }
+    if at == 0 { return; }
+    // The newer runtimes have more in each, and of sizes that differ.
+    if crate::module::own(s, m, b"_acmdln") != 0 && crate::module::own(s, m, b"_aexit_rtn") != 0 { crt_io::show_fds(s, at); } else { poke(at, guest_keep(s, 32 * 0x60)); }
 }

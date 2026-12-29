@@ -29,7 +29,7 @@ CALLBACK = 0x40
 EQUALS, BITS, ELSE, FIRST = 0, 1 << 16, 2 << 16, 1 << 24
 # Flags of a function.
 CDECL, OWN, SHARED, HOST, EAX, THIS = 1, 2, 4, 8, 16, 32
-C_LIBRARIES = re.compile(r'^(msvcrt|msvcrt[24]0|crtdll|msvcr\d+|ucrtbase|vcruntime\d*(_1)?|msvcp.*|concrt.*|vccorlib.*)\.dll$')
+C_LIBRARIES = re.compile(r'^(msvcrt|msvcrt[24]0|msvcirt|crtdll|msvcr\d+|ucrtbase|vcruntime\d*(_1)?|msvcp.*|concrt.*|vccorlib.*)\.dll$')
 
 
 class Structure:
@@ -536,7 +536,8 @@ def decorated(name):
     if member:
         rest = member.group(1) + member.group(2) + 'E' + rest[4:]
     start = 3 if member else 0
-    rest = rest[:start] + re.sub(r'([PQRSAB])E([A-D])', r'\1\2', rest[start:]).replace('_K', 'I')
+    # The names of classes stay as they are.
+    rest = rest[:start] + re.sub(r'([UVT](?:[A-Za-z_]\w*@)+)|([PQRSAB])E([A-D])|_K', lambda m: m.group(1) or (m.group(2) + m.group(3) if m.group(2) else 'I'), rest[start:])
     return head + rest, bool(member)
 
 

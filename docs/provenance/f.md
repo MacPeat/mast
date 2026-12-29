@@ -43,6 +43,24 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `fgets` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_io.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/fgets-fgetws) | 4 fields | Waits | Waits |
 | `fgetwc` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_io.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/fgetc-fgetwc) | 2 fields | Waits | Waits |
 | `fgetws` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_io.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/fgets-fgetws) | – | Waits | Waits |
+| `file_assign` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243818(v=vs.60)) | – | Waits | Waits |
+| `file_attach` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243810(v=vs.60)) | – | Waits | Waits |
+| `file_close` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243811(v=vs.60)) | – | Waits | Waits |
+| `file_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243813(v=vs.60)) | – | Waits | Waits |
+| `file_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `file_end` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243817(v=vs.60)) | – | Waits | Waits |
+| `file_fd` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243812(v=vs.60)) | – | Waits | Waits |
+| `file_is_open` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243814(v=vs.60)) | – | Waits | Waits |
+| `file_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243813(v=vs.60)) | – | Waits | Waits |
+| `file_of` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243813(v=vs.60)) | – | Waits | Waits |
+| `file_open` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243815(v=vs.60)) | – | Waits | Waits |
+| `file_overflow` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `file_seekoff` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `file_setbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `file_setmode` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243816(v=vs.60)) | – | Waits | Waits |
+| `file_sync` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `file_underflow` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `file_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243813(v=vs.60)) | – | Waits | Waits |
 | `FileEncryptionStatusA` | advapi32.dll | implemented | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-fileencryptionstatusa) | – | Waits | Waits |
 | `FileEncryptionStatusW` | advapi32.dll | implemented | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-fileencryptionstatusw) | – | Waits | Waits |
 | `FileProtocolHandler` | url.dll | implemented | `runtime/src/url.rt` | no page of its own | – | Waits | Waits |

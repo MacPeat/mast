@@ -42,6 +42,14 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `IdnToUnicode` | kernelbase.dll, kernel32.dll | partial | `runtime/src/k_normal.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winnls/nf-winnls-idntounicode) | – | Waits | Waits |
 | `if_indextoname` | iphlpapi.dll | implemented | `runtime/src/iphlpapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-if_indextoname) | – | Waits | Waits |
 | `if_nametoindex` | iphlpapi.dll | implemented | `runtime/src/iphlpapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-if_nametoindex) | – | Waits | Waits |
+| `ifile_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243833(v=vs.60)) | – | Waits | Waits |
+| `ifile_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ifile_named` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243833(v=vs.60)) | – | Waits | Waits |
+| `ifile_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243833(v=vs.60)) | – | Waits | Waits |
+| `ifile_on` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243833(v=vs.60)) | – | Waits | Waits |
+| `ifile_open` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243835(v=vs.60)) | – | Waits | Waits |
+| `ifile_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243843(v=vs.60)) | – | Waits | Waits |
+| `ifile_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243833(v=vs.60)) | – | Waits | Waits |
 | `IIDFromString` | ole32.dll | implemented | `runtime/src/dragdrop.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-iidfromstring) | – | Waits | Waits |
 | `ILAppendID` | shell32.dll | implemented | `runtime/src/shell_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-ilappendid) | – | Waits | Waits |
 | `ILClone` | shell32.dll | implemented | `runtime/src/shellapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-ilclone) | – | Waits | Waits |
@@ -208,6 +216,46 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ImpersonateSelf` | advapi32.dll | implemented | `runtime/src/token.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-impersonateself) | – | Waits | Waits |
 | `ImportSecurityContextA` | secur32.dll | stub | `runtime/src/sspi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/sspi/nf-sspi-importsecuritycontexta) | – | Waits | Waits |
 | `ImportSecurityContextW` | secur32.dll | stub | `runtime/src/sspi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/sspi/nf-sspi-importsecuritycontextw) | – | Waits | Waits |
+| `in_assign` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277376(v=vs.60)) | – | Waits | Waits |
+| `in_buffer` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_char` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277365(v=vs.60)) | – | Waits | Waits |
+| `in_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `in_do` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_eatwhite` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277358(v=vs.60)) | – | Waits | Waits |
+| `in_end` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277373(v=vs.60)) | – | Waits | Waits |
+| `in_f32` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_f64` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_gcount` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277359(v=vs.60)) | – | Waits | Waits |
+| `in_get` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277360(v=vs.60)) | – | Waits | Waits |
+| `in_get_buffer` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277360(v=vs.60)) | – | Waits | Waits |
+| `in_get_char` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277360(v=vs.60)) | – | Waits | Waits |
+| `in_get_text` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277360(v=vs.60)) | – | Waits | Waits |
+| `in_get_until` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277360(v=vs.60)) | – | Waits | Waits |
+| `in_getdouble` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `in_getint` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `in_getline` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277361(v=vs.60)) | – | Waits | Waits |
+| `in_i16` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_i32` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_ignore` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277362(v=vs.60)) | – | Waits | Waits |
+| `in_ipfx` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277363(v=vs.60)) | – | Waits | Waits |
+| `in_isfx` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277364(v=vs.60)) | – | Waits | Waits |
+| `in_long` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_long_double` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277365(v=vs.60)) | – | Waits | Waits |
+| `in_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277373(v=vs.60)) | – | Waits | Waits |
+| `in_peek` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277367(v=vs.60)) | – | Waits | Waits |
+| `in_putback` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277368(v=vs.60)) | – | Waits | Waits |
+| `in_read` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277369(v=vs.60)) | – | Waits | Waits |
+| `in_seekg` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277370(v=vs.60)) | – | Waits | Waits |
+| `in_seekg_from` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277370(v=vs.60)) | – | Waits | Waits |
+| `in_set` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277376(v=vs.60)) | – | Waits | Waits |
+| `in_sync` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277371(v=vs.60)) | – | Waits | Waits |
+| `in_tellg` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277372(v=vs.60)) | – | Waits | Waits |
+| `in_text` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_u16` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_u32` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
+| `in_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277365(v=vs.60)) | – | Waits | Waits |
 | `inet_addr` | ws2_32.dll | conformant | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-inet_addr) | 3 fields | Waits | Waits |
 | `inet_ntoa` | ws2_32.dll | conformant | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-inet_ntoa) | 1 fields | Waits | Waits |
 | `inet_ntop` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inet_ntop) | – | Waits | Waits |
@@ -216,6 +264,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `InetNtopW` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inetntopw) | – | Waits | Waits |
 | `InetPtonW` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inetptonw) | – | Waits | Waits |
 | `InflateRect` | user32.dll | implemented | `runtime/src/look.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-inflaterect) | – | Waits | Waits |
+| `init_assign` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277354(v=vs.60)) | – | Waits | Waits |
+| `init_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `init_end` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277353(v=vs.60)) | – | Waits | Waits |
+| `init_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277352(v=vs.60)) | – | Waits | Waits |
+| `init_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277352(v=vs.60)) | – | Waits | Waits |
 | `InitAtomTable` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/k_atoms.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-initatomtable) | – | Waits | Waits |
 | `InitCommonControls` | comctl32.dll | implemented | `runtime/src/common.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-initcommoncontrols) | – | Waits | Waits |
 | `InitCommonControlsEx` | comctl32.dll | implemented | `runtime/src/common.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-initcommoncontrolsex) | – | Waits | Waits |
@@ -326,7 +379,79 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `InvalidateRgn` | user32.dll | implemented | `runtime/src/paint.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-invalidatergn) | – | Waits | Waits |
 | `InvertRect` | user32.dll | implemented | `runtime/src/look.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-invertrect) | – | Waits | Waits |
 | `InvertRgn` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-invertrgn) | – | Waits | Waits |
+| `io_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277348(v=vs.60)) | – | Waits | Waits |
+| `io_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `io_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277348(v=vs.60)) | – | Waits | Waits |
+| `io_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277349(v=vs.60)) | – | Waits | Waits |
+| `io_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277348(v=vs.60)) | – | Waits | Waits |
 | `ioctlsocket` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-ioctlsocket) | – | Waits | Waits |
+| `iofile_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243822(v=vs.60)) | – | Waits | Waits |
+| `iofile_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `iofile_named` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243822(v=vs.60)) | – | Waits | Waits |
+| `iofile_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243822(v=vs.60)) | – | Waits | Waits |
+| `iofile_on` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243822(v=vs.60)) | – | Waits | Waits |
+| `iofile_open` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243824(v=vs.60)) | – | Waits | Waits |
+| `iofile_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243828(v=vs.60)) | – | Waits | Waits |
+| `iofile_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa243822(v=vs.60)) | – | Waits | Waits |
+| `ios_assign` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277347(v=vs.60)) | – | Waits | Waits |
+| `ios_bad` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277319(v=vs.60)) | – | Waits | Waits |
+| `ios_bitalloc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277321(v=vs.60)) | – | Waits | Waits |
+| `ios_clear` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277322(v=vs.60)) | – | Waits | Waits |
+| `ios_clrlock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_clrlock_c` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277331(v=vs.60)) | – | Waits | Waits |
+| `ios_delbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277323(v=vs.60)) | – | Waits | Waits |
+| `ios_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_end` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277346(v=vs.60)) | – | Waits | Waits |
+| `ios_eof` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277324(v=vs.60)) | – | Waits | Waits |
+| `ios_fail` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277325(v=vs.60)) | – | Waits | Waits |
+| `ios_fill` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277326(v=vs.60)) | – | Waits | Waits |
+| `ios_flags` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277327(v=vs.60)) | – | Waits | Waits |
+| `ios_good` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277329(v=vs.60)) | – | Waits | Waits |
+| `ios_init` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277330(v=vs.60)) | – | Waits | Waits |
+| `ios_lock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_lock_c` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_lockbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_lockbuf_c` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_lockc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_lockptr` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277331(v=vs.60)) | – | Waits | Waits |
+| `ios_not` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277334(v=vs.60)) | – | Waits | Waits |
+| `ios_pointer` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277335(v=vs.60)) | – | Waits | Waits |
+| `ios_precision` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277336(v=vs.60)) | – | Waits | Waits |
+| `ios_rdbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277338(v=vs.60)) | – | Waits | Waits |
+| `ios_rdstate` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277339(v=vs.60)) | – | Waits | Waits |
+| `ios_set_delbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277323(v=vs.60)) | – | Waits | Waits |
+| `ios_set_fill` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277326(v=vs.60)) | – | Waits | Waits |
+| `ios_set_flags` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277327(v=vs.60)) | – | Waits | Waits |
+| `ios_set_precision` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277336(v=vs.60)) | – | Waits | Waits |
+| `ios_set_tie` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277342(v=vs.60)) | – | Waits | Waits |
+| `ios_set_width` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277344(v=vs.60)) | – | Waits | Waits |
+| `ios_setf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277340(v=vs.60)) | – | Waits | Waits |
+| `ios_setf_in` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277340(v=vs.60)) | – | Waits | Waits |
+| `ios_setlock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_setlock_c` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_sync_with_stdio` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277341(v=vs.60)) | – | Waits | Waits |
+| `ios_tie` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277342(v=vs.60)) | – | Waits | Waits |
+| `ios_unlock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_unlock_c` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_unlockbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_unlockbuf_c` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_unlockc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `ios_unsetf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277343(v=vs.60)) | – | Waits | Waits |
+| `ios_width` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277344(v=vs.60)) | – | Waits | Waits |
+| `ios_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277331(v=vs.60)) | – | Waits | Waits |
+| `ios_word` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277332(v=vs.60)) | – | Waits | Waits |
+| `ios_xalloc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277345(v=vs.60)) | – | Waits | Waits |
+| `iostdio_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277850(v=vs.60)) | – | Waits | Waits |
+| `iostdio_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `iostdio_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277851(v=vs.60)) | – | Waits | Waits |
+| `iostdio_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277850(v=vs.60)) | – | Waits | Waits |
+| `iotext_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277895(v=vs.60)) | – | Waits | Waits |
+| `iotext_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `iotext_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277895(v=vs.60)) | – | Waits | Waits |
+| `iotext_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277896(v=vs.60)) | – | Waits | Waits |
+| `iotext_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277895(v=vs.60)) | – | Waits | Waits |
 | `IpReleaseAddress` | iphlpapi.dll | stub | `runtime/src/net_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-ipreleaseaddress) | – | Waits | Waits |
 | `IpRenewAddress` | iphlpapi.dll | stub | `runtime/src/net_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-iprenewaddress) | – | Waits | Waits |
 | `IsAccelerator` | ole32.dll | implemented | `runtime/src/oleapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-isaccelerator) | – | Waits | Waits |
@@ -466,6 +591,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `iswxdigit` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_text.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/isxdigit-iswxdigit-isxdigit-l-iswxdigit-l) | – | Waits | Waits |
 | `isxdigit` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_text.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/isxdigit-iswxdigit-isxdigit-l-iswxdigit-l) | 10 fields | Waits | Waits |
 | `IsZoomed` | user32.dll | implemented | `runtime/src/window.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-iszoomed) | – | Waits | Waits |
+| `itext_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277379(v=vs.60)) | – | Waits | Waits |
+| `itext_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `itext_of` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277379(v=vs.60)) | – | Waits | Waits |
+| `itext_over` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277382(v=vs.60)) | – | Waits | Waits |
+| `itext_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277379(v=vs.60)) | – | Waits | Waits |
 | `IUnknown_AddRef_Proxy` | rpcrt4.dll | implemented | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcndr/nf-rpcndr-iunknown_addref_proxy) | – | Waits | Waits |
 | `IUnknown_AtomicRelease` | shlwapi.dll | implemented | `runtime/src/shl_com.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-iunknown_atomicrelease) | – | Waits | Waits |
 | `IUnknown_GetSite` | shlwapi.dll | implemented | `runtime/src/shl_com.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-iunknown_getsite) | – | Waits | Waits |

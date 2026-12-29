@@ -328,6 +328,7 @@ pub mod voice;
 pub mod comobj;
 pub mod enumerate;
 pub mod stream;
+pub mod streams;
 pub mod apartment;
 pub mod marshal;
 pub mod errorinfo;

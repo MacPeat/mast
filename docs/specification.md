@@ -1268,9 +1268,24 @@ Only 32-bit programs have them, as on Windows. Each export is a forward to `msvc
 its like, and the classes `exception`, `bad_cast`, `bad_typeid` and `__non_rtti_object` outside of `std`, with types of their own.
 `tests/oldcrt/run.sh` has a program for each of the three that starts with it as its only C runtime.
 
-> **What isn't there**: the C++ stream classes of `msvcrt20.dll` and `msvcrt40.dll` (`ios`, `ostream`, `fstream` and the like, about 430 names in
-> each), which `msvcirt.dll` has too. A program that uses them doesn't start. `_fpieee_flt` doesn't call its handler, and `_atoldbl` has a
-> `double`'s precision. No program from that time was tried.
+`_fpieee_flt` doesn't call its handler, and `_atoldbl` has a `double`'s precision. No program from that time was tried.
+
+### The C++ streams before the standard
+
+`msvcirt.dll` has the classes of `<iostream.h>`: `ios`, `istream`, `ostream`, `filebuf`, `strstream` and the like, with `cin`, `cout`, `cerr` and
+`clog`. `msvcrt20.dll` and `msvcrt40.dll` pass their names on to it. The classes are functions of the runtime (`streams.rt`), and the compiler's
+names are forwards to these (`signatures/msvcirt.sig`). Files, memory and numbers are those of `msvcrt.dll`.
+
+Programs have such objects in their own memory and derive classes from them, so what counts is more than what the functions return: where the
+members are, the order of the virtual functions, who calls which, and what the compiler passes for a virtual base. Microsoft's reference says
+nothing of that. `tests/streams/streams.cpp` is a program of Microsoft's ABI that looks into its own objects, and `expected.txt` is what it says with
+Microsoft's `msvcirt.dll` 6.0, which was run and never looked into. `tests/streams/run.sh` compares Mast's with that in both widths and
+through all three DLLs, and `MSVCIRT=/path/to/msvcirt.dll` makes `expected.txt` anew.
+
+> **What differs from Microsoft's**, all on purpose: a number isn't refused because an earlier call left `ERANGE` in `errno`. After an exponent
+> without digits, the character that goes back is the one that was read. Real numbers of 1e15 and more are written in fixed notation too, where
+> Microsoft's writes nothing or beyond its buffer. A null text or buffer is written as nothing. A `strstreambuf` that is asked to go beyond its
+> end grows. The 64-bit DLL has no reference: it is compared with the 32-bit one's results. No program from that time was tried.
 
 ### Redistributables
 

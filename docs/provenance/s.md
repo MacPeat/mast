@@ -1012,6 +1012,18 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `StartThreadpoolIo` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/pool.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/threadpoolapiset/nf-threadpoolapiset-startthreadpoolio) | – | Waits | Waits |
 | `StartTraceA` | advapi32.dll | implemented | `runtime/src/advapi_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-starttracea) | – | Waits | Waits |
 | `StartTraceW` | advapi32.dll | implemented | `runtime/src/advapi_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-starttracew) | – | Waits | Waits |
+| `stdio_assign` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277848(v=vs.60)) | – | Waits | Waits |
+| `stdio_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277845(v=vs.60)) | – | Waits | Waits |
+| `stdio_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `stdio_end` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277847(v=vs.60)) | – | Waits | Waits |
+| `stdio_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277845(v=vs.60)) | – | Waits | Waits |
+| `stdio_overflow` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `stdio_pbackfail` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `stdio_seekoff` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `stdio_setrwbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `stdio_stdiofile` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277846(v=vs.60)) | – | Waits | Waits |
+| `stdio_sync` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `stdio_underflow` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
 | `StgConvertVariantToProperty` | ole32.dll | stub | `runtime/src/odds.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/propidl/nf-propidl-stgconvertvarianttoproperty) | – | Waits | Waits |
 | `StgCreateDocfile` | ole32.dll | implemented | `runtime/src/storage.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/objbase/nf-objbase-stgcreatedocfile) | – | Waits | Waits |
 | `StgCreateDocfileOnILockBytes` | ole32.dll | implemented | `runtime/src/storage.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/objbase/nf-objbase-stgcreatedocfileonilockbytes) | – | Waits | Waits |
@@ -1077,6 +1089,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `StrCSpnW` | shlwapi.dll | implemented | `runtime/src/shlwapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-strcspnw) | – | Waits | Waits |
 | `StrDupA` | shlwapi.dll | implemented | `runtime/src/shlwapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-strdupa) | – | Waits | Waits |
 | `StrDupW` | shlwapi.dll | implemented | `runtime/src/shlwapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-strdupw) | – | Waits | Waits |
+| `stream_do_ios` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277366(v=vs.60)) | – | Waits | Waits |
 | `strerror` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | `runtime/src/crt.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/strerror-strerror-wcserror-wcserror) | 4 fields | Waits | Waits |
 | `strerror_s` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | `runtime/src/crt.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/strerror-s-strerror-s-wcserror-s-wcserror-s) | – | Waits | Waits |
 | `StretchBlt` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-stretchblt) | – | Waits | Waits |

@@ -1,0 +1,405 @@
+constants
+  ios::basefield = 112
+  ios::adjustfield = 14
+  ios::floatfield = 6144
+  filebuf::openprot = 420
+  filebuf::sh_none = 2048
+  filebuf::sh_read = 2560
+  filebuf::sh_write = 3072
+  filebuf::binary = 32768
+  filebuf::text = 16384
+
+whole numbers
+  short: 4032 lines, 6349ea5b
+  unsigned short: 2880 lines, 404ee68b
+  int: 4032 lines, 80fa5c33
+  unsigned: 2880 lines, f2e78bc7
+  long: 4032 lines, 80fa5c33
+  unsigned long: 2880 lines, f2e78bc7
+  42 ff 10 -5 0xff
+
+real numbers
+  double: 6272 lines, f46e28ff
+  long double: 6272 lines, f46e28ff
+  float: 4976 lines, 915f19d7
+  1 0.5 1e+100 100000 1e+006 12345.7
+
+characters and texts
+  0 0: c|u|s|text|longer text||p|ab\00c w=0 state=0
+  0 4: ...c|...u|...s|text|longer text|....|p|ab\00c w=0 state=0
+  0 8: .......c|.......u|.......s|....text|longer text|........|p|ab\00c w=0 state=0
+  1 0: c|u|s|text|longer text||p|ab\00c w=0 state=0
+  1 4: c...|u...|s...|text|longer text|....|p|ab\00c w=0 state=0
+  1 8: c.......|u.......|s.......|text....|longer text|........|p|ab\00c w=0 state=0
+  2 0: c|u|s|text|longer text||p|ab\00c w=0 state=0
+  2 4: ...c|...u|...s|text|longer text|....|p|ab\00c w=0 state=0
+  2 8: .......c|.......u|.......s|....text|longer text|........|p|ab\00c w=0 state=0
+  3 0: c|u|s|text|longer text||p|ab\00c w=0 state=0
+  3 4: ...c|...u|...s|text|longer text|....|p|ab\00c w=0 state=0
+  3 8: .......c|.......u|.......s|....text|longer text|........|p|ab\00c w=0 state=0
+  address: 0x000012AB|0x00000000 0
+  address: 0x000012AB|0x00000000 80
+  address: ____0X000012AB|0x00000000 200
+  address: 0x000012AB____|0x00000000 2
+  address: 0x____000012AB|0x00000000 88
+  address: ____0X000012AB|0x00000000 2a0
+  streambuf: from another buffer\0aand more 0 w=0
+  again: from another buffer\0aand more 0
+  manipulators: a\0ab\00cff 10
+  full: 12345~~~ 6 5 6 6 6 6 6 0
+  after an error:  3 6 opfx 0 1
+
+numbers read
+  short: 430 lines, 7c5259cc
+  unsigned short: 430 lines, 6383d573
+  int: 430 lines, 6d7c7d40
+  unsigned: 430 lines, 88e42e06
+  long: 430 lines, c23fb390
+  unsigned long: 430 lines, 88e42e06
+  real numbers: 162 lines, 9a7551b7
+  cut: 1ex 1 0 2
+  cut: 1e+x 1 0 2
+  cut: e 77 2 1
+  cut: E+ 0 2 1
+  cut: 1e- 1 0 1
+  cut: 1.e 1 0 1
+  cut: -. 0 3 0
+  cut: +x 0 2 1
+  cut: .x 0 2 1
+  cut: ..5 0 2 2
+  cut: 1e--5 1 1 0
+  cut: 1e5+2 100000 0 2
+  text 0: word\00~~~ state=0 w=0 gcount=0, next\00~ 0, ~~~~~~ 3
+  text 1: ~~~~~~~~ state=2 w=0 gcount=0, ~~~~~~ 2, ~~~~~~ 2
+  text 2: w\00~~~~~~ state=0 w=0 gcount=0, ord\00~~ 0, next\00~ 0
+  text 4: wor\00~~~~ state=0 w=0 gcount=0, d\00~~~~ 0, next\00~ 0
+  text 20: word\00~~~ state=0 w=0 gcount=0, next\00~ 0, ~~~~~~ 3
+  characters: 61 62 0 ff 0 61 3 gcount=0 3
+  without skipping: 20 78 40 0
+  0 2
+  into a buffer: all of this\0aand that 0 0 3
+
+characters read
+  get -1: one\00~~~ state=0 gcount=3 peek=10; 0 gcount=0; line: one\00~~~ state=0 gcount=4 peek=116;
+  get 0: ~~~~~~~ state=0 gcount=0 peek=111; 0 gcount=3; line: ~~~~~~~ state=0 gcount=0 peek=111; read: ~~~~~~~ state=0 gcount=0; ignore: state=0 gcount=0 peek=111
+  get 1: \00~~~~~~ state=0 gcount=0 peek=111; 0 gcount=3; line: \00~~~~~~ state=0 gcount=0 peek=111; read: o~~~~~~ state=0 gcount=1; ignore: state=0 gcount=1 peek=110
+  get 2: o\00~~~~~ state=0 gcount=1 peek=110; 0 gcount=2; line: o\00~~~~~ state=0 gcount=1 peek=110; read: on~~~~~ state=0 gcount=2; ignore: state=0 gcount=2 peek=101
+  get 3: on\00~~~~ state=0 gcount=2 peek=101; 0 gcount=1; line: on\00~~~~ state=0 gcount=2 peek=101; read: one~~~~ state=0 gcount=3; ignore: state=0 gcount=3 peek=10
+  get 4: one\00~~~ state=0 gcount=3 peek=10; 0 gcount=0; line: one\00~~~ state=0 gcount=3 peek=10; read: one\0a~~~ state=0 gcount=4; ignore: state=0 gcount=4 peek=116
+  get 5: one\00~~~ state=0 gcount=3 peek=10; 0 gcount=0; line: one\00~~~ state=0 gcount=4 peek=116; read: one\0at~~ state=0 gcount=5; ignore: state=0 gcount=4 peek=116
+  get 6: one\00~~~ state=0 gcount=3 peek=10; 0 gcount=0; line: one\00~~~ state=0 gcount=4 peek=116; read: one\0atw~ state=0 gcount=6; ignore: state=0 gcount=4 peek=116
+  line: one\00 state=0 gcount=4
+  line: two\00 state=0 gcount=4
+  line: \00~~~ state=0 gcount=1
+  line: last state=1 gcount=24
+  line: \00~~~ state=3 gcount=0
+  line: \00~~~ state=3 gcount=0
+  read past the end: state=3 gcount=2 get=-1 peek=-1
+  -1 state=1 gcount=0 eof=1 fail=0 bad=0 good=0 not=0 is=1
+  xyz 1 ff state=3 gcount=0
+  put back: 0 z 0 xyq 0 2
+  to a buffer: first state=0 gcount=5 peek=; | sec state=2 gcount=6 peek=;
+  seek: 4 4 8 8 6 6 state=2 7 state=2 7 sync=0 end=10 get=-1 state=1 tell=-1 gcount=0
+  white: 120 x gcount=1 state=0 1 ipfx 0 3 ipfx1 1 0 0 3
+
+a buffer of the program's
+  puts: overflow(97,0) =0 =98 xsputn(cdefgh,6) overflow(101,4) =6 overflow(33,4) =-1 [0 4 4 0 0 1 bare=0]
+   xsputn(ij!kl,5) overflow(105,4) overflow(108,4) =5 =200 =255 [0 3 4 0 0 1 bare=0] sync sync=-1
+  gets: underflow sgetc=97 snextc=98 sbumpc=98 avail=1 avail=0 underflow avail=2 snextc=102 xsgetn(10) underflow underflow underflow sgetn=3 fgh underflow sbumpc=-1 underflow underflow snextc=-1 underflow sgetc=-1 [0 0 0 10 8 0 bare=0]
+  back: pbackfail(98) =98 pbackfail(99) seekoff(-1,1,1) =99 underflow =122 underflow sgetc=122 pbackfail(-56) seekoff(-1,1,1) =-56 sync sync=-1
+  allocate: doallocate=1,512 =1 =0 [512 0 0 0 0 0 bare=0] setbuf(1,10) setbuf=0 setbuf(1,10) setbuf=1 holds=1 sync sync=0 setbuf(0,0) setbuf0=1 [0 0 0 0 0 0 bare=1] fill=0 setbuf(1,0) setbuf0=1 [0 0 0 0 0 0 bare=1] [0 0 0 0 0 0 bare=1]
+  a stream: xsputn(ab,2) overflow(97,0) ; ; xsputn(12,2) overflow(50,4) ; overflow(32,4) xsputn(34,2) ; xsputn(xy,2) overflow(121,4) overflow(32,4) ; ; xsputn(rst,3) overflow(116,4) ; xsputn(1.5,3) ; sync state=2 overflow(10,4) sync state=2 ; xsputn(a!b,3) state=0 xsputn(1,1) overflow(49,4) sync state=6 ; state=0 ; xsputn(!,1) overflow(32,4) state=0 end:
+ ~  an input stream: underflow underflow underflow 12 ; underflow underflow underflow underflow underflow underflow underflow word ; underflow underflow x ; underflow get=-1 ; state=1 xsgetn(2) underflow ; seekoff(0,1,1) tellg=1000 ; seekpos(5,1) seekoff(5,0,1) state=0 ; seekoff(99,1,1) state=2 ; sync sync=0 state=0 ; state=0 ; state=0 ;
+ ~  tied: xsputn(w,1) overflow(119,0) ; sync xsputn(e,1) overflow(101,0) ; sync underflow sync underflow underflow ; ; underflow ; xsgetn(3) underflow underflow state=3 ; 1 1 ; sync underflow ; sync
+ ~ ~ ~  positions: seekoff(0,1,2) 1000 seekpos(7,2) seekoff(7,0,2) 0 seekoff(3,2,2) 0 seekpos(99,2) seekoff(99,0,2) 2 seekoff(0,1,2) 1000 seekpos(1,2) seekoff(1,0,2) 2
+ ~  deleted: 1 ~ xsputn(q,1) overflow(113,0) ~
+  not a file:
+
+what calls what
+  s.get(t, 40): underflow underflow underflow | ab  7e 0 0 state=0 gcount=2
+  s.get(t, 2): underflow | a  7e 0 0 state=0 gcount=1
+  s.get(t, 40): underflow underflow underflow underflow underflow underflow underflow | abcdef  7e 0 0 state=1 gcount=6
+  s.getline(t, 40): underflow underflow underflow | ab  7e 0 0 state=0 gcount=3
+  s.getline(t, 7): underflow underflow underflow underflow underflow underflow | abcdef  7e 0 0 state=0 gcount=6
+  s.getline(t, 8): underflow underflow underflow underflow underflow underflow underflow | abcdefg  7e 0 0 state=0 gcount=7
+  s.getline(t, 9): underflow underflow underflow underflow underflow underflow underflow underflow | abcdefg  7e 0 0 state=1 gcount=7
+  s.getline(t, 9): underflow |   7e 0 0 state=3 gcount=0
+  s.get(t, 9): underflow |   7e 0 0 state=3 gcount=0
+  s.get(*o.rdbuf(), ';'): underflow underflow underflow |  ab 7e 0 0 state=0 gcount=2
+  s >> o.rdbuf(): underflow underflow underflow |  abcdef 7e 0 0 state=0 gcount=0
+  s >> o.rdbuf(): underflow |   7e 0 0 state=3 gcount=0
+  s.ignore(4): underflow underflow underflow underflow |   7e 0 0 state=0 gcount=4
+  s.ignore(4, 'b'): underflow underflow |   7e 0 0 state=0 gcount=2
+  s.ignore(9): underflow underflow underflow underflow |   7e 0 0 state=1 gcount=3
+  s.ignore(9, 'x'): underflow underflow underflow underflow |   7e 0 0 state=1 gcount=3
+  s.read(t, 5): xsgetn(5) underflow underflow | abcde  7e 0 0 state=0 gcount=5
+  s.read(t, 3): xsgetn(3) underflow | abc  7e 0 0 state=0 gcount=3
+  s.read(t, 0): xsgetn(0) |   7e 0 0 state=0 gcount=0
+  s.get(c): underflow |   61 0 0 state=0 gcount=1
+  s.get(c): underflow |   ff 0 0 state=3 gcount=0
+  n = s.get(): underflow |   7e -1 0 state=1 gcount=0
+  n = s.get(): underflow |   7e 233 0 state=0 gcount=1
+  n = s.peek(): underflow |   7e 233 0 state=0 gcount=0
+  n = s.peek(): underflow |   7e -1 0 state=0 gcount=0
+  s.eatwhite(): underflow |   7e 0 0 state=0 gcount=0
+  s.eatwhite(): underflow underflow |   7e 0 0 state=1 gcount=0
+  s >> ws: underflow |   7e 0 0 state=0 gcount=0
+  s >> c: underflow |   61 0 0 state=0 gcount=0
+  s >> c: underflow |   7e 0 0 state=3 gcount=0
+  s >> t: underflow underflow underflow underflow underflow underflow | abcd  7e 0 0 state=0 gcount=0
+  s >> t: underflow underflow underflow underflow underflow | abc  7e 0 0 state=1 gcount=0
+  s >> t: underflow |   7e 0 0 state=3 gcount=0
+  s >> n: underflow underflow underflow underflow |   7e -123 0 state=0 gcount=0
+  s >> n: underflow underflow underflow underflow |   7e 123 0 state=1 gcount=0
+  s >> n: underflow underflow underflow |   7e 0 0 state=2 gcount=0
+  s >> n: underflow underflow underflow |   7e 0 0 state=2 gcount=0
+  (s >> n): underflow underflow underflow underflow |   7e 1 0 state=0 gcount=0
+  (s.unsetf(ios::basefield), s >> n): underflow underflow underflow underflow |   7e 1 0 state=0 gcount=0
+  s >> d: underflow underflow underflow underflow |   7e 0 1500 state=0 gcount=0
+  s >> d: underflow underflow underflow underflow |   7e 0 1 state=0 gcount=0
+  s >> d: underflow underflow underflow underflow |   7e 0 0 state=2 gcount=0
+  (s.setf(ios::hex, ios::basefield), s >> n): underflow underflow underflow underflow underflow |   7e 4779 0 state=1 gcount=0
+  (s.get(), s.putback('a')): underflow |   7e 0 0 state=0 gcount=1
+  s.putback('b'): pbackfail(98) |   7e 0 0 state=0 gcount=0
+  s.putback('c'): pbackfail(99) seekoff(-1,1,1) |   7e 0 0 state=0 gcount=0
+  n = s.sync(): sync |   7e 0 0 state=0 gcount=0
+  n = s.tellg(): seekoff(0,1,1) |   7e 1000 0 state=0 gcount=0
+  (s.clear(ios::eofbit), s >> t): |   7e 0 0 state=3 gcount=0
+  (s.clear(ios::eofbit), s.get(c)): |   7e 0 0 state=3 gcount=0
+  (s.clear(ios::failbit), n = s.get()): |   7e -1 0 state=2 gcount=0
+  (s.clear(ios::failbit), s.read(t, 2)): |   7e 0 0 state=2 gcount=0
+  (s.clear(ios::failbit), s.getline(t, 9)): |   7e 0 0 state=2 gcount=0
+  (s.clear(ios::failbit), s.ignore(2)): |   7e 0 0 state=2 gcount=0
+  (s.clear(ios::failbit), n = s.peek()): |   7e -1 0 state=2 gcount=0
+  (s.clear(ios::failbit), s.putback('q')): |   7e 0 0 state=2 gcount=0
+  (s.clear(ios::badbit), s.seekg(1)): seekpos(1,1) seekoff(1,0,1) |   7e 0 0 state=4 gcount=0
+  (s.get(), s.clear(ios::failbit), s.get(t, 9)): underflow |   7e 0 0 state=2 gcount=0
+  (n = s.ipfx(0), s.isfx()): underflow |   7e 1 0 state=0 gcount=0
+  n = s.ipfx(1): |   7e 1 0 state=0 gcount=0
+  n = s.ipfx(9): |   7e 1 0 state=0 gcount=0
+  n = b.sgetn(t, 9): xsgetn(9) underflow underflow | abc  7e 3 0 state=0 gcount=0
+  (n = b.sputbackc('q')): pbackfail(113) seekoff(-1,1,1) |   7e 113 0 state=0 gcount=0
+  (b.sbumpc(), b.sbumpc(), n = b.sputbackc('q'), c = b.sgetc()): underflow underflow |   71 113 0 state=0 gcount=0
+  (s >> hex, n = s.flags()): |   7e 65 0 state=0 gcount=0
+  s >> t: underflow underflow underflow underflow underflow | \e9\a0x  7e 0 0 state=1 gcount=0
+  s << &m: overflow(102,0) overflow(32,4) overflow(111,4) | state=0
+  s << &talk: underflow overflow(116,0) underflow overflow(105,4) underflow underflow | state=0
+  s << &no: underflow | state=0
+  (s.width(9), s << &no): underflow | state=0
+  s << "abcdefghij": xsputn(abcdefghij,10) overflow(97,0) overflow(101,4) overflow(105,4) | state=0
+  (s.width(12), s << "abc"): overflow(32,0) overflow(32,4) overflow(32,4) xsputn(abc,3) | state=0
+  (s.width(8), s << -5): overflow(32,0) overflow(32,4) xsputn(-5,2) | state=0
+  (s.width(8), s.setf(ios::internal), s << -5): overflow(32,0) overflow(32,4) xsputn(-5,2) | state=0
+  (s.width(9), s.setf(ios::internal | ios::hex | ios::showbase), s << 5): xsputn(0x,2) overflow(48,0) overflow(32,4) xsputn(5,1) overflow(53,4) | state=0
+  s << endl: overflow(10,0) sync | state=2
+  s << ends: overflow(0,0) | state=0
+  s << flush: sync | state=0
+  s.put('a'): overflow(97,0) | state=0
+  s << (char)0xE9: overflow(233,0) | state=0
+  (s << "abcd", b.sputc(0xE9), b.sputc(-1)): xsputn(abcd,4) overflow(97,0) overflow(233,4) | state=0
+  s << "abcd\xE9\xFF": xsputn(abcd\e9\ff,6) overflow(97,0) overflow(233,4) | state=0
+  s.write("abcdefghi", 9): xsputn(abcdefghi,9) overflow(97,0) overflow(101,4) overflow(105,4) | state=0
+  s.write("abc", 0): xsputn(,0) | state=0
+  s << "": xsputn(,0) | state=0
+  (s.width(3), s << ""): overflow(32,0) xsputn(,0) | state=0
+  (s.width(5), s << 'x'): overflow(32,0) xsputn(x,1) overflow(120,4) | state=0
+  (s.setf(ios::unitbuf), s << "ab" << 'c'): xsputn(ab,2) overflow(97,0) sync | state=6
+  (s.setf(ios::unitbuf), s.put('x'), s.write("yz", 2)): overflow(120,0) sync | state=6
+  (s.clear(ios::eofbit), s << "x"): | state=3
+  (s.clear(ios::failbit), s << 1 << 'c' << "t", s.put('p'), s.write("w", 1), s.flush()): sync | state=2
+  (s << "abcd", s.put('!')): xsputn(abcd,4) overflow(97,0) overflow(33,4) | state=6
+  (s << "abcd", s << '!'): xsputn(abcd,4) overflow(97,0) overflow(33,4) overflow(33,4) | state=6
+  (s << "abcd", s << "!"): xsputn(abcd,4) overflow(97,0) xsputn(!,1) overflow(33,4) | state=6
+  (s << "abcd", s << "xy!zz"): xsputn(abcd,4) overflow(97,0) xsputn(xy!zz,5) overflow(120,4) overflow(122,4) | state=0
+  (s << "abc", s.width(4), s.fill('!'), s << 7): xsputn(abc,3) overflow(97,0) overflow(33,4) overflow(33,4) xsputn(7,1) overflow(55,4) | state=6
+  (s << "abcd", s.write("!", 1)): xsputn(abcd,4) overflow(97,0) xsputn(!,1) overflow(33,4) | state=6
+  (s << "abcd", s << hex): xsputn(abcd,4) overflow(97,0) | state=0
+  s << 1.5f: xsputn(1.5,3) overflow(49,0) | state=0
+  s << (const void *)0: xsputn(0x,2) overflow(48,0) xsputn(00000000,8) overflow(48,4) overflow(48,4) | state=0
+  (s.setf(ios::unitbuf | ios::stdio), s.osfx()): sync | state=0
+  b.sputn("abcdefghijk", 11): xsputn(abcdefghijk,11) overflow(97,0) overflow(101,4) overflow(105,4) | state=0
+
+locks held
+  (b.stream = &o, o << 5): xsputn:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o << "ab"): xsputn:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o << 'c'): overflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o << 1.5): xsputn:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o << (void *)0): xsputn:1,1,0 xsputn:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o << endl): overflow:1,1,0 sync:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o << &e): underflow:0,0,0 overflow:1,1,0 underflow:0,0,0 overflow:1,1,0 underflow:0,0,0 overflow:1,1,0 underflow:0,0,0 overflow:1,1,0 underflow:0,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o.put('a')): overflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o.write("ab", 2)): xsputn:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o.flush()): sync:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o.seekp(1)): seekoff:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o.seekp(1, ios::cur)): seekoff:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o.tellp()): seekoff:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &o, o.opfx()):  after:1,1,0 and:1,0,0
+  (b.stream = &o, (o.opfx(), o.osfx())):  after:0,0,0 and:0,0,0
+  (b.stream = &o, (o.clear(2), o.opfx())):  after:0,0,0 and:0,0,0
+  (b.stream = &o, (o.tie(&other), o.opfx())): sync:1,0,0  after:1,1,0 and:1,0,0
+  (b.stream = &o, (o.clear(2), o << 5)):  after:0,0,0 and:0,0,0
+  (b.stream = &o, (o.setf(ios::unitbuf), o << 5)): xsputn:1,1,0 sync:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i >> n): underflow:2,1,0 underflow:3,2,0 underflow:2,2,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i >> t[0]): underflow:2,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, (i.width(3), i >> t)): underflow:2,1,0 underflow:1,1,0 underflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.get()): underflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.get(t[0])): underflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.get(t, 3)): underflow:1,1,0 underflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.getline(t, 3)): underflow:1,2,0 underflow:1,2,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.read(t, 3)): xsgetn:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.ignore(2)): underflow:1,2,0 underflow:1,2,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.peek()): underflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.putback('x')): pbackfail:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.sync()): sync:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.seekg(1)): seekoff:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.seekg(1, ios::cur)): seekoff:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.tellg()): seekoff:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.ipfx(0)): underflow:2,1,0  after:1,0,0 and:1,1,0
+  (b.stream = &i, i.ipfx(1)):  after:1,0,0 and:1,1,0
+  (b.stream = &i, (i.ipfx(1), i.isfx())):  after:0,0,0 and:0,0,0
+  (b.stream = &i, (i.clear(2), i.ipfx(1))):  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.eatwhite()): underflow:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i >> ws): underflow:1,0,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i >> &e): underflow:2,1,0 overflow:0,0,0 underflow:1,1,0 overflow:0,0,0 underflow:1,1,0 overflow:0,0,0 underflow:1,1,0 overflow:0,0,0 underflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.stream = &i, i.get(e, 'c')): underflow:1,1,0 overflow:0,0,0 underflow:1,1,0 overflow:0,0,0 underflow:1,1,0  after:0,0,0 and:0,0,0
+  (b.sputn("ab", 2), b.sgetn(t, 2), b.sputc('a'), b.sgetc(), b.sbumpc(), b.sbumpc(), b.snextc(), b.sputbackc('x'), b.fill(), b.setbuf(0, 0)): xsputn:0,0,0 xsgetn:0,0,0 overflow:0,0,0 underflow:0,0,0 underflow:0,0,0 underflow:0,0,0 underflow:0,0,0 pbackfail:0,0,0 doallocate:0,0,0 setbuf:0,0,0  after:0,0,0 and:0,0,0
+  (b.setlock(), b.sputn("ab", 2)): xsputn:0,0,0  after:0,0,0 and:0,0,0
+  (b.clrlock(), b.lock()):  after:0,0,0 and:0,0,0
+  (b.lock(), b.sync(), b.unlock()): sync:1,0,0  after:0,0,0 and:0,0,0
+  (o.lock(), i.lock()):  after:0,1,0 and:0,1,0
+  (o.lockbuf(), b.sync(), o.unlockbuf()): sync:1,0,0  after:0,0,0 and:0,0,0
+  (o.clrlock(), o.lock()):  after:0,0,0 and:0,0,0
+  (o.setlock(), o.lock(), o.lockbuf()):  after:1,1,0 and:1,0,0
+  ready: xsputn:1,1,0 xsputn:1,1,0 xsputn:1,1,0 xsputn:0,1,0
+
+finer points
+  members after get: 0 2 getline: 0 1 0 1 any: d 0 1 state=1 failed: \00~~ ~~~
+  after an empty one:  C CDE 0 CDE 0
+  nothing: 63 5 abc 7 0 3 5 3 abc 2 0
+ overflow(97,0) sync  sync fails: -1 6 sync 3 w=0 sync w=0 xsputn(x,1) w=0 underflow w=0 state=0
+  positions: 10 8 8   8: size=10 put=8 of 10 get=0 of 0 bare=0
+  8 5 -1 -1 -1 back=113   9: size=10 put=8 of 10 get=4 of 8 bare=0
+  three more: size=11 put=11 of 11 get=4 of 8 bare=0
+  113 53   read: size=11 put=11 of 11 get=5 of 8 bare=0
+  fixed: 6 0 6 -1 4 4 5   now: size=10 put=6 of 6 get=5 of 10 bare=0
+  sgetc=102   after: size=10 put=6 of 6 get=5 of 10 bare=0
+  read then written: size=3 put=3 of 3 get=0 of 2 bare=0
+  97 98 99 -1   all: size=3 put=3 of 3 get=4 of 3 bare=0
+  frozen: -1 -1 1  : size=12 put=4 of 12 get=4 of 3 bare=0
+  setbuf 0: size=21 put=16 of 21 get=4 of 3 bare=0
+  setbuf -4: size=28 put=28 of 28 get=4 of 3 bare=0
+  empty: 1 -1 1 1  : size=1 put=1 of 1 get=0 of 0 bare=0
+  pcount 1 3 aX 3 3
+  width kept: 5 0 0 0     \0a\00c
+  long: 599 109 599 1
+
+state
+  made: bp=1 state=0 del=0 tie=0 flags=0 prec=6 fill=20 width=0
+  changed: bp=1 state=6 del=0 tie=1 flags=40 prec=3 fill=2a width=9
+  4 6 0 0 6 0
+  copied: bp=0 state=6 del=0 tie=1 flags=40 prec=3 fill=2a width=9
+  assigned: bp=1 state=6 del=0 tie=1 flags=40 prec=3 fill=2a width=9
+  bare: bp=0 state=4 del=0 tie=0 flags=0 prec=6 fill=20 width=0
+  bare, assigned: bp=0 state=6 del=0 tie=1 flags=40 prec=3 fill=2a width=9
+  initialised: bp=1 state=2 del=0 tie=1 flags=40 prec=3 fill=2a width=9
+  with none: bp=0 state=6 del=0 tie=1 flags=40 prec=3 fill=2a width=9
+  0 1 0 0
+  -1
+  setf 40 42 42 44 44 4 4 12345678 3 9 2a -4 1
+  ostream = ostream: bp=1 state=0 width=0 fill=  precision=6
+  ostream = streambuf: bp=1 state=0 width=0 fill=  precision=6 tie=0 del=0 flags=0
+  withassign: bp=0 state=4; bp=1 state=0; flags=0 width=0 tie=0; bp=1 state=0
+  istream_withassign: 77 flags=1 gcount=0 flags=1 state=0 bp=1 88
+  bits 10000 20000, words 0 1 5 1 1 ends after 7 with -1 bits end after 40000000 with 80000000
+  locks
+
+memory
+  empty: size=0 put=0 of 0 get=0 of 0 bare=0
+  one: size=1 put=1 of 1 get=0 of 0 bare=0
+  41: size=41 put=41 of 41 get=0 of 0 bare=0
+  51: size=51 put=51 of 51 get=0 of 0 bare=0
+  sgetc=97   read: size=51 put=51 of 51 get=0 of 51 bare=0
+  str: size=51 put=51 of 51 get=0 of 51 bare=0
+  frozen put=-1 1 1   free: size=52 put=52 of 52 get=0 of 51 bare=0
+  seek 2 1 52 sync=0
+  -1 -1 52 4 6 -1 sync=0   now: size=52 put=6 of 52 get=6 of 51 bare=0
+  of 5: size=5 put=3 of 5 get=0 of 0 bare=0
+  8 in it: size=10 put=8 of 10 get=0 of 0 bare=0
+  28 in it: size=30 put=28 of 30 get=0 of 0 bare=0
+  setbuf 1   48: size=130 put=48 of 130 get=0 of 0 bare=0
+  program's memory: give(1) give(2) take(0) give(3) take(1) give(4) take(2) give(5) take(3) ; give(6) take(4) give(7) take(5) give(8) take(6) give(9) take(7) give(10) take(0) give(11) take(1) give(12) take(2) give(13) take(3) give(14) take(4) give(15) take(5) give(16) take(6) give(17) take(7) give(18) take(0) give(19) take(1) give(20) take(2) give(21) take(3) give(22) take(4) give(23) take(5) give(24) take(6) give(25) take(7) give(26) take(0) give(27) take(1) give(28) take(2) give(29) take(3) give(30) take(4) give(31) take(5) give(32) take(6) give(33) take(7) give(34) take(0) give(35) take(1) give(36) take(2) give(37) take(3) give(38) take(4) give(39) take(5) give(40) take(6) give(41) take(7) give(42) take(0) give(43) take(1) give(44) take(2) give(45) take(3) give(46) take(4) give(47) take(5) give(48) take(6) give(49) take(7) give(50) take(0) give(51) take(1) give(52) take(2) give(53) take(3) give(54) take(4) give(55) take(5) give(56) take(6) give(57) take(7) give(58) take(0) give(59) take(1) give(60) take(2) give(61) take(3) give(62) take(4) give(63) take(5) give(64) take(6) give(65) take(7) give(66) take(0) give(67) take(1) give(68) take(2) give(69) take(3) give(70) take(4) give(71) take(5) give(72) take(6) give(73) take(7) give(74) take(0) give(75) take(1) ; ; take(2) ; give(77) ;
+  of 0: size=1 put=1 of 1 get=0 of 0 bare=0
+  of -7: size=1 put=1 of 1 get=0 of 0 bare=0
+  fixed: size=20 put=0 of 15 get=0 of 5 bare=0
+  fixedABCDEFGHIJKLMNO   full: size=20 put=15 of 15 get=0 of 5 bare=0
+  put=-1 get=102 str=1 setbuf=1  : size=20 put=15 of 15 get=0 of 5 bare=0
+  read only: size=6 put=0 of 0 get=0 of 6 bare=0
+  put=-1 back=-1 back=120 x
+  seek 6 -1 -1
+  ostrstream: pcount=0 str=(null) pcount=3 abc4 state=6 pcount=5 state=0 abc4\00z
+  ate: started 8; app: started! 9; out: Started! 1; 0: 01234567 8 6; -1: endless 8
+  both: 10 20 thirty state=1 more 1 1X tellg=2 tellp=2 pcount=2
+  fixed: 0 state=3 0 3 7 8 pcount=0; 5 pcount=2 1
+  length: abc state=1 str=1 abcdef abcdef 0
+
+files
+  modes of fstream: 512 lines, 16ab052d
+  modes of ofstream and ifstream: 1024 lines, bdc32f11
+  not there: 0 1 
+  no folder: 2 0
+  sharing: 111 100 110 101 111 111
+  tellp=27 0 open=0 fd=-1 line one\0d\0aline two\0d\0a3 4.5\0d\0a
+  closed twice: 2 written: 2
+  line one 10 line two 3 4.5 state=0 tellg=25 -1 state=1
+  seek: o 6 53 25 46 state=0
+  both: line 4 4 4 LINE LINE one\0d\0aline two\0d\0a3 4.5\0d\0aend end 1
+  after reading: tellg=4 0 LINE#one\0d\0aline two\0d\0a3 4.5\0d\0aend
+  closed: size=0 put=0 of 0 get=0 of 0 bare=0 fd=0
+  put=-1 get=-1 sync=-1 close=0 seek=-1 setmode=-1
+  open=1 again=0  : size=512 put=0 of 0 get=0 of 0 bare=0 fd=1
+  one written: size=512 put=1 of 512 get=0 of 0 bare=0 fd=1
+  setmode=4000 8000 4000 ffffffff abcd
+  mode set: size=512 put=0 of 0 get=0 of 0 bare=0 fd=1
+  700 more: size=512 put=188 of 512 get=0 of 0 bare=0 fd=1
+  seek 0  : size=512 put=0 of 0 get=0 of 0 bare=0 fd=1
+  get=97  : size=512 put=0 of 0 get=0 of 512 bare=0 fd=1
+  sync=0  : size=512 put=0 of 0 get=0 of 0 bare=0 fd=1
+  sync=0  : size=512 put=0 of 0 get=0 of 0 bare=0 fd=1
+  99 put=1  : size=512 put=1 of 512 get=0 of 0 bare=0 fd=1
+  close=1  : size=512 put=0 of 0 get=0 of 0 bare=0 fd=0
+  abcP012345
+  ten: size=10 put=0 of 0 get=0 of 0 bare=0 fd=1
+  -1  : size=10 put=0 of 0 get=0 of 0 bare=0 fd=1
+  read on: size=10 put=0 of 0 get=1 of 0 bare=0 fd=1
+  setbuf=0 attach=0 fd=1 close=1 -1
+  left open: 0
+  attached: 0 1 twice: 2 close=0 attached at 8 state=0 -1
+  setbuf: 1 0 state=2 0 state=2  open again: 2
+  unbuffered: now now12 setmode=4000
+  open: 2 0; 2 1; L 1; L 0 16384
+  end mark: 4 one\0a; binary: 9 one\0d\0a\1atwo 3
+  large: 1500 0 3100 state=3 same=1
+
+standard I/O
+  stdiostream: 0 1 file=1 ftell=5 tellp=10 state=0 abc12-c-z get=10 get=-1 state=1 ftell=10
+  back: 0 b ftell=2 setrwbuf=1 b1-- ftell=10 ftell=10 ftell=14 state=0
+  abc12-c-z\0atail
+
+cin, cout, cerr and clog
+  cout 0 0 tie=0 del=1 fd=1; cerr 2000 tie=1 fd=2; clog 0 tie=1 fd=2; cin 1 tie=1 fd=0
+  to cout 5 ff
+  without an end,   prompt: 12 word rest of line
+  another start
+  after it
+  synchronized: cout 6000 cerr 6000 clog 4000 cin 4001 tie=0 del=1
+  one two three
+  ÿ word
+  end: 3
+  the last words, without a flush
+dbp
+
+STREAMBUF DEBUG INFO: this=..., _fAlloc=0
+  base()=00001000, ebuf()=00001200,  blen()=512
+ pbase()=00001000, pptr()=00001005, epptr()=00001200
+ eback()=00001000, gptr()=00001010, egptr()=00001020
+
