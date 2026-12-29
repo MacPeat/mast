@@ -53,6 +53,26 @@ DWORD WINAPI work(void *a) {
     TlsFree(slot);
     return 7;
 }
+// The time of day, which nobody gets before one that somebody had: by the function of this kind of code, by the other one's, and by the runtime, which
+// has it again each millisecond.
+typedef struct { volatile LONG64 newest, back, furthest; volatile LONG stop; } Clock;
+#ifdef DLL
+__declspec(dllexport)
+#else
+static
+#endif
+DWORD WINAPI clocks(void *a) {
+    Clock *c = a; LONG64 last = 0;
+    for (int i = 0; !c->stop; i++) {
+        LONG64 known = InterlockedCompareExchange64(&c->newest, 0, 0), now;
+        if (i & 1) GetSystemTimePreciseAsFileTime((FILETIME *)&now); else GetSystemTimeAsFileTime((FILETIME *)&now);
+        LONG64 least = known > last ? known : last;
+        if (now < least) { InterlockedIncrement64(&c->back); if (least - now > c->furthest) c->furthest = least - now; }
+        last = now;
+        while (known < now) { LONG64 was = InterlockedCompareExchange64(&c->newest, now, known); if (was == known) break; known = was; }
+    }
+    return 7;
+}
 #ifndef DLL
 
 static int failed;
@@ -76,6 +96,16 @@ static void together(LPTHREAD_START_ROUTINE theirs) {
     CHECK("the readers' lock", s.under_readers[0] == n / 8);
     CHECK("made once", s.made == 1);
     CHECK("the locks are free", !s.srw.Ptr && !s.readers.Ptr && s.section.LockCount == -1 && !s.section.OwningThread && !s.section.RecursionCount);
+}
+
+static void one_time(LPTHREAD_START_ROUTINE theirs) {
+    static Clock c; HANDLE t[6];
+    for (int i = 0; i < 6; i++) t[i] = CreateThread(0, 0, i & 1 ? theirs : clocks, &c, 0, 0);
+    Sleep(1500); c.stop = 1;
+    CHECK("the clocks end", WaitForMultipleObjects(6, t, TRUE, 60000) == WAIT_OBJECT_0);
+    for (int i = 0; i < 6; i++) CloseHandle(t[i]);
+    if (c.back) printf("%lld times, by up to %lld\n", c.back, c.furthest);
+    CHECK("the time of day went back", !c.back);
 }
 
 // What each gives, in the order of host/ec-quick.s.
@@ -330,6 +360,10 @@ int main(int argc, char **argv) {
     stopped(); puts("stopped");
     if (theirs) together(theirs);
     puts("together");
+    LPTHREAD_START_ROUTINE clock = (LPTHREAD_START_ROUTINE)(void *)GetProcAddress(GetModuleHandleA("small.dll"), "clocks");
+    CHECK("its clocks", clock != 0);
+    if (clock) one_time(clock);
+    puts("one time");
     if (argc < 2) small();
     printf("%d wrong\n", failed);
     return failed;
