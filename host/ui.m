@@ -1152,9 +1152,16 @@ static int slot_of(NSWindow *w) { for (int i = 0; i < SLOTS; i++) if (slots[i].u
 - (void)windowDidFailToEnterFullScreen:(NSWindow *)w {
     int i = slot_of(w); if (i < 0) return;
     slots[i].moving = 0; slots[i].left = 1;
-    [w setStyleMask:NSWindowStyleMaskBorderless];
-    [w setLevel:NSMainMenuWindowLevel + 1];
-    [w setFrame:[([w screen] ?: [NSScreen mainScreen]) frame] display:YES];
+    // Only once AppKit is done with it: until then the window has the style of full screen, and to take that away is an exception, which would end
+    // the program.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        int i = slot_of(w);
+        if (i < 0 || slots[i].moving || slots[i].full || !slots[i].left) return;
+        [w setStyleMask:NSWindowStyleMaskBorderless | ([w styleMask] & NSWindowStyleMaskFullScreen)];
+        [w setLevel:NSMainMenuWindowLevel + 1];
+        [w setFrame:[([w screen] ?: [NSScreen mainScreen]) frame] display:YES];
+        lay_out(i);
+    });
     lay_out(i);
 }
 - (void)windowDidFailToExitFullScreen:(NSWindow *)w { int i = slot_of(w); if (i >= 0) { slots[i].moving = slots[i].leaving = 0; lay_out(i); } }

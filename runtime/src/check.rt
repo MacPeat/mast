@@ -278,11 +278,13 @@ fn imports(s: &Mac, db: &Database, folder: u64, i: Image, image_name: u64, found
         let path = b.ended();
         let here = host::access(path, 4) & 0xFFFFFFFF == 0;
         // A Visual C++ runtime beside the program is the one it gets, as the loader has it (`module::shipped_runtime`).
-        let shipped = starts_with(dll, b"msvcp") || (starts_with(dll, b"msvcr") && !starts_with(dll, b"msvcrt"))
+        let runtime = starts_with(dll, b"msvcp") || (starts_with(dll, b"msvcr") && !starts_with(dll, b"msvcrt"))
             || starts_with(dll, b"vcruntime") || starts_with(dll, b"concrt") || starts_with(dll, b"vccorlib") || starts_with(dll, b"vcomp");
         // So is SDL, which Windows hasn't, and Microsoft's shader compiler.
-        let shipped = shipped || starts_with(dll, b"sdl2") || starts_with(dll, b"sdl3") || starts_with(dll, b"d3dcompiler_");
-        let system = db.has_dll(s, dll) && !(shipped && here);
+        let shipped = runtime || starts_with(dll, b"sdl2") || starts_with(dll, b"sdl3") || starts_with(dll, b"d3dcompiler_");
+        // An installed Visual C++ runtime comes before Mast's too.
+        let own = db.has_dll(s, dll);
+        let system = own && !(shipped && here) && !(own && runtime && installed(s, found, folder, dll, i.wide) != 0);
         // The program's own copy comes before a bridge that isn't for graphics, as `module` has it: 1 and 2 of BRIDGE_HAS.
         let by_bridge = bridged(dll) && !(here && host::mast_bridge(0, 1, dll, 0, 0, 0, 0, 0) != 2);
         if !system && !by_bridge && !beside(found, dll) {
@@ -314,6 +316,8 @@ fn imports(s: &Mac, db: &Database, folder: u64, i: Image, image_name: u64, found
             };
             // A DLL that is neither Mast's nor beside the program nor installed has nothing.
             let status = if !system && !by_bridge && !beside(found, dll) { ABSENT } else { status };
+            // The program can't start without a function, and Microsoft's own DLL has it, which can be installed.
+            if system && runtime && !delayed && status == ABSENT && !listed(&found.lacks, dll) { found.lacks.bytes(dll, length(dll)); found.lacks.byte(10); }
             found.add(image_name, dll_text, name, status, delayed);
             k += 1;
         }

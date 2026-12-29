@@ -1248,6 +1248,7 @@ through without a question, with exit code 0, in both widths where they have bot
 
 | Setup | What it needed |
 | --- | --- |
+| Visual C++ 2005 and 2012 | Nothing more |
 | Visual C++ 2008 | `AccessCheck` by the token's own groups; its DLLs lie in `C:\Windows\WinSxS`. The C runtime there comes before Mast's `msvcr90.dll`, as its C++ library and MFC count on it. **A game that only has bare copies beside its program** gets those: Mast puts them into its container's `WinSxS`, as this setup would. Beside the program they end it with "R6034" |
 | Visual C++ 2010, 2013, and Steam's `installscript` for 2015 to 2022 | Signatures of cabinets and packages, with Microsoft's roots built in |
 | DirectX (June 2010): 20 versions of d3dx9, and d3dx10, d3dx11, d3dcompiler, XInput, XAudio, XACT, Managed DirectX | INF files, `fusion.dll`, `regsvr32.exe`, and room at 4 GB for `infinst.exe` |
@@ -1271,8 +1272,8 @@ What the small programs say and end with was written from Microsoft's pages, and
 `netsh` take their commands and change nothing.
 
 > [!NOTE]
-> **Not there**: cabinets that span several files in the INF engine, `BitReg`, `Ini2Reg`, `ProfileItems` and `LogConfig`, and references
-> to assemblies in the cache. The setups of Visual C++ 2005 and 2012 haven't been run. Drivers aren't installed: setupapi refuses what would.
+> **Not there**: OpenAL and PhysX for download, as neither is Microsoft's; cabinets that span several files in the INF engine, `BitReg`, `Ini2Reg`, `ProfileItems` and `LogConfig`, and references
+> to assemblies in the cache. Drivers aren't installed: setupapi refuses what would.
 
 `tests/setups/run.sh` checks all of this in both widths with files of its own.
 
@@ -1741,7 +1742,7 @@ no entitlement for it.
 | --- | --- |
 | `mast_launch`, `mast_wait`, `mast_wait_async`, `mast_terminate`, `mast_process_stdio`, `mast_release` | Running a program |
 | `mast_inspect`, `mast_check`, `mast_report_free`, `mast_signer`, `mast_is_addon`, `mast_program_icon` | Looking at one before |
-| `mast_lacks`, `mast_lacks_free`, `mast_lacks_answer`, `mast_lack_install`, `mast_addon_name` | [What a game lacks](launching.md#a-game-that-brings-its-own-installers) and has an installer for |
+| `mast_lacks`, `mast_lacks_free`, `mast_lacks_answer`, `mast_lack_install`, `mast_lack_fetch`, `mast_addon_name` | [What a game lacks](launching.md#a-game-that-brings-its-own-installers), and has an installer for or [can get one](launching.md#a-game-that-brings-none) |
 | `mast_app_add`, `mast_apps_update` | [Mac apps](launching.md) for programs and games |
 | `mast_container_for`, `_open`, `_list`, `_id`, `_name`, `_path`, `_grant`, `_delete`, `_free`, `_list_free` | Containers |
 | `mast_capabilities`, `mast_version`, `mast_strerror` | What this Mac and this Mast can do |
@@ -1832,6 +1833,8 @@ file for what is told. They look at the program's own views, for which no permis
   translator wrote is.
 - **What comes from outside is checked:** images, registries, shortcuts, packages and cached translations.
 - **Nothing is sent.** There is no analytics, no account and no licence check. Programs send what they send.
+- **An installer is downloaded only after a click.** `mast_lack_fetch` asks `aka.ms` and `microsoft.com` over HTTPS, and nobody that they send it to but Microsoft. What
+  comes is used only if it is the package that was asked for, with Microsoft's good signature, which is looked at again right before it runs.
 
 > [!WARNING]
 > Program and runtime share an address space. A program that is written to break out can do what any Mac app without a sandbox can.
