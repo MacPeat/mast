@@ -89,6 +89,10 @@ if wanted ec; then
         "$tools/$program-w64-mingw32-clang++" -O1 -static tests/arm/ec/objects.cpp "$out/ec/objects-$program.a" -o "$at/objects.exe" && try "ARM64EC: objects, a program of $program, a library of $library" "$at/objects.exe" || failed=$((failed + 1))
     done; done
     "$mast" run "$out/ec/arm64ec-with-x86_64/program.exe" speed
+    # A trace has each call, also those that Mast answers without its lock.
+    rm -rf "$out/ec/trace"; timeout 60 "$mast" trace "$out/ec/trace" "$out/ec/arm64ec-with-x86_64/program.exe" > /dev/null 2>&1
+    found=$(cat "$out/ec/trace"/* | grep -c 'VirtualQuery\|NtQueryVirtualMemory') || true
+    [ "$found" -ge 100 ] && echo "a trace has the calls of an ARM64EC program" || { echo "FAILED: $found calls of VirtualQuery in the trace of an ARM64EC program"; failed=$((failed + 1)); }
     # What goes between such a program and a bridge: functions and objects of either, also on the Mac's threads.
     KIND=arm64ec SUITES=bridge ARM_TOOLS="$tools" OUT="$out/bridge" bash tests/arm/suites.sh || failed=$((failed + 1))
     mkdir -p "$out/ec/late" && "$tools/arm64ec-w64-mingw32-clang" -O1 -Wall -shared -DDLL tests/arm/ec/late.c -o "$out/ec/late/late.dll" \

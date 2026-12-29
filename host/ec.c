@@ -95,6 +95,7 @@ void mast_ec_took(uint64_t t) {
     // It was sent out again before it ran an instruction apart.
     if (F(t, E_BACK)) { F(t, RIP) = F(t, E_ONE) = F(t, E_BACK) - 4; F(t, E_BACK) = 0; }
     uint64_t mxcsr = F(t, CPU_MXCSR), control = F(t, E_FPCR), marks = F(t, E_FPSR);
+    F(t, E_HAS) = marks & EC_MARKS;
     if ((control & 0x1C00000) != control_of(mxcsr)) mxcsr = (mxcsr & ~0xE000ull) | (control >> 23 & 1) << 13 | (control >> 22 & 1) << 14 | (control >> 24 & 1) << 15;
     F(t, CPU_MXCSR) = (mxcsr & ~63ull) | (marks & 1) | (marks >> 7 & 1) << 1 | (marks >> 1 & 15) << 2;
 }
@@ -137,7 +138,7 @@ static void returned(uint64_t t) {
 
 // x86-64 code came to ARM64EC code. If it returned to a thunk, all is as that expects it. Else it called a function, and the thunk
 // that belongs to it sees to the arguments and the registers: it gets the return address in x30, the stack pointer as it is
-// without that in x4 and rounded down in sp, and the function in x9. 0, or what stops the thread.
+// without that in x4 and rounded down in sp, and the function in x9. 0, EC_CROSSED for a return, or what stops the thread.
 static uint64_t enter(uint64_t t) {
     uint64_t rip = F(t, RIP), rsp = F(t, RSP);
     if (F(t, THREAD_ARM_HOW) == EC_PART) {
@@ -149,7 +150,8 @@ static uint64_t enter(uint64_t t) {
     }
     if (rip & 3 || !mast_span_quick(t, rip - 4, 4, 1)) return STOP_ILLEGAL;
     uint32_t before = ((uint32_t *)rip)[-1];
-    if (before != CALLED_FROM_THUNK) {
+    if (before == CALLED_FROM_THUNK) { F(t, THREAD_ARM_HOW) = EC_READY; return EC_CROSSED; }
+    else {
         uint64_t thunk = rip + (int64_t)(int32_t)(before & ~3u);
         if (thunk == rip || !is_ec(thunk)) return STOP_ILLEGAL;
         if ((rsp & 0xFFF) > 0xFF8 || !mast_span_quick(t, rsp, 8, 1)) return refused(t, rsp, 0);
@@ -192,9 +194,11 @@ static int back_from_apart(uint64_t t) {
     return over;
 }
 
-// Runs translated code until the program stops, and gives what stopped it, or 0 when ARM64EC code is to go on at RIP.
+// Runs translated code until the program stops, and gives what stopped it, or 0 when ARM64EC code is to go on at RIP. EC_CROSSED
+// says so too, and that a call of its own came back there.
 uint64_t mast_ec_next(uint64_t t) {
     for (;;) {
+        uint64_t how = 0;
         if (F(t, THREAD_ARM_HOW) == EC_CALLS) {
             uint64_t rsp = F(t, RSP) - 8;
             if (!mast_span_quick(t, rsp, 8, 2)) return refused(t, rsp, 1);
@@ -211,20 +215,125 @@ uint64_t mast_ec_next(uint64_t t) {
             returned(t);
             if (is_ec(F(t, RIP))) continue;
             if (called(t)) return STOP_SYSCALL;
+            // What FPSR has is in MXCSR since the thread left ARM64EC code, if that is where it comes from.
+            F(t, CPU_MARKED) = F(t, E_HAS) == marks_of(F(t, CPU_MXCSR)) ? F(t, CPU_MXCSR) | 1ull << 32 : 0;
+            F(t, E_HAS) = (uint64_t)EC_UNSURE;
             uint64_t stop = x86_run((uint64_t *)t, F(t, THREAD_GATE));
             if (stop != STOP_ACCESS || F(t, CPU_FAULT_KIND) != 8 || F(t, CPU_FAULT_AT) != F(t, RIP) || !is_ec(F(t, RIP))) return stop;
             continue;
         }
         if (F(t, THREAD_ARM_HOW) == EC_BOUNDARY || F(t, THREAD_ARM_HOW) == EC_PART) {
-            uint64_t stop = enter(t);
-            if (stop) return stop;
+            how = enter(t);
+            if (how && how != EC_CROSSED) return how;
         }
         if (F(t, THREAD_SAFEPOINT)) return STOP_SAFEPOINT;
         F(t, E_FPCR) = control_of(F(t, CPU_MXCSR));
         F(t, E_FPSR) = marks_of(F(t, CPU_MXCSR));
         if (F(t, E_ONE)) { if (F(t, E_ONE) == rip) one_apart(t); F(t, E_ONE) = 0; }
-        return 0;
+        return how;
     }
+}
+
+// Calls that need nobody's lock.
+
+// A row of the table of Mast's functions, as tools/signatures.py writes it. FREE says that the function needs no lock, and what is below it
+// what it is: 1 mathematics with double and 2 with float, 3 SwitchToThread, and more than that a function of a heap's, see `Lpure` in dispatch.s.
+typedef struct { uint64_t thunk, function, name, what; } Row;
+#define FREE (1ull << 62)
+#define EXPORT_BIT 0x80000000u
+#define NATIVE_BIT 0x40000000u
+extern const Row mast_exports[];
+extern const uint64_t mast_export_limit;
+extern uint32_t mast_tape;
+extern uint64_t mast_native_free(uint64_t thread, uint32_t number);
+// The number of the function that native code has at an address, and where its stub's system call returns to. 0 if that isn't known yet.
+extern uint64_t mast_native_at(uint64_t function, uint32_t *number);
+extern uint64_t mast_heap(uint64_t thread, uint32_t what);
+extern uint64_t mast_ec_real(uint64_t thread, uint64_t function);
+extern void mast_yield(void);
+
+// The function of Mast's or of a bridge's that a call from ARM64EC code goes to, if its stub is there as Mast made it: a program that put
+// something else there gets that, as it is not what is looked for. It gives where the stub goes on behind its system call, or 0.
+static uint64_t stub_at(uint64_t t, uint64_t at, uint32_t *number) {
+    if (!mast_span_quick(t, at, 32, 1)) return mast_native_at(at, number);
+    const uint8_t *p = (const uint8_t *)at;
+    if (memcmp(p, "\x4C\x8B\xD1", 3)) return 0;
+    // An export: a nop of six bytes, mov eax, number; syscall; ret.
+    if (!memcmp(p + 3, "\x66\x0F\x1F\x44\x00\x00\xB8", 7)) { memcpy(number, p + 10, 4); return memcmp(p + 14, "\x0F\x05\xC3", 3) ? 0 : at + 16; }
+    if (p[3] != 0xB8) return 0;
+    memcpy(number, p + 4, 4);
+    // A bridge's function has only the latter two.
+    if (!memcmp(p + 8, "\x0F\x05\xC3", 3)) return at + 10;
+    // A service: test byte ptr [7FFE0308h], 1; jne to another way in; syscall; ret.
+    return !memcmp(p + 8, "\xF6\x04\x25\x08\x03\xFE\x7F\x01\x75\x03\x0F\x05\xC3", 13) && !(*(const volatile uint8_t *)0x7FFE0308 & 1) ? at + 20 : 0;
+}
+
+static int runs_again(uint64_t t) {
+    // Whoever stops a thread asks first and looks at IN_GUEST after that, and this is the other way round, as in Lfree of dispatch.s.
+    __atomic_store_n((uint64_t *)(t + THREAD_IN_GUEST), 1, __ATOMIC_RELAXED);
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    return !__atomic_load_n((uint64_t *)(t + THREAD_SAFEPOINT), __ATOMIC_RELAXED);
+}
+
+// ARM64EC code called what is at RIP, and all of its registers are in the records. If that is a function that needs no lock, it is called here,
+// as `Lfree` in dispatch.s does for translated code, and with the same answers to who stops the thread or looks at its registers meanwhile:
+// they are those that x86-64 code has at the stub's system call. It gives EC_CROSSED once the program's code can go on,
+// 0 if mast_ec_next is to see to it, or a stop.
+uint64_t mast_ec_crosses(uint64_t t) {
+    mast_ec_took(t);
+    uint64_t rsp = F(t, RSP) - 8, to = F(t, E_RETURN);
+    uint32_t number;
+    uint64_t rip = stub_at(t, F(t, RIP), &number);
+    if (!rip) return 0;
+    // A run whose function was left by a jump is over, a trace has each call, and with a tape other rules hold: the long way does all of that.
+    const uint64_t *run = (const uint64_t *)F(t, THREAD_FRAME);
+    if (rsp > run[1] + 8 || F(F(t, THREAD_PROCESS), PROCESS_TRACE) || mast_tape) return 0;
+    if (!mast_span_quick(t, rsp, 8, 2)) return 0;
+    const Row *row = NULL;
+    if (number & EXPORT_BIT) {
+        uint32_t n = number & ~EXPORT_BIT;
+        if (n < mast_export_limit) row = &mast_exports[n];
+        if (n && !(row && row->what & FREE)) row = NULL;
+    }
+    *(uint64_t *)rsp = to;
+    F(t, RAX) = number;
+    F(t, R10) = F(t, RCX);
+    F(t, RCX) = F(t, RIP) = rip;
+    F(t, 0x58) = F(t, CPU_FLAGS);
+    F(t, RSP) = rsp;
+    F(t, THREAD_ARM_HOW) = EC_BOUNDARY;
+    if (number >> 30 != 1 && !row) return STOP_SYSCALL;
+    F(t, THREAD_EXPORT) = number;
+    // Of a bridge's function nobody knows how long it takes. The others take a moment, and who wants the registers waits for the result.
+    __atomic_store_n((uint64_t *)(t + THREAD_IN_GUEST), row ? 2 : 0, __ATOMIC_RELEASE);
+    if (!row) { if (mast_native_free(t, number & ~NATIVE_BIT)) return STOP_SYSCALL; }
+    else {
+        uint32_t what = (uint32_t)row->what;
+        if (what < 3) {
+            // A result that isn't finite may be an error, which the program hears of with the lock.
+            uint64_t v = mast_ec_real(t, row->function);
+            if (what == 1 ? (v >> 52 & 0x7FF) == 0x7FF : (v >> 23 & 0xFF) == 0xFF) return STOP_SYSCALL;
+            F(t, XMM0) = v;
+            F(t, XMM0 + 8) = 0;
+        } else if (what == 3) { mast_yield(); F(t, RAX) = 1; }
+        else {
+            uint64_t v = mast_heap(t, what);
+            if (v == 2) return STOP_SYSCALL;
+            F(t, RAX) = v;
+        }
+    }
+    // The function's own marks may be in FPSR beside the program's.
+    F(t, E_HAS) = (uint64_t)EC_UNSURE;
+    if (!runs_again(t)) return STOP_SAFEPOINT;
+    // The stub's `ret`, if nobody gave the thread another place, and that to the thunk that called. All else is for mast_ec_next.
+    if (F(t, RIP) != rip || F(t, RSP) != rsp || F(t, THREAD_ARM_HOW) != EC_BOUNDARY || *(uint64_t *)rsp != to || F(t, E_ONE)) return 0;
+    if (to & 3 || !is_ec(to) || !mast_span_quick(t, to - 4, 4, 1) || ((uint32_t *)to)[-1] != CALLED_FROM_THUNK) return 0;
+    F(t, RIP) = to;
+    F(t, RSP) = rsp + 8;
+    F(t, THREAD_ARM_HOW) = EC_READY;
+    F(t, E_FPCR) = control_of(F(t, CPU_MXCSR));
+    F(t, E_FPSR) = marks_of(F(t, CPU_MXCSR));
+    return EC_CROSSED;
 }
 
 // The registers of ARM64 in the order of `mm0` to `mm7`, see ec.s.

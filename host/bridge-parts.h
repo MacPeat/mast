@@ -77,6 +77,7 @@ typedef struct {
     const Types *types;
     const char *name, *module;
     uint64_t stub;                  // the guest's stub, or 0 until it is wanted
+    uint64_t back;                  // where the system call in it returns to, or 0 if other code stands before that. Whoever finds it here may call the function by its number
     uint32_t slot;
     uint8_t call;                   // what it may do to a Direct3D 11 context, see host/calls.h
     uint8_t sight;                  // whether it could tell that draws are still to come, see there

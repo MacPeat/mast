@@ -1449,8 +1449,33 @@ static uint64_t stub_of(uint64_t t, uint32_t number) {
     stub_at(at, number);
     used += 16;
     n->stub = (uint64_t)at;
+    __atomic_store_n(&n->back, n->stub + 10, __ATOMIC_RELEASE);
     return n->stub;
 }
+#if defined(__arm64__) && !defined(MAST_IOS)
+// The same for ARM64EC code, which has a native function's own address from a vtable, and knows no translated code that stands for it: where
+// the system call of its stub returns to, and its number. 0 if no call came there yet, which `fetch` finds out about, and for a setter or a draw
+// of Direct3D 11: what stands before the stub of one often saves the call, and that is x86-64 code.
+// A function keeps its number for good, and so a place in `met` is right for its function, whoever wrote it.
+uint64_t mast_native_at(uint64_t function, uint32_t *number) {
+    enum { PLACES = 4096 };
+    static uint32_t met[PLACES];
+    uint32_t *place = &met[(function >> 2 ^ function >> 14) & (PLACES - 1)], known = __atomic_load_n(place, __ATOMIC_ACQUIRE);
+    Native *n = known ? native(known - 1) : NULL;
+    if (!n || (uint64_t)n->function != function) {
+        if (!function || function >> 47 || guests(function)) return 0;
+        os_unfair_lock_lock(&tables);
+        uint64_t *there = table_find(&by_function, function);
+        known = there ? (uint32_t)*there : 0;
+        os_unfair_lock_unlock(&tables);
+        if (!known) return 0;
+        n = native(known - 1);
+        __atomic_store_n(place, known, __ATOMIC_RELEASE);
+    }
+    *number = known - 1 | NATIVE_BIT;
+    return __atomic_load_n(&n->back, __ATOMIC_ACQUIRE);
+}
+#endif
 
 // Whether `newer` has all the methods of `of`, the same ones first, and more.
 static int extends(const mbi_interface *newer, const mbi_interface *of) {
