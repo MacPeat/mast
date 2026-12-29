@@ -398,6 +398,73 @@ _EH_prolog:
     lea ebp, [esp + 12]
     jmp eax
 
+// The ports of the machine: number, and what to write.
+.globl _inp
+.p2align 4
+_inp:
+    mov edx, [esp + 4]
+    xor eax, eax
+    in al, dx
+    ret
+.globl _inpw
+.p2align 4
+_inpw:
+    mov edx, [esp + 4]
+    xor eax, eax
+    in ax, dx
+    ret
+.globl _inpd
+.p2align 4
+_inpd:
+    mov edx, [esp + 4]
+    in eax, dx
+    ret
+.globl _outp
+.p2align 4
+_outp:
+    mov edx, [esp + 4]
+    mov eax, [esp + 8]
+    out dx, al
+    ret
+.globl _outpw
+.p2align 4
+_outpw:
+    mov edx, [esp + 4]
+    mov eax, [esp + 8]
+    out dx, ax
+    ret
+.globl _outpd
+.p2align 4
+_outpd:
+    mov edx, [esp + 4]
+    mov eax, [esp + 8]
+    out dx, eax
+    ret
+
+// The instructions that the first Pentiums did wrongly, which every processor since does right.
+.macro sound name, what:vararg
+.globl \name
+.p2align 4
+\name:
+    \what
+    ret
+.endm
+sound _safe_fdiv, fdivp st(1), st
+sound _safe_fdivr, fdivrp st(1), st
+sound _safe_fprem, fprem
+sound _safe_fprem1, fprem1
+sound _adj_fprem, fprem
+sound _adj_fprem1, fprem1
+sound _adj_fpatan, fpatan
+sound _adj_fptan, fptan
+// Never called, as _adjust_fdiv is 0: how they get their numbers is known to the compiler alone.
+.irp name, _adj_fdiv_m16i, _adj_fdiv_m32, _adj_fdiv_m32i, _adj_fdiv_m64, _adj_fdiv_r, _adj_fdivr_m16i, _adj_fdivr_m32, _adj_fdivr_m32i, _adj_fdivr_m64
+.globl \name
+.p2align 4
+\name:
+    ud2
+.endr
+
 // What the program does by itself of functions that it calls all the time, see the same in guest.s. The arguments are on the
 // stack, and a function takes them off it. The runtime's TEB, which has the last error, is 0x2000 below the program's own.
 

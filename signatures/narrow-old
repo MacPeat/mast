@@ -1,0 +1,189 @@
+# Copyright 2026 MetalSharp
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The C runtimes of the first compilers for Windows NT and 95, which only 32-bit programs have: crtdll.dll, msvcrt20.dll of Visual
+# C++ 2 and msvcrt40.dll of Visual C++ 4. `pass32 DLL NAMES` makes forwards to a DLL's 32-bit exports, functions and data, so a
+# program has one C runtime whichever of them it names. NAME=OTHER is one that has another name there.
+#
+# The C++ stream classes of msvcrt20.dll and msvcrt40.dll, which msvcirt.dll has too, aren't here yet.
+
+dll crtdll.dll
+pass32 msvcrt.dll _onexit isprint tmpfile
+pass32 msvcrt.dll ??2@YAPAXI@Z ??3@YAXPAX@Z ?_set_new_handler@@YAP6AHI@ZP6AHI@Z@Z _CIacos _CIasin _CIatan _CIatan2 _CIcos _CIcosh
+pass32 msvcrt.dll _CIexp _CIfmod _CIlog _CIlog10 _CIpow _CIsin _CIsinh _CIsqrt _CItan _CItanh _HUGE_dll=_HUGE _XcptFilter
+pass32 msvcrt.dll __GetMainArgs=__getmainargs __argc_dll=__argc __argv_dll=__argv __dllonexit __doserrno __fpecode __isascii __iscsym
+pass32 msvcrt.dll __iscsymf __mb_cur_max_dll=__mb_cur_max __pxcptinfoptrs __threadhandle __threadid __toascii _abnormal_termination
+pass32 msvcrt.dll _access _acmdln_dll=_acmdln _aexit_rtn_dll=_aexit_rtn _amsg_exit _assert _basemajor_dll=_winmajor
+pass32 msvcrt.dll _baseminor_dll=_winminor _beep _beginthread _c_exit _cabs _cexit _cgets _chdir _chdrive _chgsign _chmod _chsize
+pass32 msvcrt.dll _clearfp _close _commit _commode_dll=_commode _control87 _controlfp _copysign _cprintf _cputs _creat _cscanf _ctype
+pass32 msvcrt.dll _cwait _daylight_dll=_daylight _dup _dup2 _ecvt _endthread _environ_dll=_environ _eof _errno _except_handler2 _execl
+pass32 msvcrt.dll _execle _execlp _execlpe _execv _execve _execvp _execvpe _exit _expand _fcloseall _fcvt _fdopen _fgetchar _fgetwchar
+pass32 msvcrt.dll _filbuf _fileinfo_dll=_fileinfo _filelength _fileno _findclose _findfirst _findnext _finite _flsbuf _flushall
+pass32 msvcrt.dll _fmode_dll=_fmode _fpclass _fpieee_flt _fpreset _fputchar _fputwchar _fsopen _fstat _ftime _ftol _fullpath _futime
+pass32 msvcrt.dll _gcvt _get_osfhandle _getch _getche _getcwd _getdcwd _getdiskfree _getdllprocaddr _getdrive _getdrives _getpid
+pass32 msvcrt.dll _getsystime _getw _global_unwind2 _heapchk _heapmin _heapset _heapwalk _hypot _initterm _iob _isatty _isctype
+pass32 msvcrt.dll _ismbbalnum _ismbbalpha _ismbbgraph _ismbbkalnum _ismbbkana _ismbbkpunct _ismbblead _ismbbprint _ismbbpunct
+pass32 msvcrt.dll _ismbbtrail _ismbcalpha _ismbcdigit _ismbchira _ismbckata _ismbcl0 _ismbcl1 _ismbcl2 _ismbclegal _ismbclower
+pass32 msvcrt.dll _ismbcprint _ismbcspace _ismbcsymbol _ismbcupper _ismbslead _ismbstrail _isnan _itoa _itow _j0 _j1 _jn _kbhit _lfind
+pass32 msvcrt.dll _loaddll _local_unwind2 _locking _logb _lrotl _lrotr _lsearch _lseek _ltoa _ltow _makepath _matherr _mbbtombc
+pass32 msvcrt.dll _mbbtype _mbccpy _mbcjistojms _mbcjmstojis _mbclen _mbctohira _mbctokata _mbctolower _mbctombb _mbctoupper _mbctype
+pass32 msvcrt.dll _mbsbtype _mbscat _mbschr _mbscmp _mbscpy _mbscspn _mbsdec _mbsdup _mbsicmp _mbsinc _mbslen _mbslwr _mbsnbcat
+pass32 msvcrt.dll _mbsnbcmp _mbsnbcnt _mbsnbcpy _mbsnbicmp _mbsnbset _mbsncat _mbsnccnt _mbsncmp _mbsncpy _mbsnextc _mbsnicmp _mbsninc
+pass32 msvcrt.dll _mbsnset _mbspbrk _mbsrchr _mbsrev _mbsset _mbsspn _mbsspnp _mbsstr _mbstok _mbstrlen _mbsupr _memccpy _memicmp
+pass32 msvcrt.dll _mkdir _mktemp _msize _nextafter _open _open_osfhandle _osmajor_dll=_winmajor _osminor_dll=_winminor
+pass32 msvcrt.dll _osver_dll=_osver _pclose _pctype_dll=_pctype _pgmptr_dll=_pgmptr _pipe _popen _purecall _putch _putenv _putw
+pass32 msvcrt.dll _pwctype_dll=_pwctype _read _rmdir _rmtmp _rotl _rotr _scalb _searchenv _seterrormode _setjmp _setmode _setsystime
+pass32 msvcrt.dll _sleep _snprintf _snwprintf _sopen _spawnl _spawnle _spawnlp _spawnlpe _spawnv _spawnve _spawnvp _spawnvpe
+pass32 msvcrt.dll _splitpath _stat _statusfp _strcmpi _strdate _strdec _strdup _strerror _stricmp _stricoll _strinc _strlwr _strncnt
+pass32 msvcrt.dll _strnextc _strnicmp _strninc _strnset _strrev _strset _strspnp _strtime _strupr _swab _sys_errlist
+pass32 msvcrt.dll _sys_nerr_dll=_sys_nerr _tell _tempnam _timezone_dll=_timezone _tolower _toupper _tzname _tzset _ultoa _ultow _umask
+pass32 msvcrt.dll _ungetch _unlink _unloaddll _utime _vsnprintf _vsnprintf_s _vsnwprintf _wcsdup _wcsicmp _wcsicoll _wcslwr _wcsnicmp
+pass32 msvcrt.dll _wcsnset _wcsrev _wcsset _wcsupr _winmajor_dll=_winmajor _winminor_dll=_winminor _winver_dll=_winver _wpopen _write
+pass32 msvcrt.dll _wtoi _wtol _y0 _y1 _yn abort abs acos asctime asin atan atan2 atexit atof atoi atol bsearch calloc ceil clearerr
+pass32 msvcrt.dll clock cos cosh ctime difftime div exit exp fabs fclose feof ferror fflush fgetc fgetpos fgets fgetwc floor fmod
+pass32 msvcrt.dll fopen fprintf fputc fputs fputwc fread free freopen frexp fscanf fseek fsetpos ftell fwprintf fwrite fwscanf getc
+pass32 msvcrt.dll getchar getenv gets gmtime is_wctype isalnum isalpha iscntrl isdigit isgraph isleadbyte islower ispunct isspace
+pass32 msvcrt.dll isupper iswalnum iswalpha iswascii iswcntrl iswctype iswdigit iswgraph iswlower iswpunct iswspace iswupper iswxdigit
+pass32 msvcrt.dll isxdigit labs ldexp ldiv localeconv localtime log log10 longjmp malloc mblen mbstowcs mbtowc memchr memcmp memcpy
+pass32 msvcrt.dll memmove memset mktime modf perror pow printf putc putchar puts qsort raise rand realloc remove rename rewind scanf
+pass32 msvcrt.dll setbuf setlocale setvbuf signal sin sinh sprintf sqrt srand sscanf strcat strchr strcmp strcoll strcpy strcspn
+pass32 msvcrt.dll strerror strftime strlen strncat strncmp strncpy strpbrk strrchr strspn strstr strtod strtok strtol strtoul strxfrm
+pass32 msvcrt.dll swprintf swscanf system tan tanh time tmpnam tolower toupper towlower towupper ungetc ungetwc vfprintf vfwprintf
+pass32 msvcrt.dll vprintf vsprintf vswprintf vwprintf wcscat wcschr wcscmp wcscoll wcscpy wcscspn wcsftime wcslen wcsncat wcsncmp
+pass32 msvcrt.dll wcsncpy wcspbrk wcsrchr wcsspn wcsstr wcstod wcstok wcstol wcstombs wcstoul wcsxfrm wctomb wprintf wscanf
+
+dll msvcrt20.dll
+pass32 msvcrt.dll _onexit isprint tmpfile
+pass32 msvcrt.dll $I10_OUTPUT ??2@YAPAXI@Z ??3@YAXPAX@Z ?_query_new_handler@@YAP6AHI@ZXZ ?_query_new_mode@@YAHXZ
+pass32 msvcrt.dll ?_set_new_handler@@YAP6AHI@ZP6AHI@Z@Z ?_set_new_mode@@YAHH@Z
+pass32 msvcrt.dll ?_set_se_translator@@YAP6AXIPAU_EXCEPTION_POINTERS@@@ZP6AXI0@Z@Z ?set_terminate@@YAP6AXXZP6AXXZ@Z
+pass32 msvcrt.dll ?set_unexpected@@YAP6AXXZP6AXXZ@Z ?terminate@@YAXXZ ?unexpected@@YAXXZ _CIacos _CIasin _CIatan _CIatan2 _CIcos
+pass32 msvcrt.dll _CIcosh _CIexp _CIfmod _CIlog _CIlog10 _CIpow _CIsin _CIsinh _CIsqrt _CItan _CItanh _CxxThrowException _HUGE
+pass32 msvcrt.dll _XcptFilter __CxxFrameHandler __CxxLongjmpUnwind __STRINGTOLD __argc __argv __dllonexit __doserrno __fpecode
+pass32 msvcrt.dll __getmainargs __initenv __isascii __iscsym __iscsymf __lconv_init __mb_cur_max __p___argc __p___argv __p___initenv
+pass32 msvcrt.dll __p___mb_cur_max __p___wargv __p___winitenv __p__acmdln __p__amblksiz __p__commode __p__daylight __p__environ
+pass32 msvcrt.dll __p__fmode __p__iob __p__mbctype __p__osver __p__pctype __p__pgmptr __p__pwctype __p__timezone __p__tzname
+pass32 msvcrt.dll __p__wcmdln __p__wenviron __p__winmajor __p__winminor __p__winver __p__wpgmptr __pxcptinfoptrs
+pass32 msvcrt.dll __seh_longjmp_unwind@4=_seh_longjmp_unwind __threadhandle __threadid __toascii __wargv __wgetmainargs __winitenv
+pass32 msvcrt.dll _abnormal_termination _access _acmdln _adj_fdiv_m16i _adj_fdiv_m32 _adj_fdiv_m32i _adj_fdiv_m64 _adj_fdiv_r
+pass32 msvcrt.dll _adj_fdivr_m16i _adj_fdivr_m32 _adj_fdivr_m32i _adj_fdivr_m64 _adj_fpatan _adj_fprem _adj_fprem1 _adj_fptan
+pass32 msvcrt.dll _adjust_fdiv _aexit_rtn _amsg_exit _assert _atodbl _atoldbl _beep _beginthread _beginthreadex _c_exit _cabs _cexit
+pass32 msvcrt.dll _cgets _chdir _chdrive _chgsign _chmod _chsize _clearfp _close _commit _commode _control87 _controlfp _copysign
+pass32 msvcrt.dll _cprintf _cputs _creat _cscanf _ctype _cwait _daylight _dup _dup2 _ecvt _endthread _endthreadex _environ _eof _errno
+pass32 msvcrt.dll _except_handler2 _except_handler3 _execl _execle _execlp _execlpe _execv _execve _execvp _execvpe _exit _expand
+pass32 msvcrt.dll _fcloseall _fcvt _fdopen _fgetchar _fgetwchar _filbuf _fileinfo _filelength _fileno _findclose _findfirst _findnext
+pass32 msvcrt.dll _finite _flsbuf _flushall _fmode _fpclass _fpieee_flt _fpreset _fputchar _fputwchar _fsopen _fstat _ftime _ftol
+pass32 msvcrt.dll _fullpath _futime _gcvt _get_osfhandle _getch _getche _getcwd _getdcwd _getdiskfree _getdllprocaddr _getdrive
+pass32 msvcrt.dll _getdrives _getmbcp _getpid _getsystime _getw _getws _global_unwind2 _heapadd _heapchk _heapmin _heapset _heapused
+pass32 msvcrt.dll _heapwalk _hypot _initterm _iob _isatty _isctype _ismbbalnum _ismbbalpha _ismbbgraph _ismbbkalnum _ismbbkana
+pass32 msvcrt.dll _ismbbkprint _ismbbkpunct _ismbblead _ismbbprint _ismbbpunct _ismbbtrail _ismbcalnum _ismbcalpha _ismbcdigit
+pass32 msvcrt.dll _ismbcgraph _ismbchira _ismbckata _ismbcl0 _ismbcl1 _ismbcl2 _ismbclegal _ismbclower _ismbcprint _ismbcpunct
+pass32 msvcrt.dll _ismbcspace _ismbcsymbol _ismbcupper _ismbslead _ismbstrail _isnan _itoa _itow _j0 _j1 _jn _kbhit _lfind _loaddll
+pass32 msvcrt.dll _local_unwind2 _locking _logb _longjmpex _lrotl _lrotr _lsearch _lseek _ltoa _ltow _makepath _matherr _mbbtombc
+pass32 msvcrt.dll _mbbtype _mbccpy _mbcjistojms _mbcjmstojis _mbclen _mbctohira _mbctokata _mbctolower _mbctombb _mbctoupper _mbctype
+pass32 msvcrt.dll _mbsbtype _mbscat _mbschr _mbscmp _mbscoll _mbscpy _mbscspn _mbsdec _mbsdup _mbsicmp _mbsicoll _mbsinc _mbslen
+pass32 msvcrt.dll _mbslwr _mbsnbcat _mbsnbcmp _mbsnbcnt _mbsnbcoll _mbsnbcpy _mbsnbicmp _mbsnbicoll _mbsnbset _mbsncat _mbsnccnt
+pass32 msvcrt.dll _mbsncmp _mbsncoll _mbsncpy _mbsnextc _mbsnicmp _mbsnicoll _mbsninc _mbsnset _mbspbrk _mbsrchr _mbsrev _mbsset
+pass32 msvcrt.dll _mbsspn _mbsspnp _mbsstr _mbstok _mbstrlen _mbsupr _memccpy _memicmp _mkdir _mktemp _msize _nextafter _open
+pass32 msvcrt.dll _open_osfhandle _osver _pclose _pctype _pgmptr _pipe _popen _purecall _putch _putenv _putw _putws _pwctype _read
+pass32 msvcrt.dll _rmdir _rmtmp _rotl _rotr _safe_fdiv _safe_fdivr _safe_fprem _safe_fprem1 _scalb _searchenv _seterrormode _setjmp
+pass32 msvcrt.dll _setjmp3 _setmbcp _setmode _setsystime _sleep _snprintf _snwprintf _sopen _spawnl _spawnle _spawnlp _spawnlpe
+pass32 msvcrt.dll _spawnv _spawnve _spawnvp _spawnvpe _splitpath _stat _statusfp _strcmpi _strdate _strdup _strerror _stricmp
+pass32 msvcrt.dll _stricoll _strlwr _strncoll _strnicmp _strnicoll _strnset _strrev _strset _strtime _strupr _swab _sys_errlist
+pass32 msvcrt.dll _sys_nerr _tccpy=_mbccpy _tclen=_mbclen _tcschr=_mbschr _tcsclen=_mbslen _tcscmp=_mbscmp _tcscspn=_mbscspn
+pass32 msvcrt.dll _tcsdec=_mbsdec _tcsicmp=_mbsicmp _tcsinc=_mbsinc _tcslwr=_mbslwr _tcsnbcnt=_mbsnbcnt _tcsncat=_mbsnbcat
+pass32 msvcrt.dll _tcsnccat=_mbsncat _tcsnccmp=_mbsncmp _tcsnccnt=_mbsnccnt _tcsnccpy=_mbsncpy _tcsncicmp=_mbsnicmp _tcsncmp=_mbsnbcmp
+pass32 msvcrt.dll _tcsncpy=_mbsnbcpy _tcsncset=_mbsnset _tcsnextc=_mbsnextc _tcsnicmp=_mbsnbicmp _tcsninc=_mbsninc _tcsnset=_mbsnbset
+pass32 msvcrt.dll _tcspbrk=_mbspbrk _tcsrchr=_mbsrchr _tcsrev=_mbsrev _tcsset=_mbsset _tcsspn=_mbsspn _tcsspnp=_mbsspnp
+pass32 msvcrt.dll _tcsstr=_mbsstr _tcstok=_mbstok _tcsupr=_mbsupr _tell _tempnam _timezone _tolower _toupper _tzname _tzset _ultoa
+pass32 msvcrt.dll _ultow _umask _ungetch _unlink _unloaddll _utime _vsnprintf _vsnprintf_s _vsnwprintf _waccess _wasctime _wchdir
+pass32 msvcrt.dll _wchmod _wcmdln _wcreat _wcsdup _wcsicmp _wcsicoll _wcslwr _wcsncoll _wcsnicmp _wcsnicoll _wcsnset _wcsrev _wcsset
+pass32 msvcrt.dll _wcsupr _wctime _wenviron _wexecl _wexecle _wexeclp _wexeclpe _wexecv _wexecve _wexecvp _wexecvpe _wfdopen
+pass32 msvcrt.dll _wfindfirst _wfindnext _wfopen _wfreopen _wfsopen _wfullpath _wgetcwd _wgetdcwd _wgetenv _winmajor _winminor _winver
+pass32 msvcrt.dll _wmakepath _wmkdir _wmktemp _wopen _wperror _wpgmptr _wpopen _wputenv _wremove _wrename _write _wrmdir _wsearchenv
+pass32 msvcrt.dll _wsetlocale _wsopen _wspawnl _wspawnle _wspawnlp _wspawnlpe _wspawnv _wspawnve _wspawnvp _wspawnvpe _wsplitpath
+pass32 msvcrt.dll _wstat _wstrdate _wstrtime _wsystem _wtempnam _wtmpnam _wtoi _wtol _wunlink _wutime _y0 _y1 _yn abort abs acos
+pass32 msvcrt.dll asctime asin atan atan2 atexit atof atoi atol bsearch calloc ceil clearerr clock cos cosh ctime difftime div exit
+pass32 msvcrt.dll exp fabs fclose feof ferror fflush fgetc fgetpos fgets fgetwc fgetws floor fmod fopen fprintf fputc fputs fputwc
+pass32 msvcrt.dll fputws fread free freopen frexp fscanf fseek fsetpos ftell fwprintf fwrite fwscanf getc getchar getenv gets getwc
+pass32 msvcrt.dll getwchar gmtime is_wctype isalnum isalpha iscntrl isdigit isgraph isleadbyte islower ispunct isspace isupper
+pass32 msvcrt.dll iswalnum iswalpha iswascii iswcntrl iswctype iswdigit iswgraph iswlower iswpunct iswspace iswupper iswxdigit
+pass32 msvcrt.dll isxdigit labs ldexp ldiv localeconv localtime log log10 longjmp malloc mblen mbstowcs mbtowc memchr memcmp memcpy
+pass32 msvcrt.dll memmove memset mktime modf perror pow printf putc putchar puts putwc putwchar qsort raise rand realloc remove rename
+pass32 msvcrt.dll rewind scanf setbuf setlocale setvbuf signal sin sinh sprintf sqrt srand sscanf strcat strchr strcmp strcoll strcpy
+pass32 msvcrt.dll strcspn strerror strftime strlen strncat strncmp strncpy strpbrk strrchr strspn strstr strtod strtok strtol strtoul
+pass32 msvcrt.dll strxfrm swprintf swscanf system tan tanh time tmpnam tolower toupper towlower towupper ungetc ungetwc vfprintf
+pass32 msvcrt.dll vfwprintf vprintf vsprintf vswprintf vwprintf wcscat wcschr wcscmp wcscoll wcscpy wcscspn wcsftime wcslen wcsncat
+pass32 msvcrt.dll wcsncmp wcsncpy wcspbrk wcsrchr wcsspn wcsstr wcstod wcstok wcstol wcstombs wcstoul wcsxfrm wctomb wprintf wscanf
+
+dll msvcrt40.dll
+pass32 msvcrt.dll _onexit isprint tmpfile
+pass32 msvcrt.dll $I10_OUTPUT ??0__non_rtti_object@@QAE@ABV0@@Z ??0__non_rtti_object@@QAE@PBD@Z ??0bad_cast@@QAE@ABQBD@Z
+pass32 msvcrt.dll ??0bad_cast@@QAE@ABV0@@Z ??0bad_typeid@@QAE@ABV0@@Z ??0bad_typeid@@QAE@PBD@Z ??0exception@@QAE@ABQBD@Z
+pass32 msvcrt.dll ??0exception@@QAE@ABV0@@Z ??0exception@@QAE@XZ ??0logic_error@@QAE@ABQBD@Z ??0logic_error@@QAE@ABV0@@Z
+pass32 msvcrt.dll ??1__non_rtti_object@@UAE@XZ ??1bad_cast@@UAE@XZ ??1bad_typeid@@UAE@XZ ??1exception@@UAE@XZ ??1logic_error@@UAE@XZ
+pass32 msvcrt.dll ??1type_info@@UAE@XZ ??2@YAPAXI@Z ??3@YAXPAX@Z ??4__non_rtti_object@@QAEAAV0@ABV0@@Z ??4bad_cast@@QAEAAV0@ABV0@@Z
+pass32 msvcrt.dll ??4bad_typeid@@QAEAAV0@ABV0@@Z ??4exception@@QAEAAV0@ABV0@@Z ??4logic_error@@QAEAAV0@ABV0@@Z
+pass32 msvcrt.dll ??8type_info@@QBEHABV0@@Z ??9type_info@@QBEHABV0@@Z ??_7__non_rtti_object@@6B@ ??_7bad_cast@@6B@ ??_7bad_typeid@@6B@
+pass32 msvcrt.dll ??_7exception@@6B@ ??_7logic_error@@6B@ ??_E__non_rtti_object@@UAEPAXI@Z ??_Ebad_cast@@UAEPAXI@Z
+pass32 msvcrt.dll ??_Ebad_typeid@@UAEPAXI@Z ??_Eexception@@UAEPAXI@Z ??_Elogic_error@@UAEPAXI@Z ??_G__non_rtti_object@@UAEPAXI@Z
+pass32 msvcrt.dll ??_Gbad_cast@@UAEPAXI@Z ??_Gbad_typeid@@UAEPAXI@Z ??_Gexception@@UAEPAXI@Z ??_Glogic_error@@UAEPAXI@Z
+pass32 msvcrt.dll ?_query_new_handler@@YAP6AHI@ZXZ ?_query_new_mode@@YAHXZ ?_set_new_handler@@YAP6AHI@ZP6AHI@Z@Z
+pass32 msvcrt.dll ?_set_new_mode@@YAHH@Z ?_set_se_translator@@YAP6AXIPAU_EXCEPTION_POINTERS@@@ZP6AXI0@Z@Z
+pass32 msvcrt.dll ?before@type_info@@QBEHABV1@@Z ?name@type_info@@QBEPBDXZ ?raw_name@type_info@@QBEPBDXZ
+pass32 msvcrt.dll ?set_new_handler@@YAP6AXXZP6AXXZ@Z ?set_terminate@@YAP6AXXZP6AXXZ@Z ?set_unexpected@@YAP6AXXZP6AXXZ@Z
+pass32 msvcrt.dll ?terminate@@YAXXZ ?unexpected@@YAXXZ ?what@exception@@UBEPBDXZ _CIacos _CIasin _CIatan _CIatan2 _CIcos _CIcosh
+pass32 msvcrt.dll _CIexp _CIfmod _CIlog _CIlog10 _CIpow _CIsin _CIsinh _CIsqrt _CItan _CItanh _CxxThrowException _EH_prolog _HUGE
+pass32 msvcrt.dll _XcptFilter __CxxFrameHandler __CxxLongjmpUnwind __RTCastToVoid __RTDynamicCast __RTtypeid __STRINGTOLD __argc
+pass32 msvcrt.dll __argv __dllonexit __doserrno __fpecode __getmainargs __initenv __isascii __iscsym __iscsymf __lconv_init
+pass32 msvcrt.dll __mb_cur_max __p___argc __p___argv __p___initenv __p___mb_cur_max __p___wargv __p___winitenv __p__acmdln
+pass32 msvcrt.dll __p__amblksiz __p__commode __p__daylight __p__dstbias __p__environ __p__fmode __p__iob __p__mbctype __p__osver
+pass32 msvcrt.dll __p__pctype __p__pgmptr __p__pwctype __p__timezone __p__tzname __p__wcmdln __p__wenviron __p__winmajor __p__winminor
+pass32 msvcrt.dll __p__winver __p__wpgmptr __pxcptinfoptrs __set_app_type __setusermatherr __threadhandle __threadid __toascii
+pass32 msvcrt.dll __unDName __wargv __wgetmainargs __winitenv _abnormal_termination _access _acmdln _adj_fdiv_m16i _adj_fdiv_m32
+pass32 msvcrt.dll _adj_fdiv_m32i _adj_fdiv_m64 _adj_fdiv_r _adj_fdivr_m16i _adj_fdivr_m32 _adj_fdivr_m32i _adj_fdivr_m64 _adj_fpatan
+pass32 msvcrt.dll _adj_fprem _adj_fprem1 _adj_fptan _adjust_fdiv _aexit_rtn _amsg_exit _assert _atodbl _atoldbl _beep _beginthread
+pass32 msvcrt.dll _beginthreadex _c_exit _cabs _cexit _cgets _chdir _chdrive _chgsign _chmod _chsize _clearfp _close _commit _commode
+pass32 msvcrt.dll _control87 _controlfp _copysign _cprintf _cputs _creat _cscanf _ctype _cwait _daylight _dstbias _dup _dup2 _ecvt
+pass32 msvcrt.dll _endthread _endthreadex _environ _eof _errno _except_handler2 _except_handler3 _execl _execle _execlp _execlpe
+pass32 msvcrt.dll _execv _execve _execvp _execvpe _exit _expand _fcloseall _fcvt _fdopen _fgetchar _fgetwchar _filbuf _fileinfo
+pass32 msvcrt.dll _filelength _filelengthi64 _fileno _findclose _findfirst _findfirsti64 _findnext _findnexti64 _finite _flsbuf
+pass32 msvcrt.dll _flushall _fmode _fpclass _fpieee_flt _fpreset _fputchar _fputwchar _fsopen _fstat _fstati64 _ftime _ftol _fullpath
+pass32 msvcrt.dll _futime _gcvt _get_osfhandle _getch _getche _getcwd _getdcwd _getdiskfree _getdllprocaddr _getdrive _getdrives
+pass32 msvcrt.dll _getmaxstdio _getmbcp _getpid _getsystime _getw _getws _global_unwind2 _heapadd _heapchk _heapmin _heapset _heapused
+pass32 msvcrt.dll _heapwalk _hypot _initterm _inp _inpd _inpw _iob _isatty _isctype _ismbbalnum _ismbbalpha _ismbbgraph _ismbbkalnum
+pass32 msvcrt.dll _ismbbkana _ismbbkprint _ismbbkpunct _ismbblead _ismbbprint _ismbbpunct _ismbbtrail _ismbcalnum _ismbcalpha
+pass32 msvcrt.dll _ismbcdigit _ismbcgraph _ismbchira _ismbckata _ismbcl0 _ismbcl1 _ismbcl2 _ismbclegal _ismbclower _ismbcprint
+pass32 msvcrt.dll _ismbcpunct _ismbcspace _ismbcsymbol _ismbcupper _ismbslead _ismbstrail _isnan _itoa _itow _j0 _j1 _jn _kbhit _lfind
+pass32 msvcrt.dll _loaddll _local_unwind2 _locking _logb _longjmpex _lrotl _lrotr _lsearch _lseek _lseeki64 _ltoa _ltow _makepath
+pass32 msvcrt.dll _mbbtombc _mbbtype _mbccpy _mbcjistojms _mbcjmstojis _mbclen _mbctohira _mbctokata _mbctolower _mbctombb _mbctoupper
+pass32 msvcrt.dll _mbctype _mbsbtype _mbscat _mbschr _mbscmp _mbscoll _mbscpy _mbscspn _mbsdec _mbsdup _mbsicmp _mbsicoll _mbsinc
+pass32 msvcrt.dll _mbslen _mbslwr _mbsnbcat _mbsnbcmp _mbsnbcnt _mbsnbcoll _mbsnbcpy _mbsnbicmp _mbsnbicoll _mbsnbset _mbsncat
+pass32 msvcrt.dll _mbsnccnt _mbsncmp _mbsncoll _mbsncpy _mbsnextc _mbsnicmp _mbsnicoll _mbsninc _mbsnset _mbspbrk _mbsrchr _mbsrev
+pass32 msvcrt.dll _mbsset _mbsspn _mbsspnp _mbsstr _mbstok _mbstrlen _mbsupr _memccpy _memicmp _mkdir _mktemp _msize _nextafter _open
+pass32 msvcrt.dll _open_osfhandle _osver _outp _outpd _outpw _pclose _pctype _pgmptr _pipe _popen _purecall _putch _putenv _putw
+pass32 msvcrt.dll _putws _pwctype _read _rmdir _rmtmp _rotl _rotr _safe_fdiv _safe_fdivr _safe_fprem _safe_fprem1 _scalb _searchenv
+pass32 msvcrt.dll _seh_longjmp_unwind _set_error_mode _seterrormode _setjmp _setjmp3 _setmaxstdio _setmbcp _setmode _setsystime _sleep
+pass32 msvcrt.dll _snprintf _snwprintf _sopen _spawnl _spawnle _spawnlp _spawnlpe _spawnv _spawnve _spawnvp _spawnvpe _splitpath _stat
+pass32 msvcrt.dll _stati64 _statusfp _strcmpi _strdate _strdup _strerror _stricmp _stricoll _strlwr _strncoll _strnicmp _strnicoll
+pass32 msvcrt.dll _strnset _strrev _strset _strtime _strupr _swab _sys_errlist _sys_nerr _tell _telli64 _tempnam _timezone _tolower
+pass32 msvcrt.dll _toupper _tzname _tzset _ultoa _ultow _umask _ungetch _unlink _unloaddll _utime _vsnprintf _vsnprintf_s _vsnwprintf
+pass32 msvcrt.dll _waccess _wasctime _wchdir _wchmod _wcmdln _wcreat _wcsdup _wcsicmp _wcsicoll _wcslwr _wcsncoll _wcsnicmp _wcsnicoll
+pass32 msvcrt.dll _wcsnset _wcsrev _wcsset _wcsupr _wctime _wenviron _wexecl _wexecle _wexeclp _wexeclpe _wexecv _wexecve _wexecvp
+pass32 msvcrt.dll _wexecvpe _wfdopen _wfindfirst _wfindfirsti64 _wfindnext _wfindnexti64 _wfopen _wfreopen _wfsopen _wfullpath
+pass32 msvcrt.dll _wgetcwd _wgetdcwd _wgetenv _winmajor _winminor _winver _wmakepath _wmkdir _wmktemp _wopen _wperror _wpgmptr _wpopen
+pass32 msvcrt.dll _wputenv _wremove _wrename _write _wrmdir _wsearchenv _wsetlocale _wsopen _wspawnl _wspawnle _wspawnlp _wspawnlpe
+pass32 msvcrt.dll _wspawnv _wspawnve _wspawnvp _wspawnvpe _wsplitpath _wstat _wstati64 _wstrdate _wstrtime _wsystem _wtempnam _wtmpnam
+pass32 msvcrt.dll _wtoi _wtol _wunlink _wutime _y0 _y1 _yn abort abs acos asctime asin atan atan2 atexit atof atoi atol bsearch calloc
+pass32 msvcrt.dll ceil clearerr clock cos cosh ctime difftime div exit exp fabs fclose feof ferror fflush fgetc fgetpos fgets fgetwc
+pass32 msvcrt.dll fgetws floor fmod fopen fprintf fputc fputs fputwc fputws fread free freopen frexp fscanf fseek fsetpos ftell
+pass32 msvcrt.dll fwprintf fwrite fwscanf getc getchar getenv gets getwc getwchar gmtime is_wctype isalnum isalpha iscntrl isdigit
+pass32 msvcrt.dll isgraph isleadbyte islower ispunct isspace isupper iswalnum iswalpha iswascii iswcntrl iswctype iswdigit iswgraph
+pass32 msvcrt.dll iswlower iswpunct iswspace iswupper iswxdigit isxdigit labs ldexp ldiv localeconv localtime log log10 longjmp malloc
+pass32 msvcrt.dll mblen mbstowcs mbtowc memchr memcmp memcpy memmove memset mktime modf perror pow printf putc putchar puts putwc
+pass32 msvcrt.dll putwchar qsort raise rand realloc remove rename rewind scanf setbuf setlocale setvbuf signal sin sinh sprintf sqrt
+pass32 msvcrt.dll srand sscanf strcat strchr strcmp strcoll strcpy strcspn strerror strftime strlen strncat strncmp strncpy strpbrk
+pass32 msvcrt.dll strrchr strspn strstr strtod strtok strtol strtoul strxfrm swprintf swscanf system tan tanh time tmpnam tolower
+pass32 msvcrt.dll toupper towlower towupper ungetc ungetwc vfprintf vfwprintf vprintf vsprintf vswprintf vwprintf wcscat wcschr wcscmp
+pass32 msvcrt.dll wcscoll wcscpy wcscspn wcsftime wcslen wcsncat wcsncmp wcsncpy wcspbrk wcsrchr wcsspn wcsstr wcstod wcstok wcstol
+pass32 msvcrt.dll wcstombs wcstoul wcsxfrm wctomb wprintf wscanf

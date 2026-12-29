@@ -91,7 +91,7 @@ template<class R, class... A> made<3, R, A...> of(R (__fastcall *)(A...));
 '''
 
 
-C_LIBRARIES = re.compile(r'^(msvcrt|msvcr\d+|ucrtbase|vcruntime\d*(_1)?|msvcp.*|concrt.*|vccorlib.*)\.dll$')
+C_LIBRARIES = re.compile(r'^(msvcrt|msvcrt[24]0|crtdll|msvcr\d+|ucrtbase|vcruntime\d*(_1)?|msvcp.*|concrt.*|vccorlib.*)\.dll$')
 
 
 def headers(out):

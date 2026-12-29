@@ -18,6 +18,7 @@ pub const TRUNCATE: u64 = 0xFFFFFFFFFFFFFFFF;
 const STRUNCATE: u64 = 80;
 /// The thread's place for __pxcptinfoptrs, after what `crt` keeps in the same block.
 const EXCEPTION_POINTERS: u64 = 0x6B0;
+const FPE_CODE: u64 = 0x6E8;
 
 // Text.
 
@@ -287,6 +288,8 @@ pub fn _timespec32_get<S: Sys>(s: &S, to: u64, base: u64) -> Answer {
 /// Whether char is unsigned: localeconv's fields of bytes that say "none" are then 255. The locales' are as they are.
 pub fn __initialize_lconv_for_unsigned_char<S: Sys>(_s: &S) -> Answer { Ok(0) }
 /// Where the EXCEPTION_POINTERS of a signal's handler are: a place of the thread's, null outside one.
+/// The thread's _fpecode, which a handler of SIGFPE reads.
+pub fn __fpecode<S: Sys>(s: &S) -> Answer { Ok(mine(s) + FPE_CODE) }
 pub fn __pxcptinfoptrs<S: Sys>(s: &S) -> Answer { Ok(mine(s) + EXCEPTION_POINTERS) }
 /// __unDName: what a decorated name says, into a buffer, or one that `allocate` gives. Partial: as
 /// UnDecorateSymbolName, without types and arguments.
@@ -568,10 +571,13 @@ pub fn _snwprintf_s<S: Sys>(s: &S, to: u64, room: u64, limit: u64, f: u64) -> An
 pub fn _snprintf_s<S: Sys>(s: &S, to: u64, room: u64, limit: u64, f: u64) -> Answer { let list = crt_io::listed(s, 4)?; crt_io::print_text_s(s, OLD, to, room, limit, f, list, 1) }
 /// _tempnam: a name for a file that isn't there, in the folder of TMP, or `folder`, or the temporary one, which the
 /// program frees.
-pub fn _tempnam<S: Sys>(s: &S, folder: u64, prefix: u64) -> Answer {
-    let front = crate::k_base::maybe_narrow(s, prefix)?;
+pub fn _tempnam<S: Sys>(s: &S, folder: u64, prefix: u64) -> Answer { temporary_name(s, folder, prefix, 1) }
+pub fn _wtempnam<S: Sys>(s: &S, folder: u64, prefix: u64) -> Answer { temporary_name(s, folder, prefix, 2) }
+fn temporary_name<S: Sys>(s: &S, folder: u64, prefix: u64, unit: u64) -> Answer {
+    let given = |at: u64| crate::k_base::object_text(s, at, unit == 1);
+    let front = given(prefix)?;
     let mut place = crate::process::variable(s, crate::own::ascii(s, b"TMP"));
-    if place.is_none() && folder != 0 { place = Some(crate::k_base::narrow_in(s, folder)?); }
+    if place.is_none() && folder != 0 { place = Some(given(folder)?); }
     let place: Wide = match place { Some(w) => w, None => crate::own::ascii(s, b"C:\\Windows\\Temp") };
     let mut n = 1u64;
     loop {
@@ -581,7 +587,7 @@ pub fn _tempnam<S: Sys>(s: &S, folder: u64, prefix: u64) -> Answer {
         b.wide(front);
         b.number(s.id() * 100 + n, true);
         let w = b.done();
-        if crate::k_files::found(s, w).is_err() { return crt_io::give_path(s, w, 0, 0, 1); }
+        if crate::k_files::found(s, w).is_err() { return crt_io::give_path(s, w, 0, 0, unit); }
         n += 1;
         if n > 0x7FFF { return Ok(0); }
     }

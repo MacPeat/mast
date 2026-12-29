@@ -24,6 +24,8 @@ fn put_tm(p: u64, local: u64, summer: bool) {
     let values = [of_day % 60, of_day / 60 % 60, of_day / 3600, day, month - 1, year.wrapping_sub(1900), week, since_1601(year, month, day) - since_1601(year, 1, 1), if summer { 1 } else { 0 }];
     for i in 0..9usize { poke32(p + 4 * i as u64, values[i]); }
 }
+/// The time now by the clock on the wall, and its milliseconds.
+pub fn clock_now<S: Sys>(s: &S, p: u64) -> u64 { let now = s.now(); let t = (now / 10000000).wrapping_sub(EPOCH); let (by, summer) = ahead(s, t); put_tm(p, t.wrapping_add(by), summer); now / 10000 % 1000 }
 fn fits(t: u64) -> bool { t <= LAST }
 fn broken<S: Sys>(s: &S, t: u64, p: u64, local: bool) { if local { let (by, summer) = ahead(s, t); put_tm(p, t.wrapping_add(by), summer); } else { put_tm(p, t, false); } }
 fn own_tm<S: Sys>(s: &S, at: u64, wide: bool, local: bool) -> Answer {

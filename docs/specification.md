@@ -15,7 +15,7 @@ runtime to install by hand, and no settings page that has to be visited.
 | --- | --- |
 | **Runs on** | Apple silicon, macOS 27 or later. Built and tested on an M6; people have run it on M1 to M5 |
 | **Runs** | 64-bit and 32-bit x86 programs, and ARM64 programs with some gaps |
-| **Windows API** | 11,661 functions in 190 DLLs. 9,470 of them answer, 2,191 only fail as documented |
+| **Windows API** | 11,700 functions in 193 DLLs. 9,507 of them answer, 2,193 only fail as documented |
 | **Games** | [Those that were tried](games.md), with how far each came |
 | **State** | Early development. [The first release](#the-first-release) is 1.0.0: expect bugs |
 | **Licence** | AGPL-3.0 only |
@@ -1253,6 +1253,24 @@ A program doesn't start when a DLL among its imports is missing, even if it woul
 | `amsi.dll` | Says "not detected", as there is no scanner against malware |
 | `fltlib.dll`, `virtdisk.dll`, `wofutil.dll`, `ksuser.dll`, `newdev.dll` | Say that there is no such filter, disk, overlay or device. No driver of Windows runs in Mast. `FilterGetDosName` finds a volume's letter |
 | `rtutils.dll`, `davclnt.dll`, `dhcpcsvc6.dll` | Tracing that is off, a WebDAV client without connections, and DHCP options that the Mac doesn't tell (`everyday.rt`) |
+
+### The C runtimes of the nineties
+
+| DLL | Whose |
+| --- | --- |
+| `crtdll.dll` | Windows NT 3's, and programs' of the first compilers for Windows 95 |
+| `msvcrt20.dll` | Visual C++ 2's |
+| `msvcrt40.dll` | Visual C++ 4's |
+
+Only 32-bit programs have them, as on Windows. Each export is a forward to `msvcrt.dll`, functions and data (`pass32` in
+`signatures/narrow-old`), so a program has one C runtime with one heap and one set of files, whichever of them it and its DLLs name.
+`msvcrt.dll` got what it lacked for them: `_loaddll`, `_getsystime`, `_cabs`, `_abnormal_termination` and others, x86's `_safe_fdiv` and
+its like, and the classes `exception`, `bad_cast`, `bad_typeid` and `__non_rtti_object` outside of `std`, with types of their own.
+`tests/oldcrt/run.sh` has a program for each of the three that starts with it as its only C runtime.
+
+> **What isn't there**: the C++ stream classes of `msvcrt20.dll` and `msvcrt40.dll` (`ios`, `ostream`, `fstream` and the like, about 430 names in
+> each), which `msvcirt.dll` has too. A program that uses them doesn't start. `_fpieee_flt` doesn't call its handler, and `_atoldbl` has a
+> `double`'s precision. No program from that time was tried.
 
 ### Redistributables
 

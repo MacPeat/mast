@@ -34,13 +34,13 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**F**](docs/provenance/f.md) | 269 | 0 | 142 | 43 | 84 | 48 |
 | [**G**](docs/provenance/g.md) | 1,010 | 0 | 730 | 141 | 139 | 77 |
 | [**H**](docs/provenance/h.md) | 35 | 2 | 12 | 12 | 9 | 7 |
-| [**I**](docs/provenance/i.md) | 466 | 2 | 311 | 57 | 96 | 29 |
+| [**I**](docs/provenance/i.md) | 467 | 2 | 311 | 57 | 97 | 29 |
 | [**J**](docs/provenance/j.md) | 12 | 0 | 3 | 4 | 5 | 0 |
 | [**K**](docs/provenance/k.md) | 41 | 0 | 15 | 11 | 15 | 0 |
 | [**L**](docs/provenance/l.md) | 419 | 0 | 106 | 61 | 252 | 27 |
 | [**M**](docs/provenance/m.md) | 2,085 | 0 | 1,691 | 326 | 68 | 18 |
 | [**N**](docs/provenance/n.md) | 393 | 2 | 151 | 78 | 162 | 16 |
-| [**O**](docs/provenance/o.md) | 179 | 0 | 117 | 37 | 25 | 3 |
+| [**O**](docs/provenance/o.md) | 194 | 0 | 132 | 37 | 25 | 3 |
 | [**P**](docs/provenance/p.md) | 567 | 0 | 316 | 67 | 184 | 4 |
 | [**Q**](docs/provenance/q.md) | 65 | 0 | 34 | 13 | 18 | 3 |
 | [**R**](docs/provenance/r.md) | 625 | 0 | 450 | 107 | 68 | 54 |
@@ -52,8 +52,8 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**X**](docs/provenance/x.md) | 1 | 0 | 0 | 1 | 0 | 0 |
 | [**Y**](docs/provenance/y.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Z**](docs/provenance/z.md) | 1 | 0 | 1 | 0 | 0 | 0 |
-| [**Other**](docs/provenance/other.md) | 853 | 1 | 502 | 350 | 0 | 103 |
-| **All** | **11,661** | **14** | **7,335** | **2,121** | **2,191** | **580** |
+| [**Other**](docs/provenance/other.md) | 876 | 1 | 518 | 356 | 1 | 103 |
+| **All** | **11,700** | **14** | **7,366** | **2,127** | **2,193** | **580** |
 
 <!-- rows end -->
 
@@ -117,6 +117,9 @@ What programs rely on and no page tells. All of it is part of the review.
   outside too: the tables of exports of Microsoft's DLLs, how many bytes of arguments each 32-bit function takes away, what its
   D3DX10 gives them, and what they answered to the same shaders (`tests/shaders/older.cpp`). None was disassembled. The names and
   the order of `ID3D10ShaderReflection1`'s methods are in Microsoft's published metadata.
+- The names of `crtdll.dll`, `msvcrt20.dll` and `msvcrt40.dll`, and which of `msvcrt.dll`'s names are new with them, come from the import
+  libraries of mingw-w64. What `_osmode_dll` and `_cpumode_dll` hold, the frames of `_except_handler2`, and what the `_adj_` and
+  `_safe_` functions stand for have no page: they were written by a language model and are part of the review.
 - `url.dll`'s handlers have no page. That programs run `rundll32.exe url.dll,FileProtocolHandler ADDRESS` is in the programs, such as
   Unity's, and what a function gets from rundll32 is on that command's page. The number 380 of `comctl32.dll` is `LoadIconMetric`: three
   programs that import it by number give it that function's arguments. Which bytes `ImageGetDigestStream` leaves out as import

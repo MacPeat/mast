@@ -63,7 +63,7 @@ def rows():
                 same.append((dll, words[1], words[2:]))
             elif words[0] == 'without':
                 without.setdefault(dll, set()).update(words[1:])
-            elif words[0] in ('module', 'ordinals'):
+            elif words[0] in ('module', 'ordinals', 'only32'):
                 pass
             elif words[0] == 'data':
                 exports[dll].add(words[1])
@@ -236,7 +236,7 @@ class Narrow:
         self.only64, self.export32, self.whole, self.special = set(), {}, set(), set()
         self.problems = []
         dll = None
-        for where, line in [l for file in ('narrow', 'narrow-com', 'narrow-crt') for l in lines(file)]:
+        for where, line in [l for file in ('narrow', 'narrow-com', 'narrow-crt', 'narrow-old') for l in lines(file)]:
             # The parts of a signature may stand apart.
             words = re.sub(r'\s+(?=[^()]*\))|\s+(?=\()', '', line).split() if '(' in line else line.split()
             if words[0] == 'method':
@@ -263,7 +263,7 @@ class Narrow:
 
             if words[0] in ('stdcall', 'eax'):
                 self.special.update((dll, n) for n in words[1:])
-            elif words[0] == 'same32':
+            elif words[0] in ('same32', 'pass32'):
                 pass
             elif words[0] == 'ordinal32':
                 if len(words) != 3 or not words[2].isdigit():

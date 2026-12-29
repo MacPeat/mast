@@ -248,6 +248,44 @@ _heapwalk = shared
 dll msvcrt.dll
 only64 __intrinsic_setjmp __intrinsic_setjmpex _setjmpex
 export32 ??1type_info@@UAE@XZ = type_info_forget
+_loaddll = shared
+_unloaddll = shared
+_getdllprocaddr = shared
+_fpieee_flt = shared
+_matherr = shared
+_heapused size(io:size,io:size)
+size _heapadd _strncnt _strninc
+# x86's own.
+export32 _abnormal_termination = own i32() cdecl
+export32 _cabs = _hypot
+export32 _longjmpex = longjmp
+export32 _except_handler2 = own u32(ptr,ptr,ptr,ptr) cdecl
+# Ports: a program for Windows NT has no right to them, and these instructions tell it so.
+export32 _inp = guest
+export32 _inpw = guest
+export32 _inpd = guest
+export32 _outp = guest
+export32 _outpw = guest
+export32 _outpd = guest
+# What the compiler calls in the place of an instruction that the first Pentiums did wrongly. A program calls those with `adj` in
+# their name only if _adjust_fdiv says that the processor is one.
+export32 _adj_fpatan = guest
+export32 _adj_fprem = guest
+export32 _adj_fprem1 = guest
+export32 _adj_fptan = guest
+export32 _safe_fdiv = guest
+export32 _safe_fdivr = guest
+export32 _safe_fprem = guest
+export32 _safe_fprem1 = guest
+export32 _adj_fdiv_m16i = guest
+export32 _adj_fdiv_m32 = guest
+export32 _adj_fdiv_m32i = guest
+export32 _adj_fdiv_m64 = guest
+export32 _adj_fdiv_r = guest
+export32 _adj_fdivr_m16i = guest
+export32 _adj_fdivr_m32 = guest
+export32 _adj_fdivr_m32i = guest
+export32 _adj_fdivr_m64 = guest
 _snprintf_s i32(ptr,size,long,ptr)
 _snwprintf_s i32(ptr,size,long,ptr)
 _vsnprintf_s i32(ptr,size,long,ptr,ptr)
@@ -376,23 +414,32 @@ _snwscanf_s_l = shared
 fscanf = shared
 
 dll msvcr80.dll
+same32 msvcrt.dll _abnormal_termination _cabs _longjmpex _except_handler2 _inp _inpw _inpd _outp _outpw _outpd \
+    _adj_fpatan _adj_fprem _adj_fprem1 _adj_fptan _safe_fdiv _safe_fdivr _safe_fprem _safe_fprem1 \
+    _adj_fdiv_m16i _adj_fdiv_m32 _adj_fdiv_m32i _adj_fdiv_m64 _adj_fdiv_r _adj_fdivr_m16i _adj_fdivr_m32 _adj_fdivr_m32i _adj_fdivr_m64
 only64 __intrinsic_setjmp __intrinsic_setjmpex _setjmpex
 export32 ?_wopen@@YAHPB_WHH@Z = _wopen
 export32 ??1type_info@@UAE@XZ = type_info_forget
 
 dll msvcr90.dll
+same32 msvcrt.dll _abnormal_termination _cabs _longjmpex _except_handler2 _inp _inpw _inpd _outp _outpw _outpd \
+    _adj_fpatan _adj_fprem _adj_fprem1 _adj_fptan _safe_fdiv _safe_fdivr _safe_fprem _safe_fprem1 \
+    _adj_fdiv_m16i _adj_fdiv_m32 _adj_fdiv_m32i _adj_fdiv_m64 _adj_fdiv_r _adj_fdivr_m16i _adj_fdivr_m32 _adj_fdivr_m32i _adj_fdivr_m64
 only64 __intrinsic_setjmp __intrinsic_setjmpex _setjmpex
 export32 ??1type_info@@UAE@XZ = type_info_forget
 
 dll msvcr100.dll
+same32 msvcrt.dll _abnormal_termination _cabs _longjmpex _except_handler2 _inp _inpw _inpd _outp _outpw _outpd
 only64 __intrinsic_setjmp __intrinsic_setjmpex _setjmpex
 export32 ??1type_info@@UAE@XZ = type_info_forget
 
 dll msvcr110.dll
+same32 msvcrt.dll _abnormal_termination _cabs _longjmpex _except_handler2 _inp _inpw _inpd _outp _outpw _outpd
 only64 __intrinsic_setjmp __intrinsic_setjmpex _setjmpex
 export32 ??1type_info@@UAE@XZ = type_info_forget
 
 dll msvcr120.dll
+same32 msvcrt.dll _abnormal_termination _cabs _longjmpex _except_handler2 _inp _inpw _inpd _outp _outpw _outpd
 only64 __intrinsic_setjmp __intrinsic_setjmpex _setjmpex _get_FMA3_enable _set_FMA3_enable
 export32 ??1type_info@@UAE@XZ = type_info_forget
 

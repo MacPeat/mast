@@ -29,7 +29,7 @@ CALLBACK = 0x40
 EQUALS, BITS, ELSE, FIRST = 0, 1 << 16, 2 << 16, 1 << 24
 # Flags of a function.
 CDECL, OWN, SHARED, HOST, EAX, THIS = 1, 2, 4, 8, 16, 32
-C_LIBRARIES = re.compile(r'^(msvcrt|msvcr\d+|ucrtbase|vcruntime\d*(_1)?|msvcp.*|concrt.*|vccorlib.*)\.dll$')
+C_LIBRARIES = re.compile(r'^(msvcrt|msvcrt[24]0|crtdll|msvcr\d+|ucrtbase|vcruntime\d*(_1)?|msvcp.*|concrt.*|vccorlib.*)\.dll$')
 
 
 class Structure:
@@ -268,9 +268,9 @@ class Narrow:
         for f in functions:
             f.narrow, f.narrow_flags, f.narrow_out = None, 0, False
         for library in libraries.values():
-            library.narrow_names, library.narrow_without, library.narrow_ordinals = {}, set(), {}
+            library.narrow_names, library.narrow_without, library.narrow_ordinals, library.narrow_passes = {}, set(), {}, {}
         library, alike = None, []
-        for number, line in list(lines('narrow')) + list(lines('narrow-com')) + list(lines('narrow-crt')):
+        for number, line in list(lines('narrow')) + list(lines('narrow-com')) + list(lines('narrow-crt')) + list(lines('narrow-old')):
             words = line.split(None, 2)
             if words[0] == 'method':
                 # What the runtime calls in the program, for `call_as`, by a name that narrow_tables.rt has as CALL_NAME.
@@ -310,6 +310,14 @@ class Narrow:
                 continue
             if words[0] == 'ordinal32':
                 library.narrow_ordinals[words[1]] = int(words[2])
+                continue
+            if words[0] == 'pass32':
+                # Forwards to 32-bit exports of another DLL, functions and data, by the same name or NAME=OTHER.
+                if words[1] not in libraries:
+                    self.stop('narrow', number, 'no DLL ' + words[1])
+                for name in line.split()[2:]:
+                    name, _, other = name.partition('=')
+                    library.narrow_passes[name] = words[1][:-4] + '.' + (other or name)
                 continue
             if words[0] == 'same32':
                 # The 32-bit names of another DLL: all, those named, or all `without` those named.

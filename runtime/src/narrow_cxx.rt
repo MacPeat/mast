@@ -21,6 +21,8 @@ const CPP: u64 = 0xE06D7363;
 const UNWINDING: u64 = 6;
 /// In the thread's block of the C runtime: the exception of the catch block that runs, and its context.
 const CURRENT: u64 = 0x1A0;
+/// There too: the EBP of the __finally block that an unwinding runs, or 0.
+const ABNORMAL: u64 = 0x6E0;
 
 fn slot<S: Sys>(s: &S, at: u64, i: u64) -> Answer { s.r32(at + 4 * i) }
 fn signed(v: u64) -> i64 { signed32(v) as i64 }
@@ -66,7 +68,15 @@ fn leave_scopes<S: Sys>(s: &S, frame: u64, t: &Scopes, to: u64) -> Result<(), Fa
         if to != t.top && level < to { return Ok(()); }
         let e = t.first + 12 * level;
         s.w32(frame + 12, s.r32(e)?)?;
-        if s.r32(e + 4)? == 0 { part(s, s.r32(e + 8)?, frame + 16, &[])?; }
+        if s.r32(e + 4)? == 0 {
+            // _abnormal_termination asks from inside the block, whose EBP tells it from others that run meanwhile.
+            let at = crate::crt::mine(s) + ABNORMAL;
+            let before = peek32(at);
+            poke32(at, frame + 16);
+            let r = part(s, s.r32(e + 8)?, frame + 16, &[]);
+            poke32(at, before);
+            r?;
+        }
         steps += 1;
     }
 }
@@ -104,11 +114,15 @@ fn except<S: Sys>(s: &S, record: u64, frame: u64, context: u64, cookie: Option<u
     Ok(1)
 }
 pub fn _except_handler3<S: Sys>(s: &S, at: u64) -> Answer { except(s, slot(s, at, 0)?, slot(s, at, 1)?, slot(s, at, 2)?, None) }
+/// Visual C++ 2's. Partial: no page describes its frames, which are taken to be those of _except_handler3.
+pub fn _except_handler2<S: Sys>(s: &S, at: u64) -> Answer { _except_handler3(s, at) }
 /// The program's own `_except_handler4` passes its image's cookie, and a function that checks it, before the rest.
 pub fn _except_handler4_common<S: Sys>(s: &S, at: u64) -> Answer {
     let cookie = slot(s, at, 0)?;
     except(s, slot(s, at, 2)?, slot(s, at, 3)?, slot(s, at, 4)?, Some(cookie))
 }
+/// Whether the __finally block that asks runs because of an unwinding, not at the end of its __try.
+pub fn _abnormal_termination<S: Sys>(s: &S, _at: u64) -> Answer { Ok(if peek32(crate::crt::mine(s) + ABNORMAL) == s.t(RBP) & 0xFFFFFFFF { 1 } else { 0 }) }
 pub fn _local_unwind2<S: Sys>(s: &S, at: u64) -> Answer {
     let frame = slot(s, at, 0)?;
     let t = scopes(s, frame, None)?;

@@ -1,0 +1,76 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! C functions of the nineties that the Universal runtime left out: those that only pass on to Windows, and the single-byte
+//! forms of the functions for multibyte text. msvcrt.dll has them, and crtdll.dll, msvcrt20.dll and msvcrt40.dll pass on to it.
+
+use crate::crt::{self, invalid, set_errno, EINVAL};
+use crate::effects::*;
+use crate::state::*;
+
+const ENOSYS: u64 = 40;
+const FAILED: u64 = 0xFFFFFFFFFFFFFFFF;
+
+pub fn _beep<S: Sys>(s: &S, frequency: u64, duration: u64) -> Answer { crate::k_base::Beep(s, frequency, duration) }
+pub fn _seterrormode<S: Sys>(s: &S, mode: u64) -> Answer { crate::k_base::SetErrorMode(s, mode) }
+pub fn _loaddll<S: Sys>(s: &S, name: u64) -> Answer { crate::k_base::LoadLibraryA(s, name) }
+/// 0, or Windows' error.
+pub fn _unloaddll<S: Sys>(s: &S, base: u64) -> Answer {
+    if crate::k_base::FreeLibrary(s, base)? & 0xFFFFFFFF != 0 { return Ok(0); }
+    crate::k_base::GetLastError(s)
+}
+/// A function of a DLL by its name, or without one by its number.
+pub fn _getdllprocaddr<S: Sys>(s: &S, base: u64, name: u64, number: u64) -> Answer { crate::k_base::GetProcAddress(s, base, if name != 0 { name } else { number & 0xFFFF }) }
+/// The local time as a struct tm, and its milliseconds.
+pub fn _getsystime<S: Sys>(s: &S, to: u64) -> Answer {
+    if to == 0 { return invalid(s, EINVAL, 0); }
+    let p = s.span(to, 36, WRITE)?;
+    Ok(crate::crt_time::clock_now(s, p))
+}
+/// Partial: a program can't set the Mac's clock, as one without the privilege can't on Windows. It gives Windows' error.
+pub fn _setsystime<S: Sys>(s: &S, from: u64, _ms: u64) -> Answer {
+    if from == 0 { return invalid(s, EINVAL, EINVAL); }
+    s.span(from, 36, READ)?;
+    Ok(1314)
+}
+
+/// Partial: the heap is checked, and its free memory keeps what it has.
+pub fn _heapset<S: Sys>(s: &S, _fill: u64) -> Answer { crt::_heapchk(s) }
+pub fn _heapadd<S: Sys>(s: &S, _at: u64, _size: u64) -> Answer { set_errno(s, ENOSYS); Ok(FAILED) }
+/// Partial: no page describes it, and it says that it isn't there, as _heapadd does.
+pub fn _heapused<S: Sys>(s: &S, _used: u64, _committed: u64) -> Answer { set_errno(s, ENOSYS); Ok(0) }
+
+/// Partial: the exception isn't taken apart for the handler. The search for one that takes it goes on.
+pub fn _fpieee_flt<S: Sys>(_s: &S, _code: u64, _pointers: u64, _handler: u64) -> Answer { Ok(0) }
+/// The one that a program without its own has: the error stays one.
+pub fn _matherr<S: Sys>(_s: &S, _e: u64) -> Answer { Ok(0) }
+/// A number of x87's 80 bits from text. Partial: it has a double's precision and range.
+pub fn _atoldbl<S: Sys>(s: &S, to: u64, at: u64) -> Answer {
+    if to == 0 || at == 0 { return invalid(s, EINVAL, EINVAL); }
+    let v = crate::crt_text::strtod(s, at, 0)?;
+    let (sign, power, part) = (v >> 63 << 15, v >> 52 & 0x7FF, v & 0xFFFFFFFFFFFFF);
+    let (power, whole) = if power == 0x7FF { (0x7FFF, 1 << 63 | part << 11) }
+        else if power != 0 { (power + 16383 - 1023, 1 << 63 | part << 11) }
+        else if part == 0 { (0, 0) }
+        else {
+            // A double too small for the hidden bit has it here.
+            let (mut n, mut whole) = (0u64, part << 11);
+            while whole >> 63 == 0 { whole <<= 1; n += 1; }
+            (16383 - 1022 - n, whole)
+        };
+    s.w64(to, whole)?;
+    s.w16(to + 8, sign | power)?;
+    Ok(if power == 0x7FFF { 3 } else { 0 })
+}
+
+// The single-byte forms, which <tchar.h> uses in a program without _MBCS and _UNICODE.
+pub fn _strdec<S: Sys>(_s: &S, start: u64, at: u64) -> Answer { Ok(if start >= at { 0 } else { at - 1 }) }
+pub fn _strinc<S: Sys>(_s: &S, at: u64) -> Answer { Ok(at + 1) }
+pub fn _strncnt<S: Sys>(s: &S, at: u64, n: u64) -> Answer { crate::crt_text::strnlen(s, at, n) }
+pub fn _strnextc<S: Sys>(s: &S, at: u64) -> Answer { s.r8(at) }
+pub fn _strninc<S: Sys>(_s: &S, at: u64, n: u64) -> Answer { Ok(if at == 0 { 0 } else { at.wrapping_add(n) }) }
+pub fn _strspnp<S: Sys>(s: &S, at: u64, set: u64) -> Answer {
+    if at == 0 || set == 0 { return invalid(s, EINVAL, 0); }
+    let p = at + crate::crt_text::strspn(s, at, set)?;
+    Ok(if s.r8(p)? == 0 { 0 } else { p })
+}

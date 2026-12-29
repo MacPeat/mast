@@ -130,6 +130,7 @@ message.
 | `export32 NAME = guest` | The same, for code in `guest32.s` |
 | `export32 NAME = x87 F`, `= sse2 F` | The function `F` of real numbers, with its arguments on the processor's stack of them or in `XMM0` and `XMM1` |
 | `same32 DLL [NAME …]`, `same32 DLL without NAME …` | The names of `export32` of another DLL as well |
+| `pass32 DLL NAME[=OTHER] …` | Forwards to 32-bit exports of another DLL, functions and data, as the C runtimes in `narrow-old` have them. A line `only32` in a DLL's `.sig` file says that 64-bit programs lack it |
 | `ordinal32 NAME N` | A function's ordinal in the 32-bit DLL, where it is another than in the 64-bit one |
 | `method NAME RESULT(KIND,…)` | Something of the program's that the runtime calls with `s.call_as`: `CALL_NAME` in `narrow_tables.rt` |
 

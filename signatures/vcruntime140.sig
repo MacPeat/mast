@@ -57,8 +57,8 @@ data MastCxxTypes 1664
 ??8type_info@@QEBA_NAEBV0@@Z = vcruntime140.type_info_equal
 ??9type_info@@QEBAHAEBV0@@Z = vcruntime140.type_info_unequal
 ??9type_info@@QEBA_NAEBV0@@Z = vcruntime140.type_info_unequal
-?before@type_info@@QEBAHAEBV0@@Z = vcruntime140.type_info_before
-?before@type_info@@QEBA_NAEBV0@@Z = vcruntime140.type_info_before
+?before@type_info@@QEBAHAEBV1@@Z = vcruntime140.type_info_before
+?before@type_info@@QEBA_NAEBV1@@Z = vcruntime140.type_info_before
 ?_type_info_dtor_internal_method@type_info@@QEAAXXZ = vcruntime140.type_info_forget
 ?_Type_info_dtor@type_info@@CAXPEAV1@@Z = vcruntime140.type_info_forget_static
 same msvcrt.dll MastCxxDropThrown exception_new exception_from exception_kept exception_copy exception_end exception_assign exception_delete exception_what bad_cast_from bad_cast_from_ref bad_cast_new bad_cast_copy bad_cast_delete bad_typeid_from bad_typeid_new bad_typeid_copy bad_typeid_delete non_rtti_from non_rtti_copy non_rtti_delete bad_alloc_new bad_alloc_from bad_alloc_copy bad_alloc_delete type_info_delete type_info_name type_info_name_in type_info_raw_name type_info_equal type_info_unequal type_info_before type_info_forget type_info_forget_static __RTDynamicCast __RTtypeid __RTCastToVoid

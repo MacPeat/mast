@@ -678,6 +678,7 @@ fn input_line<S: Sys>(s: &S, to: u64, room: u64, unit: u64) -> Answer {
     Ok(to)
 }
 pub fn gets<S: Sys>(s: &S, to: u64) -> Answer { input_line(s, to, END, 1) }
+pub fn _getws<S: Sys>(s: &S, to: u64) -> Answer { input_line(s, to, END, 2) }
 pub fn gets_s<S: Sys>(s: &S, to: u64, room: u64) -> Answer { input_line(s, to, room, 1) }
 pub fn _getws_s<S: Sys>(s: &S, to: u64, room: u64) -> Answer { input_line(s, to, room, 2) }
 fn put_bytes<S: Sys>(s: &S, f: u64, at: u64, n: u64) -> bool { let mut i = 0u64; while i < n { if !put_byte(s, f, peek8(at + i)) { return false; } i += 1; } true }

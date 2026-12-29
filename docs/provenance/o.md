@@ -61,6 +61,21 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `OffsetRgn` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-offsetrgn) | – | Waits | Waits |
 | `OffsetViewportOrgEx` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-offsetviewportorgex) | – | Waits | Waits |
 | `OffsetWindowOrgEx` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-offsetwindoworgex) | – | Waits | Waits |
+| `old_bad_cast_copy` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_bad_cast_from` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_bad_cast_from_ref` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_bad_cast_new` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_bad_typeid_copy` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_bad_typeid_from` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_bad_typeid_new` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_exception_copy` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_exception_from` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_exception_kept` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_exception_new` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_logic_error_copy` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_logic_error_from` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_non_rtti_copy` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
+| `old_non_rtti_from` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxlib.rt` | no page of its own | – | Waits | Waits |
 | `OleBuildVersion` | ole32.dll | implemented | `runtime/src/oleapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-olebuildversion) | – | Waits | Waits |
 | `OleConvertIStorageToOLESTREAM` | ole32.dll | partial | `runtime/src/oleapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-oleconvertistoragetoolestream) | – | Waits | Waits |
 | `OleConvertIStorageToOLESTREAMEx` | ole32.dll | stub | `runtime/src/odds.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-oleconvertistoragetoolestreamex) | – | Waits | Waits |

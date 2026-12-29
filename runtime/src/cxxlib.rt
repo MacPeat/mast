@@ -25,6 +25,14 @@ const BAD_TYPEID: u64 = 3;
 const NON_RTTI: u64 = 4;
 const BAD_ALLOC: u64 = 5;
 const CLASSES: u64 = 6;
+/// The same classes outside `std`, as the compilers before Visual C++ 7 had them, and logic_error: msvcrt.dll's alone, in a block
+/// of their own, MastCxxOldTypes.
+const OLD_EXCEPTION: u64 = 6;
+const OLD_BAD_CAST: u64 = 7;
+const OLD_BAD_TYPEID: u64 = 8;
+const OLD_NON_RTTI: u64 = 9;
+const OLD_LOGIC_ERROR: u64 = 10;
+const ALL_CLASSES: u64 = 11;
 /// Each class's part of the block.
 const PART: u64 = 0x100;
 const P_TYPE: u64 = 0x00;
@@ -36,36 +44,44 @@ const P_CATCHABLE: u64 = 0xA0;
 const P_CATCHABLES: u64 = 0xC8;
 const P_THROW: u64 = 0xD8;
 
-const NAMES: [&[u8]; 6] = [b".?AVtype_info@@", b".?AVexception@std@@", b".?AVbad_cast@std@@", b".?AVbad_typeid@std@@", b".?AV__non_rtti_object@std@@", b".?AVbad_alloc@std@@"];
-const TABLES: [&[u8]; 6] = [b"??_7type_info@@6B@", b"??_7exception@std@@6B@", b"??_7bad_cast@std@@6B@", b"??_7bad_typeid@std@@6B@", b"??_7__non_rtti_object@std@@6B@", b"??_7bad_alloc@std@@6B@"];
-const DELETERS: [&[u8]; 6] = [b"??_Gtype_info@@UEAAPEAXI@Z", b"??_Gexception@std@@UEAAPEAXI@Z", b"??_Gbad_cast@std@@UEAAPEAXI@Z", b"??_Gbad_typeid@std@@UEAAPEAXI@Z", b"??_G__non_rtti_object@std@@UEAAPEAXI@Z", b"??_Gbad_alloc@std@@UEAAPEAXI@Z"];
-const COPIES: [&[u8]; 6] = [b"", b"??0exception@std@@QEAA@AEBV01@@Z", b"??0bad_cast@std@@QEAA@AEBV01@@Z", b"??0bad_typeid@std@@QEAA@AEBV01@@Z", b"??0__non_rtti_object@std@@QEAA@AEBV01@@Z", b"??0bad_alloc@std@@QEAA@AEBV01@@Z"];
+const NAMES: [&[u8]; 11] = [b".?AVtype_info@@", b".?AVexception@std@@", b".?AVbad_cast@std@@", b".?AVbad_typeid@std@@", b".?AV__non_rtti_object@std@@", b".?AVbad_alloc@std@@", b".?AVexception@@", b".?AVbad_cast@@", b".?AVbad_typeid@@", b".?AV__non_rtti_object@@", b".?AVlogic_error@@"];
+const TABLES: [&[u8]; 11] = [b"??_7type_info@@6B@", b"??_7exception@std@@6B@", b"??_7bad_cast@std@@6B@", b"??_7bad_typeid@std@@6B@", b"??_7__non_rtti_object@std@@6B@", b"??_7bad_alloc@std@@6B@", b"??_7exception@@6B@", b"??_7bad_cast@@6B@", b"??_7bad_typeid@@6B@", b"??_7__non_rtti_object@@6B@", b"??_7logic_error@@6B@"];
+const DELETERS: [&[u8]; 11] = [b"??_Gtype_info@@UEAAPEAXI@Z", b"??_Gexception@std@@UEAAPEAXI@Z", b"??_Gbad_cast@std@@UEAAPEAXI@Z", b"??_Gbad_typeid@std@@UEAAPEAXI@Z", b"??_G__non_rtti_object@std@@UEAAPEAXI@Z", b"??_Gbad_alloc@std@@UEAAPEAXI@Z", b"??_Gexception@@UEAAPEAXI@Z", b"??_Gbad_cast@@UEAAPEAXI@Z", b"??_Gbad_typeid@@UEAAPEAXI@Z", b"??_G__non_rtti_object@@UEAAPEAXI@Z", b"??_Glogic_error@@UEAAPEAXI@Z"];
+const COPIES: [&[u8]; 11] = [b"", b"??0exception@std@@QEAA@AEBV01@@Z", b"??0bad_cast@std@@QEAA@AEBV01@@Z", b"??0bad_typeid@std@@QEAA@AEBV01@@Z", b"??0__non_rtti_object@std@@QEAA@AEBV01@@Z", b"??0bad_alloc@std@@QEAA@AEBV01@@Z", b"??0exception@@QEAA@AEBV0@@Z", b"??0bad_cast@@QEAA@AEBV0@@Z", b"??0bad_typeid@@QEAA@AEBV0@@Z", b"??0__non_rtti_object@@QEAA@AEBV0@@Z", b"??0logic_error@@QEAA@AEBV0@@Z"];
 /// The same for 32-bit programs.
-const NARROW_DELETERS: [&[u8]; 6] = [b"??_Gtype_info@@UAEPAXI@Z", b"??_Gexception@std@@UAEPAXI@Z", b"??_Gbad_cast@std@@UAEPAXI@Z", b"??_Gbad_typeid@std@@UAEPAXI@Z", b"??_G__non_rtti_object@std@@UAEPAXI@Z", b"??_Gbad_alloc@std@@UAEPAXI@Z"];
-const NARROW_COPIES: [&[u8]; 6] = [b"", b"??0exception@std@@QAE@ABV01@@Z", b"??0bad_cast@std@@QAE@ABV01@@Z", b"??0bad_typeid@std@@QAE@ABV01@@Z", b"??0__non_rtti_object@std@@QAE@ABV01@@Z", b"??0bad_alloc@std@@QAE@ABV01@@Z"];
-/// Each class's direct base: none for 9.
-const PARENTS: [u64; 6] = [9, 9, EXCEPTION, EXCEPTION, BAD_TYPEID, EXCEPTION];
+const NARROW_DELETERS: [&[u8]; 11] = [b"??_Gtype_info@@UAEPAXI@Z", b"??_Gexception@std@@UAEPAXI@Z", b"??_Gbad_cast@std@@UAEPAXI@Z", b"??_Gbad_typeid@std@@UAEPAXI@Z", b"??_G__non_rtti_object@std@@UAEPAXI@Z", b"??_Gbad_alloc@std@@UAEPAXI@Z", b"??_Gexception@@UAEPAXI@Z", b"??_Gbad_cast@@UAEPAXI@Z", b"??_Gbad_typeid@@UAEPAXI@Z", b"??_G__non_rtti_object@@UAEPAXI@Z", b"??_Glogic_error@@UAEPAXI@Z"];
+const NARROW_COPIES: [&[u8]; 11] = [b"", b"??0exception@std@@QAE@ABV01@@Z", b"??0bad_cast@std@@QAE@ABV01@@Z", b"??0bad_typeid@std@@QAE@ABV01@@Z", b"??0__non_rtti_object@std@@QAE@ABV01@@Z", b"??0bad_alloc@std@@QAE@ABV01@@Z", b"??0exception@@QAE@ABV0@@Z", b"??0bad_cast@@QAE@ABV0@@Z", b"??0bad_typeid@@QAE@ABV0@@Z", b"??0__non_rtti_object@@QAE@ABV0@@Z", b"??0logic_error@@QAE@ABV0@@Z"];
+/// Each class's direct base, or NO_BASE.
+const NO_BASE: u64 = 99;
+const PARENTS: [u64; 11] = [NO_BASE, NO_BASE, EXCEPTION, EXCEPTION, BAD_TYPEID, EXCEPTION, NO_BASE, OLD_EXCEPTION, OLD_EXCEPTION, OLD_BAD_TYPEID, OLD_EXCEPTION];
 /// The size of an exception: its vftable, the text and whether the object owns it.
 fn size<S: Sys>(s: &S) -> u64 { 3 * crt::word(s) }
 
 /// The DLLs that have the block, the newest first.
 const RUNTIMES: [&[u8]; 7] = [b"vcruntime140.dll", b"msvcr120.dll", b"msvcr110.dll", b"msvcr100.dll", b"msvcr90.dll", b"msvcr80.dll", b"msvcrt.dll"];
 
-fn depth(k: u64) -> u64 { let mut n = 0u64; let mut c = k; while PARENTS[c as usize] != 9 { c = PARENTS[c as usize]; n += 1; } n }
+fn depth(k: u64) -> u64 { let mut n = 0u64; let mut c = k; while PARENTS[c as usize] != NO_BASE { c = PARENTS[c as usize]; n += 1; } n }
 fn rva(at: u64, base: u64) -> u64 { (at - base) & 0xFFFFFFFF }
 
 /// Fills a runtime's block and vftables as it starts; any other module has no block and is left as it is.
 pub fn prepare<S: Sys>(s: &S, m: u64) {
-    let block = crate::module::own(s, m, b"MastCxxTypes");
+    fill(s, m, b"MastCxxTypes", 0, CLASSES);
+    fill(s, m, b"MastCxxOldTypes", CLASSES, ALL_CLASSES);
+}
+/// The block with the classes from `first` to `end`.
+fn fill<S: Sys>(s: &S, m: u64, block: &[u8], first: u64, end: u64) {
+    let block = crate::module::own(s, m, block);
     if block == 0 { return; }
+    // As if the classes before the first were there too, so that a class is at its number.
+    let block = block - PART * first;
     let small = s.narrow();
     let word = crt::word(s);
     let base = if small { 0 } else { peek(m + crate::module::BASE) };
     let drop = crate::module::own(s, m, b"MastCxxDropThrown");
-    let what: &[u8] = if small { b"?what@exception@std@@UBEPBDXZ" } else { b"?what@exception@std@@UEBAPEBDXZ" };
+    let what: &[u8] = match (small, first == 0) { (true, true) => b"?what@exception@std@@UBEPBDXZ", (false, true) => b"?what@exception@std@@UEBAPEBDXZ", (true, false) => b"?what@exception@@UBEPBDXZ", (false, false) => b"?what@exception@@UEBAPEBDXZ" };
     let what = crate::module::own(s, m, what);
-    let mut k = 0u64;
-    while k < CLASSES {
+    let mut k = first;
+    while k < end {
         let r = block + PART * k;
         let name = NAMES[k as usize];
         crt::poke_word(s, r + P_TYPE, crate::module::own(s, m, TABLES[TYPE_INFO as usize]));
@@ -91,7 +107,7 @@ pub fn prepare<S: Sys>(s: &S, m: u64) {
             poke32(r + P_BASES + 4 * j, rva(block + PART * c + P_BASE, base));
             poke32(r + P_CATCHABLES + 4 + 4 * j, rva(block + PART * c + P_CATCHABLE, base));
             j += 1;
-            if PARENTS[c as usize] == 9 { break; }
+            if PARENTS[c as usize] == NO_BASE { break; }
             c = PARENTS[c as usize];
         }
         poke32(r + P_BASES + 4 * j, 0);
@@ -128,7 +144,15 @@ fn runtime<S: Sys>(s: &S) -> u64 {
     }
     0
 }
-fn table<S: Sys>(s: &S, k: u64) -> u64 { let m = runtime(s); if m == 0 { 0 } else { crate::module::own(s, m, TABLES[k as usize]) } }
+fn table<S: Sys>(s: &S, k: u64) -> u64 {
+    if k >= CLASSES {
+        // A program that has only a later runtime gets the class of `std`.
+        let at = match crate::module::loaded(s, crate::own::ascii(s, b"msvcrt.dll")) { Some(m) => crate::module::own(s, m, TABLES[k as usize]), None => 0 };
+        return if at != 0 { at } else if k == OLD_LOGIC_ERROR { table(s, EXCEPTION) } else { table(s, k - CLASSES + EXCEPTION) };
+    }
+    let m = runtime(s);
+    if m == 0 { 0 } else { crate::module::own(s, m, TABLES[k as usize]) }
+}
 
 /// Throws a new exception of class k with this text, as `throw k(text)` would.
 fn throw<S: Sys>(s: &S, k: u64, text: &[u8]) -> Answer {
@@ -262,6 +286,23 @@ pub fn bad_alloc_new<S: Sys>(s: &S, this: u64) -> Answer { made_default(s, this,
 pub fn bad_alloc_from<S: Sys>(s: &S, this: u64, text: u64) -> Answer { made(s, this, BAD_ALLOC, text, false) }
 pub fn bad_alloc_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { copy_of(s, this, other, BAD_ALLOC) }
 pub fn bad_alloc_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer { delete(s, this, flags, size(s), true) }
+
+// The classes outside `std`.
+pub fn old_exception_new<S: Sys>(s: &S, this: u64) -> Answer { begin(s, this, OLD_EXCEPTION)?; Ok(this) }
+pub fn old_exception_from<S: Sys>(s: &S, this: u64, text: u64) -> Answer { let t = s.rp(text)?; made(s, this, OLD_EXCEPTION, t, true) }
+pub fn old_exception_kept<S: Sys>(s: &S, this: u64, text: u64, _kept: u64) -> Answer { let t = s.rp(text)?; made(s, this, OLD_EXCEPTION, t, false) }
+pub fn old_exception_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { copy_of(s, this, other, OLD_EXCEPTION) }
+pub fn old_bad_cast_from<S: Sys>(s: &S, this: u64, text: u64) -> Answer { made(s, this, OLD_BAD_CAST, text, true) }
+pub fn old_bad_cast_from_ref<S: Sys>(s: &S, this: u64, text: u64) -> Answer { let t = s.rp(text)?; made(s, this, OLD_BAD_CAST, t, true) }
+pub fn old_bad_cast_new<S: Sys>(s: &S, this: u64) -> Answer { made_default(s, this, OLD_BAD_CAST, b"bad cast") }
+pub fn old_bad_cast_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { copy_of(s, this, other, OLD_BAD_CAST) }
+pub fn old_bad_typeid_from<S: Sys>(s: &S, this: u64, text: u64) -> Answer { made(s, this, OLD_BAD_TYPEID, text, true) }
+pub fn old_bad_typeid_new<S: Sys>(s: &S, this: u64) -> Answer { made_default(s, this, OLD_BAD_TYPEID, b"bad typeid") }
+pub fn old_bad_typeid_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { copy_of(s, this, other, OLD_BAD_TYPEID) }
+pub fn old_non_rtti_from<S: Sys>(s: &S, this: u64, text: u64) -> Answer { made(s, this, OLD_NON_RTTI, text, true) }
+pub fn old_non_rtti_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { copy_of(s, this, other, OLD_NON_RTTI) }
+pub fn old_logic_error_from<S: Sys>(s: &S, this: u64, text: u64) -> Answer { let t = s.rp(text)?; made(s, this, OLD_LOGIC_ERROR, t, true) }
+pub fn old_logic_error_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { copy_of(s, this, other, OLD_LOGIC_ERROR) }
 
 // type_info: { vftable, the name made from it, the compiler's name }.
 pub fn type_info_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer { delete(s, this, flags, 0, false) }

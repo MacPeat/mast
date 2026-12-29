@@ -8,6 +8,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 
 | Function | DLLs | Status | Code | Written from | Conformance tests | Review | Scan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `I10_OUTPUT` | msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | stub | `runtime/src/oldest.rt` | no page of its own | – | Waits | Waits |
 | `I_RpcAllocate` | rpcrt4.dll | implemented | `runtime/src/rpc.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-i_rpcallocate) | – | Waits | Waits |
 | `I_RpcBindingInqTransportType` | rpcrt4.dll | implemented | `runtime/src/rpc.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-i_rpcbindinginqtransporttype) | – | Waits | Waits |
 | `I_RpcExceptionFilter` | rpcrt4.dll | implemented | `runtime/src/rpc.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-i_rpcexceptionfilter) | – | Waits | Waits |
