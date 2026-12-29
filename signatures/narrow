@@ -2363,3 +2363,24 @@ ImageGetDigestStream bool(handle,u32,cb:bool(ptr,ptr,u32),ptr)
 MapAndLoad = shared
 UnMapAndLoad = shared
 ImageUnload = shared
+
+dll dhcpcsvc6.dll
+Dhcpv6RequestParams u32(bool,ptr,wstr,ptr,by:DHCPCAPI_PARAMS_ARRAY,ptr,ptr)
+
+dll rtutils.dll
+cdecl TracePrintfW TracePrintfA TracePrintfExW TracePrintfExA RouterLogEventExW RouterLogEventExA
+
+dll snmpapi.dll
+cdecl SnmpUtilDbgPrint
+
+# Nothing is read of the parameters but their version, and no handle is written.
+dll virtdisk.dll
+OpenVirtualDisk = shared
+CreateVirtualDisk = shared
+QueryChangesVirtualDisk u32(handle,wstr,u64,u64,u32,ptr,ptr,ptr)
+
+dll wofutil.dll
+WofWimEnumFiles i32(wstr,i64,ptr,ptr)
+WofWimSuspendEntry i32(wstr,i64)
+WofWimRemoveEntry i32(wstr,i64)
+WofWimUpdateEntry i32(wstr,i64,wstr)

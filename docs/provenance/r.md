@@ -25,6 +25,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `RasGetConnectStatusW` | rasapi32.dll | implemented | `runtime/src/ras.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ras/nf-ras-rasgetconnectstatusw) | – | Waits | Waits |
 | `RasHangUpA` | rasapi32.dll | implemented | `runtime/src/ras.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ras/nf-ras-rashangupa) | – | Waits | Waits |
 | `RasHangUpW` | rasapi32.dll | implemented | `runtime/src/ras.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ras/nf-ras-rashangupw) | – | Waits | Waits |
+| `RawSCSIVirtualDisk` | virtdisk.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/virtdisk/nf-virtdisk-rawscsivirtualdisk) | – | Waits | Waits |
 | `ReadCabinetState` | shell32.dll | stub | `runtime/src/shell_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-readcabinetstate) | – | Waits | Waits |
 | `ReadClassStg` | ole32.dll | implemented | `runtime/src/oleapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-readclassstg) | – | Waits | Waits |
 | `ReadClassStm` | ole32.dll | implemented | `runtime/src/oleapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-readclassstm) | – | Waits | Waits |
@@ -262,6 +263,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ResetWriteWatch` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/k_memory.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-resetwritewatch) | – | Waits | Waits |
 | `ResizePalette` | gdi32.dll | implemented | `runtime/src/glyphs.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-resizepalette) | – | Waits | Waits |
 | `ResizePseudoConsole` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/pseudo.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/console/console-functions) | – | Waits | Waits |
+| `ResizeVirtualDisk` | virtdisk.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/virtdisk/nf-virtdisk-resizevirtualdisk) | – | Waits | Waits |
 | `ResolveDelayLoadedAPI` | kernelbase.dll, kernel32.dll | partial | `runtime/src/k_spaces.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/devnotes/resolvedelayloadedapi) | – | Waits | Waits |
 | `ResolveDelayLoadsFromDll` | kernelbase.dll, kernel32.dll | partial | `runtime/src/k_spaces.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/devnotes/resolvedelayloadsfromdll) | – | Waits | Waits |
 | `ResolveIpNetEntry2` | iphlpapi.dll | stub | `runtime/src/net_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-resolveipnetentry2) | – | Waits | Waits |
@@ -325,6 +327,23 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `RoundRect` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-roundrect) | – | Waits | Waits |
 | `RoUninitialize` | combase.dll | implemented | `runtime/src/apartment.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/roapi/nf-roapi-rouninitialize) | – | Waits | Waits |
 | `RoUnregisterForApartmentShutdown` | combase.dll | implemented | `runtime/src/apartment.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/roapi/nf-roapi-rounregisterforapartmentshutdown) | – | Waits | Waits |
+| `RouterAssert` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterGetErrorStringA` | rtutils.dll | implemented | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterGetErrorStringW` | rtutils.dll | implemented | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogDeregisterA` | rtutils.dll | implemented | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogDeregisterW` | rtutils.dll | implemented | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventDataA` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventDataW` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventExA` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventExW` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventStringA` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventStringW` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventValistExA` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventValistExW` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogEventW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogRegisterA` | rtutils.dll | implemented | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `RouterLogRegisterW` | rtutils.dll | implemented | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
 | `RpcAsyncAbortCall` | rpcrt4.dll | partial | `runtime/src/rpc.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-rpcasyncabortcall) | – | Waits | Waits |
 | `RpcAsyncCancelCall` | rpcrt4.dll | partial | `runtime/src/rpc.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-rpcasynccancelcall) | – | Waits | Waits |
 | `RpcAsyncCompleteCall` | rpcrt4.dll | partial | `runtime/src/rpc.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-rpcasynccompletecall) | – | Waits | Waits |

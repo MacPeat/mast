@@ -26,34 +26,34 @@ The functions by their first letter. `Other` has the names that begin with a sig
 
 | Functions | All | Conformant | Implemented | Partial | Stub | With conformance tests |
 | --- | --: | --: | --: | --: | --: | --: |
-| [**A**](docs/provenance/a.md) | 261 | 0 | 91 | 45 | 125 | 16 |
-| [**B**](docs/provenance/b.md) | 140 | 0 | 69 | 31 | 40 | 3 |
-| [**C**](docs/provenance/c.md) | 953 | 0 | 623 | 201 | 129 | 47 |
-| [**D**](docs/provenance/d.md) | 514 | 0 | 291 | 100 | 123 | 5 |
-| [**E**](docs/provenance/e.md) | 247 | 0 | 181 | 42 | 24 | 11 |
-| [**F**](docs/provenance/f.md) | 240 | 0 | 137 | 42 | 61 | 48 |
-| [**G**](docs/provenance/g.md) | 1,004 | 0 | 729 | 141 | 134 | 77 |
+| [**A**](docs/provenance/a.md) | 271 | 0 | 95 | 48 | 128 | 16 |
+| [**B**](docs/provenance/b.md) | 141 | 0 | 69 | 31 | 41 | 3 |
+| [**C**](docs/provenance/c.md) | 962 | 0 | 623 | 208 | 131 | 47 |
+| [**D**](docs/provenance/d.md) | 537 | 0 | 296 | 107 | 134 | 5 |
+| [**E**](docs/provenance/e.md) | 249 | 0 | 181 | 42 | 26 | 11 |
+| [**F**](docs/provenance/f.md) | 269 | 0 | 142 | 43 | 84 | 48 |
+| [**G**](docs/provenance/g.md) | 1,010 | 0 | 730 | 141 | 139 | 77 |
 | [**H**](docs/provenance/h.md) | 35 | 2 | 12 | 12 | 9 | 7 |
 | [**I**](docs/provenance/i.md) | 466 | 2 | 311 | 57 | 96 | 29 |
 | [**J**](docs/provenance/j.md) | 12 | 0 | 3 | 4 | 5 | 0 |
-| [**K**](docs/provenance/k.md) | 33 | 0 | 15 | 11 | 7 | 0 |
-| [**L**](docs/provenance/l.md) | 415 | 0 | 106 | 61 | 248 | 27 |
-| [**M**](docs/provenance/m.md) | 2,023 | 0 | 1,632 | 326 | 65 | 18 |
-| [**N**](docs/provenance/n.md) | 380 | 2 | 150 | 78 | 150 | 16 |
-| [**O**](docs/provenance/o.md) | 178 | 0 | 117 | 36 | 25 | 3 |
+| [**K**](docs/provenance/k.md) | 41 | 0 | 15 | 11 | 15 | 0 |
+| [**L**](docs/provenance/l.md) | 419 | 0 | 106 | 61 | 252 | 27 |
+| [**M**](docs/provenance/m.md) | 2,085 | 0 | 1,691 | 326 | 68 | 18 |
+| [**N**](docs/provenance/n.md) | 393 | 2 | 151 | 78 | 162 | 16 |
+| [**O**](docs/provenance/o.md) | 179 | 0 | 117 | 37 | 25 | 3 |
 | [**P**](docs/provenance/p.md) | 567 | 0 | 316 | 67 | 184 | 4 |
-| [**Q**](docs/provenance/q.md) | 64 | 0 | 34 | 13 | 17 | 3 |
-| [**R**](docs/provenance/r.md) | 606 | 0 | 444 | 105 | 57 | 54 |
-| [**S**](docs/provenance/s.md) | 1,305 | 0 | 722 | 224 | 359 | 57 |
-| [**T**](docs/provenance/t.md) | 112 | 0 | 78 | 15 | 19 | 15 |
-| [**U**](docs/provenance/u.md) | 127 | 0 | 92 | 17 | 18 | 2 |
+| [**Q**](docs/provenance/q.md) | 65 | 0 | 34 | 13 | 18 | 3 |
+| [**R**](docs/provenance/r.md) | 625 | 0 | 450 | 107 | 68 | 54 |
+| [**S**](docs/provenance/s.md) | 1,334 | 0 | 742 | 230 | 362 | 57 |
+| [**T**](docs/provenance/t.md) | 131 | 0 | 78 | 33 | 20 | 15 |
+| [**U**](docs/provenance/u.md) | 130 | 0 | 92 | 19 | 19 | 2 |
 | [**V**](docs/provenance/v.md) | 409 | 0 | 370 | 37 | 2 | 6 |
-| [**W**](docs/provenance/w.md) | 464 | 7 | 205 | 58 | 194 | 29 |
+| [**W**](docs/provenance/w.md) | 475 | 7 | 207 | 58 | 203 | 29 |
 | [**X**](docs/provenance/x.md) | 1 | 0 | 0 | 1 | 0 | 0 |
 | [**Y**](docs/provenance/y.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Z**](docs/provenance/z.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Other**](docs/provenance/other.md) | 853 | 1 | 502 | 350 | 0 | 103 |
-| **All** | **11,411** | **14** | **7,232** | **2,074** | **2,091** | **580** |
+| **All** | **11,661** | **14** | **7,335** | **2,121** | **2,191** | **580** |
 
 <!-- rows end -->
 

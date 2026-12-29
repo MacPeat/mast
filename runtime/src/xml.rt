@@ -566,6 +566,16 @@ const ENCODINGS: [(&[u8], u64); 58] = [
     (b"iso-8859-3", 0), (b"iso-8859-4", 0), (b"iso-8859-6", 0), (b"iso-8859-8", 0), (b"iso-8859-8-i", 0), (b"iso-8859-13", 0), (b"johab", 0),
     (b"euc-kr", 0), (b"ks_c_5601-1987", 0), (b"euc-jp", 0), (b"iso-2022-jp", 0),
 ];
+/// The code page of an encoding's name, or 0. Those of 16 bits are the caller's.
+pub fn page_of(name: Wide) -> u64 {
+    for k in 0..ENCODINGS.len() { if name.is(ENCODINGS[k].0) { return ENCODINGS[k].1; } }
+    0
+}
+/// The other way around: the first name that it has here.
+pub fn name_of_page(page: u64) -> &'static [u8] {
+    for k in 0..ENCODINGS.len() { if ENCODINGS[k].1 == page { return ENCODINGS[k].0; } }
+    b"UTF-8"
+}
 /// The text of a file's bytes: UTF-16 with its mark, else as the declaration says, which is UTF-8 without one. None if it names
 /// an encoding that isn't there.
 /// Partial: what isn't ASCII in the encodings that Mast doesn't convert is lost.

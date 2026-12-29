@@ -1,0 +1,29 @@
+# coml2.dll: structured storage, which ole32.dll has from here on Windows. In Mast it is the other way around.
+dll coml2.dll 0x195C00000
+
+StgCreateDocfile = ole32.StgCreateDocfile
+StgCreateDocfileOnILockBytes = ole32.StgCreateDocfileOnILockBytes
+StgCreatePropSetStg = ole32.StgCreatePropSetStg
+StgCreatePropStg = ole32.StgCreatePropStg
+StgCreateStorageEx = ole32.StgCreateStorageEx
+StgIsStorageFile = ole32.StgIsStorageFile
+StgIsStorageILockBytes = ole32.StgIsStorageILockBytes
+StgOpenPropStg = ole32.StgOpenPropStg
+StgOpenStorage = ole32.StgOpenStorage
+StgOpenStorageEx = ole32.StgOpenStorageEx
+StgOpenStorageOnHandle = ole32.StgOpenStorageOnHandle
+StgOpenStorageOnILockBytes = ole32.StgOpenStorageOnILockBytes
+StgSetTimes = ole32.StgSetTimes
+StgGetIFillLockBytesOnFile = ole32.StgGetIFillLockBytesOnFile
+StgGetIFillLockBytesOnILockBytes = ole32.StgGetIFillLockBytesOnILockBytes
+StgOpenAsyncDocfileOnIFillLockBytes = ole32.StgOpenAsyncDocfileOnIFillLockBytes
+StgConvertVariantToProperty = ole32.StgConvertVariantToProperty
+StgPropertyLengthAsVariant = ole32.StgPropertyLengthAsVariant
+CreateILockBytesOnHGlobal = ole32.CreateILockBytesOnHGlobal
+GetHGlobalFromILockBytes = ole32.GetHGlobalFromILockBytes
+FmtIdToPropStgName = ole32.FmtIdToPropStgName
+PropStgNameToFmtId = ole32.PropStgNameToFmtId
+ReadClassStg = ole32.ReadClassStg
+ReadClassStm = ole32.ReadClassStm
+WriteClassStg = ole32.WriteClassStg
+WriteClassStm = ole32.WriteClassStm

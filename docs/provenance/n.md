@@ -266,6 +266,19 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `NotifyUILanguageChange` | kernelbase.dll, kernel32.dll | partial | `runtime/src/k_formats.rt` | no page of its own | – | Waits | Waits |
 | `NotifyUnicastIpAddressChange` | iphlpapi.dll | implemented | `runtime/src/iphlpapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-notifyunicastipaddresschange) | – | Waits | Waits |
 | `NotifyWinEvent` | user32.dll | implemented | `runtime/src/winevents.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-notifywinevent) | – | Waits | Waits |
+| `NPAddConnection` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npaddconnection) | – | Waits | Waits |
+| `NPAddConnection3` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npaddconnection3) | – | Waits | Waits |
+| `NPCancelConnection` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npcancelconnection) | – | Waits | Waits |
+| `NPCloseEnum` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npcloseenum) | – | Waits | Waits |
+| `NPEnumResource` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npenumresource) | – | Waits | Waits |
+| `NPFormatNetworkName` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npformatnetworkname) | – | Waits | Waits |
+| `NPGetCaps` | davclnt.dll | implemented | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npgetcaps) | – | Waits | Waits |
+| `NPGetConnection` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npgetconnection) | – | Waits | Waits |
+| `NPGetResourceInformation` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npgetresourceinformation) | – | Waits | Waits |
+| `NPGetResourceParent` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npgetresourceparent) | – | Waits | Waits |
+| `NPGetUniversalName` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npgetuniversalname) | – | Waits | Waits |
+| `NPGetUser` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npgetuser) | – | Waits | Waits |
+| `NPOpenEnum` | davclnt.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/npapi/nf-npapi-npopenenum) | – | Waits | Waits |
 | `NtAdjustPrivilegesToken` | ntdll.dll, ntdll.dll | implemented | `runtime/src/token.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntadjustprivilegestoken) | – | Waits | Waits |
 | `NtAlertThreadByThreadId` | ntdll.dll, ntdll.dll | implemented | `runtime/src/thread_api.rt` | no page of its own | – | Waits | Waits |
 | `NtAllocateVirtualMemory` | ntdll.dll, ntdll.dll | implemented | `runtime/src/nt.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntallocatevirtualmemory) | 3 fields | Waits | Waits |

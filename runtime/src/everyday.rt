@@ -1,0 +1,271 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! Small DLLs that programs name among what they need and rarely call: newdev's installation of drivers, amsi, dhcpcsvc6, fltlib, virtdisk,
+//! wofutil, rtutils and davclnt. Each says what is so here: there is no driver of Windows's to install or to ask, no scanner against
+//! malware, no virtual disk and no file on a WebDAV server. The functions that need such a thing first fail in the signatures already.
+
+use crate::effects::*;
+use crate::k_base::{fail, narrow_in};
+use crate::k_memory::free_guest;
+use crate::own::Wide;
+use crate::process::guest_keep;
+use crate::state::*;
+
+const ERROR_FILE_NOT_FOUND: u64 = 2;
+const ERROR_NOT_SUPPORTED: u64 = 50;
+const ERROR_INVALID_PARAMETER: u64 = 87;
+const ERROR_INSUFFICIENT_BUFFER: u64 = 122;
+const ERROR_INVALID_NAME: u64 = 123;
+const ERROR_INVALID_FLAGS: u64 = 1004;
+const ERROR_NO_SUCH_DEVINST: u64 = 0xE000020B;
+const ERROR_IN_WOW64: u64 = 0xE0000235;
+const E_INVALIDARG: u64 = 0x80070057;
+const E_OUTOFMEMORY: u64 = 0x8007000E;
+const NO_HANDLE: u64 = 0xFFFFFFFFFFFFFFFF;
+
+fn there<S: Sys>(s: &S, w: Wide) -> Result<bool, Fault> { Ok(crate::k_files::get_attributes(s, w)? & 0xFFFFFFFF != 0xFFFFFFFF) }
+
+// newdev. A .inf file is looked for, as Windows does first, but Mast has no use for a driver that is made for Windows's kernel.
+
+/// UpdateDriverForPlugAndPlayDevices: a device with such an identifier isn't there.
+fn update<S: Sys>(s: &S, id: u64, inf: u64, flags: u64, reboot: u64, narrow: bool) -> Answer {
+    if s.narrow() { return fail(s, ERROR_IN_WOW64); }
+    if id == 0 || inf == 0 { return fail(s, ERROR_INVALID_PARAMETER); }
+    if flags & 0xFFFFFFF8 != 0 { return fail(s, ERROR_INVALID_FLAGS); }
+    s.want32(reboot, 0)?;
+    let w = if narrow { narrow_in(s, inf)? } else { s.wide(inf)? };
+    if !there(s, w)? { return fail(s, ERROR_FILE_NOT_FOUND); }
+    fail(s, ERROR_NO_SUCH_DEVINST)
+}
+pub fn UpdateDriverForPlugAndPlayDevicesW<S: Sys>(s: &S, _window: u64, id: u64, inf: u64, flags: u64, reboot: u64) -> Answer { update(s, id, inf, flags, reboot, false) }
+pub fn UpdateDriverForPlugAndPlayDevicesA<S: Sys>(s: &S, _window: u64, id: u64, inf: u64, flags: u64, reboot: u64) -> Answer { update(s, id, inf, flags, reboot, true) }
+/// DiInstallDriver and DiUninstallDriver, with the flags that each knows.
+fn driver<S: Sys>(s: &S, inf: u64, flags: u64, known: u64, reboot: u64, narrow: bool) -> Answer {
+    if s.narrow() { return fail(s, ERROR_IN_WOW64); }
+    if inf == 0 { return fail(s, ERROR_INVALID_PARAMETER); }
+    if flags & 0xFFFFFFFF & !known != 0 { return fail(s, ERROR_INVALID_FLAGS); }
+    s.want32(reboot, 0)?;
+    let w = if narrow { narrow_in(s, inf)? } else { s.wide(inf)? };
+    if !there(s, w)? { return fail(s, ERROR_FILE_NOT_FOUND); }
+    fail(s, ERROR_NOT_SUPPORTED)
+}
+pub fn DiInstallDriverW<S: Sys>(s: &S, _window: u64, inf: u64, flags: u64, reboot: u64) -> Answer { driver(s, inf, flags, 0x6A, reboot, false) }
+pub fn DiInstallDriverA<S: Sys>(s: &S, _window: u64, inf: u64, flags: u64, reboot: u64) -> Answer { driver(s, inf, flags, 0x6A, reboot, true) }
+pub fn DiUninstallDriverW<S: Sys>(s: &S, _window: u64, inf: u64, flags: u64, reboot: u64) -> Answer { driver(s, inf, flags, 3, reboot, false) }
+pub fn DiUninstallDriverA<S: Sys>(s: &S, _window: u64, inf: u64, flags: u64, reboot: u64) -> Answer { driver(s, inf, flags, 3, reboot, true) }
+
+// amsi. No product against malware is registered, so nothing is found and nothing is said to be clean either.
+
+const AMSI_NOT_DETECTED: u64 = 1;
+/// AmsiInitialize: a context, which counts the sessions.
+pub fn AmsiInitialize<S: Sys>(s: &S, name: u64, to: u64) -> Answer {
+    if name == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    let at = guest_keep(s, 16);
+    s.wp(to, at)?;
+    if at == 0 { return Ok(E_OUTOFMEMORY); }
+    s.w64(at, 0)?;
+    Ok(0)
+}
+pub fn AmsiUninitialize<S: Sys>(s: &S, context: u64) -> Answer { free_guest(s, context); Ok(0) }
+pub fn AmsiOpenSession<S: Sys>(s: &S, context: u64, to: u64) -> Answer {
+    if context == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    let n = s.r32(context)? + 1;
+    s.w32(context, n)?;
+    s.wp(to, n)?;
+    Ok(0)
+}
+pub fn AmsiCloseSession<S: Sys>(_s: &S, _context: u64, _session: u64) -> Answer { Ok(0) }
+pub fn AmsiScanBuffer<S: Sys>(s: &S, context: u64, buffer: u64, size: u64, _name: u64, _session: u64, to: u64) -> Answer {
+    if context == 0 || buffer == 0 || size & 0xFFFFFFFF == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    s.w32(to, AMSI_NOT_DETECTED)?;
+    Ok(0)
+}
+pub fn AmsiScanString<S: Sys>(s: &S, context: u64, text: u64, _name: u64, _session: u64, to: u64) -> Answer {
+    if context == 0 || text == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    s.w32(to, AMSI_NOT_DETECTED)?;
+    Ok(0)
+}
+pub fn AmsiNotifyOperation<S: Sys>(s: &S, context: u64, buffer: u64, size: u64, name: u64, to: u64) -> Answer { AmsiScanBuffer(s, context, buffer, size, name, 0, to) }
+
+// dhcpcsvc6. As with dhcpcsvc, the Mac's client doesn't tell its options.
+
+pub fn Dhcpv6CApiInitialize<S: Sys>(s: &S, version: u64) -> Answer { s.want32(version, 1)?; Ok(0) }
+pub fn Dhcpv6CApiCleanup<S: Sys>(_s: &S) -> Answer { Ok(0) }
+pub fn Dhcpv6RequestParams<S: Sys>(s: &S, _again: u64, reserved: u64, adapter: u64, _class: u64, _asked: u64, _to: u64, size: u64) -> Answer {
+    if reserved != 0 || adapter == 0 || size == 0 { return Ok(ERROR_INVALID_PARAMETER); }
+    let w = s.wide(adapter)?;
+    Ok(if w.count != 38 || w.get(0) != 123 || w.get(37) != 125 { ERROR_INVALID_NAME } else { ERROR_FILE_NOT_FOUND })
+}
+
+// fltlib. There is no filter manager and so no minifilter, no volume that it knows and no port of one.
+
+/// What the functions that begin a search give when there is nothing.
+fn nothing<S: Sys>(s: &S, count: u64, to: u64) -> Answer {
+    if count == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    s.w32(count, 0)?;
+    s.wp(to, NO_HANDLE)?;
+    Ok(0x80070103)
+}
+pub fn FilterFindFirst<S: Sys>(s: &S, _class: u64, _buffer: u64, _size: u64, count: u64, to: u64) -> Answer { nothing(s, count, to) }
+pub fn FilterVolumeFindFirst<S: Sys>(s: &S, _class: u64, _buffer: u64, _size: u64, count: u64, to: u64) -> Answer { nothing(s, count, to) }
+pub fn FilterInstanceFindFirst<S: Sys>(s: &S, name: u64, _class: u64, _buffer: u64, _size: u64, count: u64, to: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    nothing(s, count, to)?;
+    // ERROR_FLT_FILTER_NOT_FOUND.
+    Ok(0x801F0013)
+}
+pub fn FilterVolumeInstanceFindFirst<S: Sys>(s: &S, name: u64, _class: u64, _buffer: u64, _size: u64, count: u64, to: u64) -> Answer { if name == 0 { return Ok(E_INVALIDARG); } nothing(s, count, to) }
+pub fn FilterConnectCommunicationPort<S: Sys>(s: &S, name: u64, _options: u64, _context: u64, _size: u64, _security: u64, to: u64) -> Answer {
+    if name == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    s.wp(to, NO_HANDLE)?;
+    Ok(0x80070002)
+}
+/// FilterGetDosName: the letter of a volume by its device's or its own name.
+pub fn FilterGetDosName<S: Sys>(s: &S, name: u64, to: u64, room: u64) -> Answer {
+    if name == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    let w = s.wide(name)?;
+    let w = if w.count != 0 && w.get(w.count - 1) == 92 { w.first(w.count - 1) } else { w };
+    let g = guest_keep(s, 1024);
+    if g == 0 { return Ok(E_OUTOFMEMORY); }
+    let mut letter = 0;
+    if w.count == 2 && w.get(1) == 58 { letter = crate::own::lower(w.get(0)) - 32; }
+    else if w.starts(b"\\??\\Volume{") || w.starts(b"\\\\?\\Volume{") {
+        let mut b = crate::own::Buffer::new(s);
+        b.ascii(b"\\\\?\\");
+        b.wide(w.from(4));
+        b.unit(92);
+        let at = b.done();
+        s.give_wide(g, at)?;
+        if crate::system::GetVolumePathNamesForVolumeNameW(s, g, g + 256, 256, g + 1008)? & 0xFFFFFFFF != 0 { letter = s.r16(g + 256)?; }
+    } else {
+        let mut c = 65u64;
+        while c <= 90 && letter == 0 {
+            s.w16(g, c)?;
+            s.w16(g + 2, 58)?;
+            s.w16(g + 4, 0)?;
+            if crate::k_volumes::QueryDosDeviceW(s, g, g + 16, 400)? & 0xFFFFFFFF != 0 && crate::xml::equal(s.wide(g + 16)?, w) { letter = c; }
+            c += 1;
+        }
+    }
+    free_guest(s, g);
+    // ERROR_FLT_VOLUME_NOT_FOUND.
+    if letter == 0 { return Ok(0x801F0014); }
+    if room & 0xFFFFFFFF < 3 { return Ok(0x80070000 | ERROR_INSUFFICIENT_BUFFER); }
+    s.w16(to, letter)?;
+    s.w16(to + 2, 58)?;
+    s.w16(to + 4, 0)?;
+    Ok(0)
+}
+
+// virtdisk. The images of virtual disks have no provider here, and none is attached.
+
+pub fn OpenVirtualDisk<S: Sys>(s: &S, kind: u64, path: u64, access: u64, _flags: u64, parameters: u64, to: u64) -> Answer {
+    if kind == 0 || path == 0 || to == 0 || access & 0xFFFFFFFF & !0x3F0000 != 0 { return Ok(ERROR_INVALID_PARAMETER); }
+    if parameters != 0 { let v = s.r32(parameters)?; if v == 0 || v > 3 { return Ok(ERROR_INVALID_PARAMETER); } }
+    let w = s.wide(path)?;
+    if !there(s, w)? { return Ok(ERROR_FILE_NOT_FOUND); }
+    // ERROR_VIRTDISK_PROVIDER_NOT_FOUND.
+    Ok(0xC03A0014)
+}
+pub fn CreateVirtualDisk<S: Sys>(_s: &S, kind: u64, path: u64, _access: u64, _security: u64, _flags: u64, _more: u64, parameters: u64, _overlapped: u64, to: u64) -> Answer {
+    Ok(if kind == 0 || path == 0 || parameters == 0 || to == 0 { ERROR_INVALID_PARAMETER } else { 0xC03A0014 })
+}
+/// GetAllAttachedVirtualDiskPhysicalPaths: a list of texts with none in it.
+pub fn GetAllAttachedVirtualDiskPhysicalPaths<S: Sys>(s: &S, size: u64, to: u64) -> Answer {
+    if size == 0 { return Ok(ERROR_INVALID_PARAMETER); }
+    let room = s.r32(size)?;
+    s.w32(size, 2)?;
+    if room < 2 || to == 0 { return Ok(ERROR_INSUFFICIENT_BUFFER); }
+    s.w16(to, 0)?;
+    Ok(0)
+}
+
+// wofutil. No file has its data in a .wim or compressed by the overlay's driver.
+
+pub fn WofShouldCompressBinaries<S: Sys>(_s: &S, _volume: u64, _algorithm: u64) -> Answer { Ok(0) }
+pub fn WofIsExternalFile<S: Sys>(s: &S, path: u64, is: u64, provider: u64, _information: u64, size: u64) -> Answer {
+    if path == 0 { return Ok(E_INVALIDARG); }
+    let w = s.wide(path)?;
+    if !there(s, w)? { return Ok(0x80070002); }
+    s.want32(is, 0)?;
+    s.want32(provider, 0)?;
+    s.want32(size, 0)?;
+    Ok(0)
+}
+
+// rtutils: tracing, which is off until the registry says otherwise, and the event log. Microsoft has no pages of it any more; the names and
+// types are from its published metadata.
+
+pub fn TraceRegisterExW<S: Sys>(_s: &S, name: u64, _flags: u64) -> Answer { Ok(if name == 0 { 0xFFFFFFFF } else { 1 }) }
+pub fn TraceRegisterExA<S: Sys>(_s: &S, name: u64, _flags: u64) -> Answer { Ok(if name == 0 { 0xFFFFFFFF } else { 1 }) }
+// Tracing that is off: nobody gets the text.
+pub fn TraceDeregisterW<S: Sys>(_s: &S, _a: u64) -> Answer { Ok(0) }
+pub fn TraceDeregisterExW<S: Sys>(_s: &S, _a: u64, _b: u64) -> Answer { Ok(0) }
+pub fn TracePrintfW<S: Sys>(_s: &S, _a: u64, _b: u64) -> Answer { Ok(0) }
+pub fn TracePrintfExW<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64) -> Answer { Ok(0) }
+pub fn TraceVprintfExW<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64, _d: u64) -> Answer { Ok(0) }
+pub fn TracePutsExW<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64) -> Answer { Ok(0) }
+pub fn TraceDumpExW<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64, _d: u64, _e: u64, _f: u64, _g: u64) -> Answer { Ok(0) }
+/// RouterLogEvent: the event log's data has no number of an error.
+pub fn RouterLogEventW<S: Sys>(s: &S, h: u64, kind: u64, id: u64, count: u64, texts: u64, _error: u64) -> Answer {
+    crate::advapi::ReportEventW(s, h, kind, 0, id, 0, count, 0, texts, 0)?;
+    Ok(0)
+}
+pub fn TraceDeregisterA<S: Sys>(_s: &S, _a: u64) -> Answer { Ok(0) }
+pub fn TraceDeregisterExA<S: Sys>(_s: &S, _a: u64, _b: u64) -> Answer { Ok(0) }
+pub fn TracePrintfA<S: Sys>(_s: &S, _a: u64, _b: u64) -> Answer { Ok(0) }
+pub fn TracePrintfExA<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64) -> Answer { Ok(0) }
+pub fn TraceVprintfExA<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64, _d: u64) -> Answer { Ok(0) }
+pub fn TracePutsExA<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64) -> Answer { Ok(0) }
+pub fn TraceDumpExA<S: Sys>(_s: &S, _a: u64, _b: u64, _c: u64, _d: u64, _e: u64, _f: u64, _g: u64) -> Answer { Ok(0) }
+pub fn RouterLogEventA<S: Sys>(s: &S, h: u64, kind: u64, id: u64, count: u64, texts: u64, _error: u64) -> Answer {
+    crate::advapi::ReportEventA(s, h, kind, 0, id, 0, count, 0, texts, 0)?;
+    Ok(0)
+}
+pub fn MprSetupProtocolFree<S: Sys>(_s: &S, _at: u64) -> Answer { Ok(0) }
+pub fn TraceGetConsoleW<S: Sys>(s: &S, _id: u64, to: u64) -> Answer { if to == 0 { return Ok(ERROR_INVALID_PARAMETER); } s.wp(to, NO_HANDLE)?; Ok(ERROR_INVALID_PARAMETER) }
+pub fn TraceGetConsoleA<S: Sys>(s: &S, id: u64, to: u64) -> Answer { TraceGetConsoleW(s, id, to) }
+pub fn RouterLogRegisterW<S: Sys>(s: &S, source: u64) -> Answer { crate::advapi::RegisterEventSourceW(s, 0, source) }
+pub fn RouterLogRegisterA<S: Sys>(s: &S, source: u64) -> Answer { crate::advapi::RegisterEventSourceA(s, 0, source) }
+pub fn RouterLogDeregisterW<S: Sys>(s: &S, h: u64) -> Answer { crate::advapi::DeregisterEventSource(s, h) }
+pub fn RouterLogDeregisterA<S: Sys>(s: &S, h: u64) -> Answer { crate::advapi::DeregisterEventSource(s, h) }
+/// RouterGetErrorString: the system's message for an error, which LocalFree takes. The answer is an error or 0.
+fn message<S: Sys>(s: &S, code: u64, to: u64, narrow: bool) -> Answer {
+    if to == 0 { return Ok(ERROR_INVALID_PARAMETER); }
+    s.wp(to, 0)?;
+    // FORMAT_MESSAGE_ALLOCATE_BUFFER, _IGNORE_INSERTS and _FROM_SYSTEM. The address has 8 bytes, so it goes through a field.
+    let place = guest_keep(s, 8);
+    if place == 0 { return Ok(8); }
+    s.w64(place, 0)?;
+    let n = if narrow { crate::k_base::FormatMessageA(s, 0x1300, 0, code, 0, place, 0, 0)? } else { crate::k_base::FormatMessageW(s, 0x1300, 0, code, 0, place, 0, 0)? };
+    let at = s.r64(place)?;
+    free_guest(s, place);
+    s.wp(to, at)?;
+    Ok(if n & 0xFFFFFFFF == 0 { 317 } else { 0 })
+}
+pub fn RouterGetErrorStringW<S: Sys>(s: &S, code: u64, to: u64) -> Answer { message(s, code, to, false) }
+pub fn RouterGetErrorStringA<S: Sys>(s: &S, code: u64, to: u64) -> Answer { message(s, code, to, true) }
+pub fn MprSetupProtocolEnum<S: Sys>(s: &S, _transport: u64, to: u64, count: u64) -> Answer {
+    if to == 0 || count == 0 { return Ok(ERROR_INVALID_PARAMETER); }
+    s.wp(to, 0)?;
+    s.w32(count, 0)?;
+    Ok(0)
+}
+
+// davclnt: the network provider of WebDAV, which has no connection.
+
+pub fn DavGetTheLockOwnerOfTheFile<S: Sys>(_s: &S, file: u64, _to: u64, size: u64) -> Answer { Ok(if file == 0 || size == 0 { ERROR_INVALID_PARAMETER } else { ERROR_NOT_SUPPORTED }) }
+/// DavCancelConnectionsToServer: `*` for all, a server or a share on one, or a drive. WN_BAD_NETNAME 67, WN_NOT_CONNECTED 2250.
+pub fn DavCancelConnectionsToServer<S: Sys>(s: &S, name: u64, _force: u64) -> Answer {
+    if name == 0 { return Ok(ERROR_INVALID_PARAMETER); }
+    let w = s.wide(name)?;
+    let drive = w.count == 2 && w.get(1) == 58;
+    Ok(if w.is(b"*") || drive || w.starts(b"\\\\") || w.starts(b"http://") || w.starts(b"https://") { 2250 } else { 67 })
+}
+/// DavInvalidateCache: nothing is kept.
+pub fn DavInvalidateCache<S: Sys>(_s: &S, _name: u64) -> Answer { Ok(0) }
+pub fn DavUnregisterAuthCallback<S: Sys>(_s: &S, _callback: u64) -> Answer { Ok(0) }
+pub fn DavRegisterAuthCallback<S: Sys>(_s: &S, callback: u64, _version: u64) -> Answer { Ok(if callback == 0 { 0 } else { 1 }) }
+/// NPGetCaps: the version of the interface, the kind of network, and none of the services.
+pub fn NPGetCaps<S: Sys>(_s: &S, which: u64) -> Answer { Ok(match which & 0xFFFFFFFF { 1 => 0x50001, 2 => 0x2E0000, _ => 0 }) }

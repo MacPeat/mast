@@ -1,0 +1,950 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! xmllite.dll's writers, IXmlWriter and IXmlWriterLite: they make a document of what the program says step by step, and give its bytes
+//! to a stream. IXmlWriterLite is the same without the looks at namespaces, attributes and places.
+//!
+//! A namespace that an element or an attribute needs and that no one declared is declared at the end of the start tag, so that the
+//! program can do it itself before. What the encoding lacks is written by its number.
+//! Partial: the program's IMalloc and IMultiLanguage2 are kept but not used. How far a line goes in with XmlWriterProperty_Indent
+//! has no page: it is two spaces for each element, and none where there is text.
+
+use crate::comobj::*;
+use crate::effects::*;
+use crate::own::{Buffer, SCRATCH, Wide, copy, give_back, keep, scratch};
+use crate::state::*;
+use crate::xml::{blank, equal, in_name, is_text, letter, set_wide, wide_at};
+use crate::xmllite::*;
+
+const WR_NONWHITESPACE: u64 = 0xC00CEF01;
+const WR_NSPREFIXDECLARED: u64 = 0xC00CEF02;
+const WR_NSPREFIXWITHEMPTYNSURI: u64 = 0xC00CEF03;
+const WR_DUPLICATEATTRIBUTE: u64 = 0xC00CEF04;
+const WR_XMLNSPREFIXDECLARATION: u64 = 0xC00CEF05;
+const WR_XMLPREFIXDECLARATION: u64 = 0xC00CEF06;
+const WR_XMLURIDECLARATION: u64 = 0xC00CEF07;
+const WR_XMLNSURIDECLARATION: u64 = 0xC00CEF08;
+const WR_NAMESPACEUNDECLARED: u64 = 0xC00CEF09;
+const WR_INVALIDXMLSPACE: u64 = 0xC00CEF0A;
+const WR_INVALIDACTION: u64 = 0xC00CEF0B;
+const WR_INVALIDSURROGATEPAIR: u64 = 0xC00CEF0C;
+const STG_E_MEDIUMFULL: u64 = 0x80030070;
+const ISTREAM: (u64, u64) = (0xC, C0);
+
+// The writer's record. The properties, and whether it is the fast one, stay from one output to the next.
+const W_FAST: u64 = 0;
+const W_MULTI: u64 = 8;
+const W_INDENT: u64 = 16;
+const W_MARK: u64 = 24;
+const W_OMIT: u64 = 32;
+const W_LEVEL: u64 = 40;
+const W_COMPACT: u64 = 48;
+/// From here on all is of the output: its stream, its code page and the encoding's name.
+const W_STREAM: u64 = 56;
+const W_PAGE: u64 = 64;
+const W_NAME: u64 = 72;
+/// Bytes that the stream doesn't have yet.
+const W_BYTES: u64 = 88;
+const W_SIZE: u64 = 96;
+const W_ROOM: u64 = 104;
+/// What went wrong with the stream, how far the document is, and whether anything was written.
+const W_ERROR: u64 = 112;
+const W_PHASE: u64 = 120;
+const W_BEGUN: u64 = 128;
+/// Whether a start tag is still open, the open elements and how many, the namespaces, and the attributes of the start tag.
+const W_TAG: u64 = 136;
+const W_OPEN: u64 = 144;
+const W_COUNT: u64 = 152;
+const W_NAMES: u64 = 160;
+const W_SEEN: u64 = 168;
+/// The last number of a prefix that the writer made itself.
+const W_MADE: u64 = 176;
+const W_RECORD: u64 = 184;
+
+// W_PHASE: nothing yet, after the declaration, after something else, after the document type, in the root or after it, and at the end.
+const NEW: u64 = 0;
+const DECLARED: u64 = 1;
+const BEFORE: u64 = 2;
+const TYPED: u64 = 3;
+const ROOT: u64 = 4;
+const DONE: u64 = 5;
+
+// An open element, a namespace or an attribute, see `xmllite`: the next one, a name, a value, a depth. L_FLAG: of an element, whether it has
+// text; of a namespace, whether its declaration is written.
+const L_NEXT: u64 = 0;
+const L_NAME: u64 = 8;
+const L_VALUE: u64 = 24;
+const L_DEPTH: u64 = 40;
+const L_FLAG: u64 = 48;
+const L_SIZE: u64 = 56;
+
+fn push(at: u64, name: Wide, value: Wide, depth: u64) -> u64 {
+    let n = keep(L_SIZE);
+    set_wide(n + L_NAME, name);
+    set_wide(n + L_VALUE, value);
+    poke(n + L_DEPTH, depth);
+    poke(n + L_NEXT, peek(at));
+    poke(at, n);
+    n
+}
+fn pop(at: u64) {
+    let n = peek(at);
+    poke(at, peek(n + L_NEXT));
+    give_back(peek(n + L_NAME));
+    give_back(peek(n + L_VALUE));
+    give_back(n);
+}
+pub fn CreateXmlWriter<S: Sys>(s: &S, iid: u64, to: u64, _memory: u64) -> Answer {
+    if iid == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    s.wp(to, 0)?;
+    let fast = offers(LITE_FAST, guid(s, iid)?) == LITE_FAST;
+    let o = new(s, if fast { LITE_FAST } else { LITE_WRITER }, OBJECT_SIZE);
+    if o != 0 {
+        let r = keep(W_RECORD);
+        poke(r + W_FAST, if fast { 1 } else { 0 });
+        poke(r + W_MARK, 1);
+        poke(r + W_LEVEL, 2);
+        poke(o + RECORD, r);
+    }
+    given(s, o, iid, to)
+}
+pub fn CreateXmlWriterOutputWithEncodingCodePage<S: Sys>(s: &S, stream: u64, _memory: u64, page: u64, to: u64) -> Answer {
+    let page = page & 0xFFFFFFFF;
+    if page != 0 && !there_is(page) { return Ok(MX_ENCODING); }
+    new_input(s, stream, page, NOTHING, false, 0, to)
+}
+pub fn CreateXmlWriterOutputWithEncodingName<S: Sys>(s: &S, stream: u64, _memory: u64, name: u64, to: u64) -> Answer {
+    let name = if name == 0 { NOTHING } else { s.wide(name)? };
+    let page = if name.count == 0 { 0 } else { page_of(name) };
+    if name.count != 0 && page == 0 { return Ok(MX_ENCODING); }
+    new_input(s, stream, page, name, false, 0, to)
+}
+
+// The output.
+
+/// Gives the stream what it doesn't have. What goes wrong stays in the record until the next output.
+fn drain<S: Sys>(s: &S, r: u64) -> Result<(), Fault> {
+    let size = peek(r + W_SIZE);
+    if size == 0 || peek(r + W_STREAM) == 0 { return Ok(()); }
+    poke(r + W_SIZE, 0);
+    if peek(r + W_ERROR) != 0 { return Ok(()); }
+    let at = room(s, size + 16);
+    if at == 0 { poke(r + W_ERROR, E_OUTOFMEMORY); return Ok(()); }
+    let count = at + round_up(size, 8);
+    s.give(at, peek(r + W_BYTES), size)?;
+    let mut done = 0u64;
+    while done < size {
+        let left = size - done;
+        s.w32(count, left)?;
+        let answer = invoke(s, peek(r + W_STREAM), 4, &[at + done, left, count])?;
+        if failed(answer) { poke(r + W_ERROR, answer); break; }
+        let wrote = least(s.r32(count)?, left);
+        if wrote == 0 { poke(r + W_ERROR, STG_E_MEDIUMFULL); break; }
+        done += wrote;
+    }
+    free(s, at);
+    Ok(())
+}
+fn bytes<S: Sys>(s: &S, r: u64, at: u64, size: u64) -> Result<(), Fault> {
+    let have = peek(r + W_SIZE);
+    if have + size > peek(r + W_ROOM) {
+        let units = 2 * (have + size) + 256;
+        let to = keep(units);
+        copy(to, peek(r + W_BYTES), have);
+        give_back(peek(r + W_BYTES));
+        poke(r + W_BYTES, to);
+        poke(r + W_ROOM, units);
+    }
+    copy(peek(r + W_BYTES) + have, at, size);
+    poke(r + W_SIZE, have + size);
+    if have + size >= 0x4000 { drain(s, r)?; }
+    Ok(())
+}
+/// Units as bytes of the output's encoding. Its mark goes before the first ones.
+fn emit<S: Sys>(s: &S, r: u64, w: Wide) -> Result<(), Fault> {
+    let page = peek(r + W_PAGE);
+    let first = peek(r + W_BEGUN) == 0;
+    if w.count == 0 && !first { return Ok(()); }
+    poke(r + W_BEGUN, 1);
+    let mark = s.t(SCRATCH);
+    let mut b = Buffer::new(s);
+    if first && peek(r + W_MARK) != 0 && wide_page(page) { put(&mut b, page, 0xFEFF); }
+    if page == 65001 || !wide_page(page) {
+        let (at, size, _) = crate::text::narrow(s, page, w, 63);
+        if b.size != 0 { bytes(s, r, b.at, b.size)?; }
+        bytes(s, r, at, size)?;
+    } else {
+        let mut i = 0u64;
+        while i < w.count { let (c, n, _) = crate::text::decode16(w, i); put(&mut b, page, c); i += n; }
+        bytes(s, r, b.at, b.size)?;
+    }
+    s.set_t(SCRATCH, mark);
+    Ok(())
+}
+/// Whether an encoding is one of Unicode's, which have all characters and a mark.
+fn wide_page(page: u64) -> bool { page == 65001 || page == 1200 || page == 1201 || page == 12000 || page == 12001 }
+fn put<S: Sys>(b: &mut Buffer<S>, page: u64, c: u64) {
+    if page == 65001 { crate::text::put_utf8(b, c); return; }
+    if page == 12000 { b.u32(c); return; }
+    if page == 12001 { b.byte(0); b.byte(c >> 16); b.byte(c >> 8 & 0xFF); b.byte(c & 0xFF); return; }
+    let mut unit = |v: u64| b.unit(if page == 1201 { v >> 8 & 0xFF | (v & 0xFF) << 8 } else { v });
+    if c > 0xFFFF { unit(0xD800 + ((c - 0x10000) >> 10)); unit(0xDC00 + (c & 0x3FF)); } else { unit(c); }
+}
+fn say<S: Sys>(s: &S, r: u64, text: &[u8]) -> Result<(), Fault> {
+    let mark = s.t(SCRATCH);
+    emit(s, r, crate::own::ascii(s, text))?;
+    s.set_t(SCRATCH, mark);
+    Ok(())
+}
+/// Ends a call: S_OK, or what the stream said.
+fn over(r: u64) -> Answer { Ok(peek(r + W_ERROR)) }
+fn number_of<S: Sys>(b: &mut Buffer<S>, c: u64) {
+    b.ascii(b"&#x");
+    let mut digits = 1u64;
+    while digits < 8 && c >> ((4 * digits) as u32) != 0 { digits += 1; }
+    let mut i = digits;
+    while i > 0 { i -= 1; let d = c >> ((4 * i) as u32) & 15; b.unit(if d < 10 { 48 + d } else { 55 + d }); }
+    b.unit(59);
+}
+/// Text with what is markup in it by its name, or what is wrong with it.
+fn escaped<S: Sys>(s: &S, r: u64, w: Wide, attribute: bool) -> Result<Wide, u64> {
+    let page = peek(r + W_PAGE);
+    let all = wide_page(page);
+    let mut b = Buffer::new(s);
+    b.reserve(2 * w.count + 64);
+    let mut i = 0u64;
+    while i < w.count {
+        let c = w.get(i);
+        if c & 0xF800 == 0xD800 {
+            let (whole, n, good) = crate::text::decode16(w, i);
+            if !good { return Err(WR_INVALIDSURROGATEPAIR); }
+            if all { b.unit(c); b.unit(w.get(i + 1)); } else { number_of(&mut b, whole); }
+            i += n;
+            continue;
+        }
+        if c == 38 { b.ascii(b"&amp;"); } else if c == 60 { b.ascii(b"&lt;"); } else if c == 62 { b.ascii(b"&gt;"); }
+        else if c == 34 && attribute { b.ascii(b"&quot;"); }
+        else if attribute && (c == 9 || c == 10 || c == 13) { number_of(&mut b, c); }
+        else if !legal(w, i) { return Err(WC_XMLCHARACTER); }
+        else if c < 128 || all { b.unit(c); }
+        else {
+            let mark = s.t(SCRATCH);
+            let (_, _, lost) = crate::text::narrow(s, page, w.from(i).first(1), 63);
+            s.set_t(SCRATCH, mark);
+            if lost { number_of(&mut b, c); } else { b.unit(c); }
+        }
+        i += 1;
+    }
+    Ok(Wide { at: b.at, count: b.size / 2 })
+}
+/// Whether a text may stand in a document as it is.
+fn allowed(w: Wide) -> bool { for i in 0..w.count { if !legal(w, i) { return false; } } true }
+
+// Names.
+
+const XML_SPACE: &[u8] = b"http://www.w3.org/XML/1998/namespace";
+const XMLNS_SPACE: &[u8] = b"http://www.w3.org/2000/xmlns/";
+/// Whether it is a name without a colon.
+fn plain_name(w: Wide) -> bool {
+    if w.count == 0 || w.get(0) == 58 || !letter(w.get(0)) && w.get(0) & 0xFC00 != 0xD800 { return false; }
+    for i in 0..w.count { let c = w.get(i); if c == 58 || !in_name(c) && c & 0xF800 != 0xD800 { return false; } }
+    allowed(w)
+}
+/// The same with at most one colon inside.
+fn whole_name(w: Wide) -> bool { let i = w.find(58); if i == w.count { plain_name(w) } else { plain_name(w.first(i)) && plain_name(w.from(i + 1)) } }
+/// A text that the program may leave out.
+fn given_text<S: Sys>(s: &S, at: u64) -> Result<Wide, Fault> { if at == 0 { Ok(NOTHING) } else { s.wide(at) } }
+/// One with its length, which a negative one leaves to its zero.
+fn counted<S: Sys>(s: &S, at: u64, count: u64) -> Result<Wide, Fault> {
+    let count = count & 0xFFFFFFFF;
+    if at == 0 { Ok(NOTHING) } else if count >> 31 != 0 { s.wide(at) } else { s.units(at, count) }
+}
+fn find_name(r: u64, prefix: Wide) -> u64 {
+    let mut n = peek(r + W_NAMES);
+    while n != 0 && !equal(wide_at(n + L_NAME), prefix) { n = peek(n + L_NEXT); }
+    n
+}
+fn is_space(r: u64, prefix: Wide, space: Wide) -> bool { let n = find_name(r, prefix); equal(if n == 0 { NOTHING } else { wide_at(n + L_VALUE) }, space) }
+/// A prefix that stands for a namespace, or nothing. The innermost of a prefix counts.
+fn prefix_for(r: u64, space: Wide, empty: bool) -> Option<Wide> {
+    let mut n = peek(r + W_NAMES);
+    while n != 0 {
+        let prefix = wide_at(n + L_NAME);
+        if equal(wide_at(n + L_VALUE), space) && (empty || prefix.count != 0) && find_name(r, prefix) == n { return Some(prefix); }
+        n = peek(n + L_NEXT);
+    }
+    None
+}
+fn joined<S: Sys>(s: &S, prefix: Wide, local: Wide) -> Wide {
+    if prefix.count == 0 { return local; }
+    let mut b = Buffer::new(s);
+    b.wide(prefix);
+    b.unit(58);
+    b.wide(local);
+    b.done()
+}
+
+// The places.
+
+/// What the writer can't do at all now, or 0.
+fn stopped(r: u64) -> u64 {
+    if peek(r + W_STREAM) == 0 { E_UNEXPECTED } else if peek(r + W_ERROR) != 0 { peek(r + W_ERROR) } else if peek(r + W_PHASE) == DONE { WR_INVALIDACTION } else { 0 }
+}
+/// Whether text can't be here.
+fn outside(r: u64) -> bool { peek(r + W_FAST) == 0 && peek(r + W_COUNT) == 0 && peek(r + W_LEVEL) == 2 }
+fn line<S: Sys>(s: &S, r: u64, depth: u64) -> Result<(), Fault> {
+    let mark = s.t(SCRATCH);
+    let mut b = Buffer::new(s);
+    b.ascii(b"\r\n");
+    for _ in 0..2 * depth { b.unit(32); }
+    emit(s, r, b.done())?;
+    s.set_t(SCRATCH, mark);
+    Ok(())
+}
+/// The namespaces of the start tag that no one wrote, the first one first.
+fn missing<S: Sys>(s: &S, r: u64, n: u64) -> Result<(), Fault> {
+    if n == 0 || peek(n + L_DEPTH) != peek(r + W_COUNT) { return Ok(()); }
+    missing(s, r, peek(n + L_NEXT))?;
+    if peek(n + L_FLAG) == 0 { poke(n + L_FLAG, 1); return declare(s, r, wide_at(n + L_NAME), wide_at(n + L_VALUE)); }
+    Ok(())
+}
+fn declare<S: Sys>(s: &S, r: u64, prefix: Wide, space: Wide) -> Result<(), Fault> {
+    say(s, r, if prefix.count == 0 { b" xmlns" } else { b" xmlns:" })?;
+    emit(s, r, prefix)?;
+    say(s, r, b"=\"")?;
+    if let Ok(w) = escaped(s, r, space, true) { emit(s, r, w)?; }
+    say(s, r, b"\"")
+}
+/// Ends the start tag if there is one, as an element's end or not.
+fn tag_done<S: Sys>(s: &S, r: u64, text: &[u8]) -> Result<(), Fault> {
+    if peek(r + W_TAG) == 0 { return Ok(()); }
+    poke(r + W_TAG, 0);
+    missing(s, r, peek(r + W_NAMES))?;
+    while peek(r + W_SEEN) != 0 { pop(r + W_SEEN); }
+    say(s, r, text)
+}
+/// Goes to where text goes: none is moved in where there is some.
+fn to_text<S: Sys>(s: &S, r: u64) -> Result<(), Fault> {
+    tag_done(s, r, b">")?;
+    if peek(r + W_OPEN) != 0 { poke(peek(r + W_OPEN) + L_FLAG, 1); }
+    if peek(r + W_PHASE) < BEFORE { poke(r + W_PHASE, BEFORE); }
+    Ok(())
+}
+/// Goes to where markup goes, which gets a line of its own if the program wants that.
+fn to_markup<S: Sys>(s: &S, r: u64) -> Result<(), Fault> {
+    tag_done(s, r, b">")?;
+    let open = peek(r + W_OPEN);
+    if peek(r + W_INDENT) != 0 && peek(r + W_BEGUN) != 0 && (open == 0 || peek(open + L_FLAG) == 0) { line(s, r, peek(r + W_COUNT))?; }
+    Ok(())
+}
+
+// What the methods do.
+
+/// The XML declaration with what follows the version.
+fn head<S: Sys>(s: &S, r: u64, standalone: u64) -> Answer {
+    if peek(r + W_PHASE) != NEW || peek(r + W_BEGUN) != 0 { return Ok(WR_INVALIDACTION); }
+    poke(r + W_PHASE, DECLARED);
+    if peek(r + W_OMIT) != 0 { return Ok(S_OK); }
+    say(s, r, b"<?xml version=\"1.0\" encoding=\"")?;
+    let name = wide_at(r + W_NAME);
+    if name.count != 0 { emit(s, r, name)?; } else { say(s, r, name_of_page(peek(r + W_PAGE)))?; }
+    say(s, r, if standalone == 1 { b"\" standalone=\"yes\"?>" } else if standalone == 2 { b"\" standalone=\"no\"?>" } else { b"\"?>" })?;
+    over(r)
+}
+fn name_of_page(page: u64) -> &'static [u8] {
+    match page { 65001 => b"UTF-8", 1200 => b"UTF-16", 1201 => b"UTF-16BE", 12000 => b"UTF-32", 12001 => b"UTF-32BE", 20127 => b"us-ascii", 28591 => b"iso-8859-1", _ => crate::xml::name_of_page(page) }
+}
+/// A start tag up to its attributes.
+fn start<S: Sys>(s: &S, r: u64, prefix: Wide, local: Wide, space: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if peek(r + W_COUNT) == 0 && peek(r + W_PHASE) == ROOT && peek(r + W_LEVEL) == 2 && peek(r + W_FAST) == 0 { return Ok(WR_INVALIDACTION); }
+    if peek(r + W_FAST) == 0 {
+        if !plain_name(local) || prefix.count != 0 && !plain_name(prefix) { return Ok(WC_NAMECHARACTER); }
+        if is_text(prefix, b"xmlns") { return Ok(WR_XMLNSPREFIXDECLARATION); }
+        if is_text(prefix, b"xml") { if space.count != 0 && !is_text(space, XML_SPACE) { return Ok(WR_XMLPREFIXDECLARATION); } }
+        else if prefix.count != 0 && space.count == 0 { return Ok(WR_NSPREFIXWITHEMPTYNSURI); }
+        else if is_text(space, XML_SPACE) { return Ok(WR_XMLURIDECLARATION); }
+        else if is_text(space, XMLNS_SPACE) { return Ok(WR_XMLNSURIDECLARATION); }
+        if !allowed(space) { return Ok(WC_XMLCHARACTER); }
+    }
+    to_markup(s, r)?;
+    let name = joined(s, prefix, local);
+    say(s, r, b"<")?;
+    emit(s, r, name)?;
+    let depth = peek(r + W_COUNT) + 1;
+    push(r + W_OPEN, name, NOTHING, depth);
+    poke(r + W_COUNT, depth);
+    poke(r + W_TAG, 1);
+    poke(r + W_PHASE, ROOT);
+    if peek(r + W_FAST) == 0 && !is_text(prefix, b"xml") && !is_space(r, prefix, space) { push(r + W_NAMES, prefix, space, depth); }
+    over(r)
+}
+/// Whether the start tag has an attribute already, which it gets with this.
+fn seen(r: u64, local: Wide, space: Wide) -> bool {
+    let mut n = peek(r + W_SEEN);
+    while n != 0 { if equal(wide_at(n + L_NAME), local) && equal(wide_at(n + L_VALUE), space) { return true; } n = peek(n + L_NEXT); }
+    push(r + W_SEEN, local, space, 0);
+    false
+}
+fn attribute<S: Sys>(s: &S, r: u64, prefix: Wide, local: Wide, space: Wide, value: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if peek(r + W_TAG) == 0 { return Ok(WR_INVALIDACTION); }
+    let text = match escaped(s, r, value, true) { Ok(w) => w, Err(e) => return Ok(e) };
+    let depth = peek(r + W_COUNT);
+    let mut prefix = prefix;
+    if peek(r + W_FAST) == 0 {
+        let bare = prefix.count == 0 && is_text(local, b"xmlns");
+        if is_text(prefix, b"xmlns") || bare {
+            if space.count != 0 && !is_text(space, XMLNS_SPACE) { return Ok(WR_XMLNSPREFIXDECLARATION); }
+            let name = if bare || is_text(local, b"xmlns") { NOTHING } else { local };
+            if name.count != 0 && !plain_name(name) { return Ok(WC_NAMECHARACTER); }
+            if is_text(name, b"xml") != is_text(value, XML_SPACE) { return Ok(if name.count != 0 && is_text(name, b"xml") { WR_XMLPREFIXDECLARATION } else { WR_XMLURIDECLARATION }); }
+            if is_text(value, XMLNS_SPACE) { return Ok(WR_XMLNSURIDECLARATION); }
+            if name.count != 0 && value.count == 0 { return Ok(WR_NSPREFIXWITHEMPTYNSURI); }
+            let n = find_name(r, name);
+            if n != 0 && peek(n + L_DEPTH) == depth {
+                if peek(n + L_FLAG) != 0 { return Ok(WR_NSPREFIXDECLARED); }
+                set_wide(n + L_VALUE, value);
+                poke(n + L_FLAG, 1);
+            } else { let n = push(r + W_NAMES, name, value, depth); poke(n + L_FLAG, 1); }
+            declare(s, r, name, value)?;
+            return over(r);
+        }
+        if !plain_name(local) || prefix.count != 0 && !plain_name(prefix) { return Ok(WC_NAMECHARACTER); }
+        if is_text(prefix, b"xml") || prefix.count == 0 && is_text(space, XML_SPACE) {
+            if space.count != 0 && !is_text(space, XML_SPACE) { return Ok(WR_XMLPREFIXDECLARATION); }
+            if is_text(local, b"space") && !is_text(value, b"default") && !is_text(value, b"preserve") { return Ok(WR_INVALIDXMLSPACE); }
+            prefix = crate::own::ascii(s, b"xml");
+            if seen(r, local, crate::own::ascii(s, XML_SPACE)) { return Ok(WR_DUPLICATEATTRIBUTE); }
+        } else {
+            if is_text(space, XML_SPACE) { return Ok(WR_XMLURIDECLARATION); }
+            if is_text(space, XMLNS_SPACE) { return Ok(WR_XMLNSURIDECLARATION); }
+            if prefix.count != 0 && space.count == 0 { return Ok(WR_NSPREFIXWITHEMPTYNSURI); }
+            if !allowed(space) { return Ok(WC_XMLCHARACTER); }
+            if prefix.count != 0 {
+                let n = find_name(r, prefix);
+                let bound = is_space(r, prefix, space);
+                if !bound && n != 0 && peek(n + L_DEPTH) == depth { return Ok(WR_NSPREFIXDECLARED); }
+                if seen(r, local, space) { return Ok(WR_DUPLICATEATTRIBUTE); }
+                if !bound { push(r + W_NAMES, prefix, space, depth); }
+            } else {
+                if seen(r, local, space) { return Ok(WR_DUPLICATEATTRIBUTE); }
+                if space.count != 0 {
+                    // An attribute without a prefix is in no namespace, so it needs one.
+                    prefix = match prefix_for(r, space, false) {
+                        Some(w) => w,
+                        None => loop {
+                            let n = peek(r + W_MADE) + 1;
+                            poke(r + W_MADE, n);
+                            let mut b = Buffer::new(s);
+                            b.unit(112);
+                            b.number(n, true);
+                            let w = b.done();
+                            if find_name(r, w) == 0 { push(r + W_NAMES, w, space, depth); break w; }
+                        },
+                    };
+                }
+            }
+        }
+    }
+    say(s, r, b" ")?;
+    emit(s, r, joined(s, prefix, local))?;
+    say(s, r, b"=\"")?;
+    emit(s, r, text)?;
+    say(s, r, b"\"")?;
+    over(r)
+}
+/// An element's end. The fast one gets the name; else it is that of the element that is open.
+fn finish<S: Sys>(s: &S, r: u64, full: bool, name: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    let open = peek(r + W_OPEN);
+    if open == 0 && peek(r + W_FAST) == 0 { return Ok(WR_INVALIDACTION); }
+    let name = if peek(r + W_FAST) != 0 { name } else { wide_at(open + L_NAME) };
+    let depth = peek(r + W_COUNT);
+    if peek(r + W_TAG) != 0 && !full { tag_done(s, r, if peek(r + W_COMPACT) != 0 { b"/>" } else { b" />" })?; }
+    else {
+        let empty = peek(r + W_TAG) != 0;
+        tag_done(s, r, b">")?;
+        if peek(r + W_INDENT) != 0 && !empty && open != 0 && peek(open + L_FLAG) == 0 { line(s, r, depth - 1)?; }
+        say(s, r, b"</")?;
+        emit(s, r, name)?;
+        say(s, r, b">")?;
+    }
+    if open != 0 {
+        while peek(r + W_NAMES) != 0 && peek(peek(r + W_NAMES) + L_DEPTH) == depth { pop(r + W_NAMES); }
+        pop(r + W_OPEN);
+        poke(r + W_COUNT, depth - 1);
+    }
+    over(r)
+}
+fn text<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if outside(r) { return Ok(WR_INVALIDACTION); }
+    let w = match escaped(s, r, w, false) { Ok(w) => w, Err(e) => return Ok(e) };
+    to_text(s, r)?;
+    emit(s, r, w)?;
+    over(r)
+}
+fn raw<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    to_text(s, r)?;
+    emit(s, r, w)?;
+    over(r)
+}
+fn spaces<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    for i in 0..w.count { if !blank(w.get(i)) { return Ok(WR_NONWHITESPACE); } }
+    raw(s, r, w)
+}
+fn data<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if outside(r) { return Ok(WR_INVALIDACTION); }
+    if !allowed(w) { return Ok(WC_XMLCHARACTER); }
+    let mut b = Buffer::new(s);
+    b.ascii(b"<![CDATA[");
+    for i in 0..w.count {
+        // The second section begins after the second bracket.
+        if i > 1 && w.get(i) == 62 && w.get(i - 1) == 93 && w.get(i - 2) == 93 { b.ascii(b"]]><![CDATA["); }
+        b.unit(w.get(i));
+    }
+    b.ascii(b"]]>");
+    raw(s, r, b.done())
+}
+fn note<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if !allowed(w) { return Ok(WC_XMLCHARACTER); }
+    let mut b = Buffer::new(s);
+    b.ascii(b"<!--");
+    for i in 0..w.count { if i != 0 && w.get(i) == 45 && w.get(i - 1) == 45 { b.unit(32); } b.unit(w.get(i)); }
+    if w.count != 0 && w.get(w.count - 1) == 45 { b.unit(32); }
+    b.ascii(b"-->");
+    markup(s, r, b.done())
+}
+/// Markup that isn't an element.
+fn markup<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    to_markup(s, r)?;
+    if peek(r + W_PHASE) < BEFORE { poke(r + W_PHASE, BEFORE); }
+    emit(s, r, w)?;
+    over(r)
+}
+fn instruction<S: Sys>(s: &S, r: u64, name: Wide, w: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if peek(r + W_FAST) == 0 && !plain_name(name) { return Ok(WC_NAMECHARACTER); }
+    if !allowed(w) { return Ok(WC_XMLCHARACTER); }
+    let head = is_text(name, b"xml");
+    if head && (peek(r + W_PHASE) != NEW || peek(r + W_BEGUN) != 0) { return Ok(WR_INVALIDACTION); }
+    if head && peek(r + W_OMIT) != 0 { poke(r + W_PHASE, DECLARED); return Ok(S_OK); }
+    let mut b = Buffer::new(s);
+    b.ascii(b"<?");
+    b.wide(name);
+    if w.count != 0 { b.unit(32); }
+    for i in 0..w.count { if i != 0 && w.get(i) == 62 && w.get(i - 1) == 63 { b.unit(32); } b.unit(w.get(i)); }
+    b.ascii(b"?>");
+    if head { poke(r + W_PHASE, DECLARED); emit(s, r, b.done())?; return over(r); }
+    markup(s, r, b.done())
+}
+/// A document type. Each part that isn't there has no place.
+fn doctype<S: Sys>(s: &S, r: u64, name: Wide, public: Wide, system: Wide, inside: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if peek(r + W_FAST) == 0 { if !whole_name(name) { return Ok(WC_NAMECHARACTER); } if peek(r + W_PHASE) >= TYPED { return Ok(WR_INVALIDACTION); } }
+    let mut b = Buffer::new(s);
+    let quoted = |b: &mut Buffer<S>, w: Wide| { let q = if w.find(34) == w.count { 34 } else { 39 }; b.unit(32); b.unit(q); b.wide(w); b.unit(q); };
+    b.ascii(b"<!DOCTYPE ");
+    b.wide(name);
+    if public.at != 0 { b.ascii(b" PUBLIC"); quoted(&mut b, public); quoted(&mut b, system); }
+    else if system.at != 0 { b.ascii(b" SYSTEM"); quoted(&mut b, system); }
+    if inside.at != 0 { b.ascii(b" ["); b.wide(inside); b.unit(93); }
+    b.unit(62);
+    let answer = markup(s, r, b.done())?;
+    poke(r + W_PHASE, TYPED);
+    Ok(answer)
+}
+
+// Copying from a reader, which may be the program's own.
+
+fn ask<S: Sys>(s: &S, reader: u64, which: u64) -> Result<Wide, Fault> {
+    let at = room(s, 16);
+    if at == 0 { return Ok(NOTHING); }
+    s.w64(at, 0)?;
+    s.w64(at + 8, 0)?;
+    let answer = invoke(s, reader, which, &[at, at + 8])?;
+    let (from, count) = (word(s, at)?, s.r32(at + 8)?);
+    free(s, at);
+    if failed(answer) || from == 0 { return Ok(NOTHING); }
+    // A copy, for the reader goes on.
+    let to = scratch(s, 2 * count + 2);
+    let w = s.units(from, count)?;
+    copy(to, w.at, 2 * count);
+    Ok(Wide { at: to, count })
+}
+/// A number that a method gives, and what it answered.
+fn ask_number<S: Sys>(s: &S, reader: u64, which: u64, first: &[u64]) -> Result<(u64, u64), Fault> {
+    let at = room(s, 16);
+    if at == 0 { return Ok((0, E_OUTOFMEMORY)); }
+    s.w64(at, 0)?;
+    let answer = if first.len() == 0 { invoke(s, reader, which, &[at])? } else { invoke(s, reader, which, &[first[0], at])? };
+    let v = s.r32(at)?;
+    free(s, at);
+    Ok((v, answer))
+}
+fn copy_attributes<S: Sys>(s: &S, r: u64, reader: u64, defaults: bool) -> Answer {
+    let (kind, _) = ask_number(s, reader, 7, &[])?;
+    let inside = kind == ATTRIBUTE;
+    if kind != ELEMENT && kind != DECLARATION && !inside { return Ok(S_OK); }
+    let mut answer = if inside { S_OK } else { invoke(s, reader, 8, &[])? };
+    let mut result = S_OK;
+    while answer == S_OK {
+        let mark = s.t(SCRATCH);
+        if defaults || invoke(s, reader, 19, &[])? & 0xFFFFFFFF == 0 {
+            let value = ask(s, reader, 16)?;
+            result = if peek(r + W_FAST) != 0 { let name = ask(s, reader, 12)?; attribute(s, r, NOTHING, name, NOTHING, value)? } else {
+                let (prefix, local, space) = (ask(s, reader, 15)?, ask(s, reader, 14)?, ask(s, reader, 13)?);
+                attribute(s, r, prefix, local, space, value)?
+            };
+        }
+        s.set_t(SCRATCH, mark);
+        if failed(result) { break; }
+        answer = invoke(s, reader, 9, &[])?;
+    }
+    invoke(s, reader, 11, &[])?;
+    Ok(if failed(result) { result } else if failed(answer) { answer } else { S_OK })
+}
+/// An attribute's value by its name, or nothing.
+fn attribute_of<S: Sys>(s: &S, reader: u64, name: &[u8]) -> Result<Wide, Fault> {
+    let mut answer = invoke(s, reader, 8, &[])?;
+    let mut found = NOTHING;
+    while answer == S_OK {
+        if is_text(ask(s, reader, 12)?, name) { found = ask(s, reader, 16)?; break; }
+        answer = invoke(s, reader, 9, &[])?;
+    }
+    invoke(s, reader, 11, &[])?;
+    Ok(found)
+}
+/// Copies the node that the reader is at, and nothing that is in it.
+fn copy_node<S: Sys>(s: &S, r: u64, reader: u64, defaults: bool) -> Answer {
+    let (kind, answer) = ask_number(s, reader, 7, &[])?;
+    if failed(answer) { return Ok(answer); }
+    let mark = s.t(SCRATCH);
+    let answer = match kind {
+        ELEMENT => {
+            let answer = if peek(r + W_FAST) != 0 { let name = ask(s, reader, 12)?; start(s, r, NOTHING, name, NOTHING)? }
+                else { let (prefix, local, space) = (ask(s, reader, 15)?, ask(s, reader, 14)?, ask(s, reader, 13)?); start(s, r, prefix, local, space)? };
+            if failed(answer) { answer } else { copy_attributes(s, r, reader, defaults)? }
+        }
+        ATTRIBUTE => WR_INVALIDACTION,
+        TEXT => { let w = ask(s, reader, 16)?; text(s, r, w)? }
+        CDATA => { let w = ask(s, reader, 16)?; data(s, r, w)? }
+        5 => { let w = ask(s, reader, 12)?; entity(s, r, w)? }
+        PROCESSING => { let (name, w) = (ask(s, reader, 12)?, ask(s, reader, 16)?); instruction(s, r, name, w)? }
+        COMMENT => { let w = ask(s, reader, 16)?; note(s, r, w)? }
+        DOCTYPE => {
+            let (name, w) = (ask(s, reader, 12)?, ask(s, reader, 16)?);
+            let (public, system) = (attribute_of(s, reader, b"PUBLIC")?, attribute_of(s, reader, b"SYSTEM")?);
+            doctype(s, r, name, public, system, if w.count == 0 { NOTHING } else { w })?
+        }
+        SPACES | 14 => { let w = ask(s, reader, 16)?; spaces(s, r, w)? }
+        DECLARATION => {
+            let e = stopped(r);
+            let w = attribute_of(s, reader, b"standalone")?;
+            if e != 0 { e } else { head(s, r, if is_text(w, b"yes") { 1 } else if is_text(w, b"no") { 2 } else { 0 })? }
+        }
+        _ => S_OK,
+    };
+    s.set_t(SCRATCH, mark);
+    Ok(answer)
+}
+fn entity<S: Sys>(s: &S, r: u64, name: Wide) -> Answer {
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if outside(r) { return Ok(WR_INVALIDACTION); }
+    if peek(r + W_FAST) == 0 && !plain_name(name) { return Ok(WC_NAMECHARACTER); }
+    let mut b = Buffer::new(s);
+    b.unit(38);
+    b.wide(name);
+    b.unit(59);
+    raw(s, r, b.done())
+}
+
+// The methods.
+
+pub fn gone<S: Sys>(s: &S, o: u64) -> Result<(), Fault> {
+    let r = peek(o + RECORD);
+    closed(s, r)?;
+    release(s, peek(r + W_MULTI))?;
+    give_back(r);
+    Ok(())
+}
+fn closed<S: Sys>(s: &S, r: u64) -> Result<(), Fault> {
+    drain(s, r)?;
+    let stream = peek(r + W_STREAM);
+    while peek(r + W_OPEN) != 0 { pop(r + W_OPEN); }
+    while peek(r + W_NAMES) != 0 { pop(r + W_NAMES); }
+    while peek(r + W_SEEN) != 0 { pop(r + W_SEEN); }
+    give_back(peek(r + W_NAME));
+    give_back(peek(r + W_BYTES));
+    crate::own::fill(r + W_STREAM, 0, W_RECORD - W_STREAM);
+    release(s, stream)?;
+    Ok(())
+}
+pub fn MastXmlWriter_SetOutput<S: Sys>(s: &S, o: u64, output: u64) -> Answer {
+    let r = peek(o + RECORD);
+    add_ref(s, output)?;
+    closed(s, r)?;
+    let mut answer = S_OK;
+    if output != 0 {
+        poke(r + W_PAGE, 65001);
+        if class_of(s, output)? == LITE_INPUT {
+            let stream = peek(output + I_STREAM);
+            add_ref(s, stream)?;
+            poke(r + W_STREAM, stream);
+            if peek(output + I_PAGE) != 0 { poke(r + W_PAGE, peek(output + I_PAGE)); }
+            set_wide(r + W_NAME, wide_at(output + I_NAME));
+        } else {
+            let stream = query(s, output, ISEQUENTIALSTREAM)?;
+            poke(r + W_STREAM, stream);
+            if stream == 0 { answer = E_NOINTERFACE; }
+        }
+    }
+    release(s, output)?;
+    Ok(answer)
+}
+pub fn MastXmlWriter_GetProperty<S: Sys>(s: &S, o: u64, which: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let v = match which & 0xFFFFFFFF {
+        0 => return give_kept(s, r + W_MULTI, to),
+        1 => peek(r + W_INDENT),
+        2 => peek(r + W_MARK),
+        3 => peek(r + W_OMIT),
+        4 => peek(r + W_LEVEL),
+        5 => peek(r + W_COMPACT),
+        _ => return Ok(E_NOTIMPL),
+    };
+    put_word(s, to, v)?;
+    Ok(S_OK)
+}
+pub fn MastXmlWriter_SetProperty<S: Sys>(s: &S, o: u64, which: u64, value: u64) -> Answer {
+    let r = peek(o + RECORD);
+    let small = value & 0xFFFFFFFF;
+    let yes = if small != 0 { 1 } else { 0 };
+    match which & 0xFFFFFFFF {
+        0 => return take_kept(s, r + W_MULTI, value),
+        1 => poke(r + W_INDENT, yes),
+        2 => poke(r + W_MARK, yes),
+        3 => poke(r + W_OMIT, yes),
+        4 => { if small > 2 { return Ok(E_INVALIDARG); } poke(r + W_LEVEL, small); }
+        5 => poke(r + W_COMPACT, yes),
+        _ => return Ok(E_NOTIMPL),
+    }
+    Ok(S_OK)
+}
+pub fn MastXmlWriter_WriteAttributes<S: Sys>(s: &S, o: u64, reader: u64, defaults: u64) -> Answer {
+    if reader == 0 { return Ok(E_INVALIDARG); }
+    copy_attributes(s, peek(o + RECORD), reader, defaults & 0xFFFFFFFF != 0)
+}
+pub fn MastXmlWriter_WriteAttributeString<S: Sys>(s: &S, o: u64, prefix: u64, local: u64, space: u64, value: u64) -> Answer {
+    let (prefix, name, space, value) = (given_text(s, prefix)?, given_text(s, local)?, given_text(s, space)?, given_text(s, value)?);
+    if local == 0 && !is_text(prefix, b"xmlns") { return Ok(E_INVALIDARG); }
+    attribute(s, peek(o + RECORD), prefix, name, space, value)
+}
+pub fn MastXmlFast_WriteAttributeString<S: Sys>(s: &S, o: u64, name: u64, name_count: u64, value: u64, value_count: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let (name, value) = (counted(s, name, name_count)?, counted(s, value, value_count)?);
+    attribute(s, peek(o + RECORD), NOTHING, name, NOTHING, value)
+}
+pub fn MastXmlWriter_WriteCData<S: Sys>(s: &S, o: u64, w: u64) -> Answer { let w = given_text(s, w)?; data(s, peek(o + RECORD), w) }
+pub fn MastXmlWriter_WriteCharEntity<S: Sys>(s: &S, o: u64, c: u64) -> Answer {
+    let r = peek(o + RECORD);
+    let c = c & 0xFFFF;
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if c & 0xF800 == 0xD800 { return Ok(WR_INVALIDSURROGATEPAIR); }
+    if outside(r) { return Ok(WR_INVALIDACTION); }
+    if c < 32 && !blank(c) || c > 0xFFFD { return Ok(WC_XMLCHARACTER); }
+    let mut b = Buffer::new(s);
+    number_of(&mut b, c);
+    raw(s, r, b.done())
+}
+pub fn MastXmlWriter_WriteSurrogateCharEntity<S: Sys>(s: &S, o: u64, low: u64, high: u64) -> Answer {
+    let r = peek(o + RECORD);
+    let (low, high) = (low & 0xFFFF, high & 0xFFFF);
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if low & 0xFC00 != 0xDC00 || high & 0xFC00 != 0xD800 { return Ok(WR_INVALIDSURROGATEPAIR); }
+    if outside(r) { return Ok(WR_INVALIDACTION); }
+    let mut b = Buffer::new(s);
+    number_of(&mut b, 0x10000 + ((high & 0x3FF) << 10) + (low & 0x3FF));
+    raw(s, r, b.done())
+}
+pub fn MastXmlWriter_WriteChars<S: Sys>(s: &S, o: u64, w: u64, count: u64) -> Answer {
+    if w == 0 && count & 0xFFFFFFFF != 0 { return Ok(E_INVALIDARG); }
+    let w = if w == 0 { NOTHING } else { s.units(w, count & 0xFFFFFFFF)? };
+    text(s, peek(o + RECORD), w)
+}
+pub fn MastXmlWriter_WriteComment<S: Sys>(s: &S, o: u64, w: u64) -> Answer { let w = given_text(s, w)?; note(s, peek(o + RECORD), w) }
+pub fn MastXmlWriter_WriteDocType<S: Sys>(s: &S, o: u64, name: u64, public: u64, system: u64, inside: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let (name, public, system, inside) = (s.wide(name)?, given_text(s, public)?, given_text(s, system)?, given_text(s, inside)?);
+    if name.count == 0 { return Ok(E_INVALIDARG); }
+    doctype(s, peek(o + RECORD), name, public, system, inside)
+}
+pub fn MastXmlWriter_WriteElementString<S: Sys>(s: &S, o: u64, prefix: u64, local: u64, space: u64, value: u64) -> Answer {
+    if local == 0 { return Ok(E_INVALIDARG); }
+    let (prefix, local, space, w) = (given_text(s, prefix)?, s.wide(local)?, given_text(s, space)?, given_text(s, value)?);
+    element(s, peek(o + RECORD), prefix, local, space, if value == 0 { None } else { Some(w) })
+}
+pub fn MastXmlFast_WriteElementString<S: Sys>(s: &S, o: u64, name: u64, count: u64, value: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let (name, w) = (counted(s, name, count)?, given_text(s, value)?);
+    element(s, peek(o + RECORD), NOTHING, name, NOTHING, if value == 0 { None } else { Some(w) })
+}
+/// A whole element. Without a value it is an empty one, and with an empty value it has both tags.
+fn element<S: Sys>(s: &S, r: u64, prefix: Wide, local: Wide, space: Wide, value: Option<Wide>) -> Answer {
+    // What is wrong with the text shows before there is a tag.
+    if let Some(w) = value { if let Err(e) = escaped(s, r, w, false) { return Ok(e); } }
+    let answer = start(s, r, prefix, local, space)?;
+    if failed(answer) { return Ok(answer); }
+    if let Some(w) = value { let answer = text(s, r, w)?; if failed(answer) { return Ok(answer); } }
+    finish(s, r, false, local)
+}
+pub fn MastXmlWriter_WriteEndDocument<S: Sys>(s: &S, o: u64) -> Answer {
+    let r = peek(o + RECORD);
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    if peek(r + W_FAST) == 0 {
+        while peek(r + W_COUNT) != 0 { let answer = finish(s, r, false, NOTHING)?; if failed(answer) { return Ok(answer); } }
+        if peek(r + W_LEVEL) == 2 && peek(r + W_PHASE) != ROOT { return Ok(WR_INVALIDACTION); }
+    }
+    poke(r + W_PHASE, DONE);
+    over(r)
+}
+pub fn MastXmlWriter_WriteEndElement<S: Sys>(s: &S, o: u64) -> Answer { finish(s, peek(o + RECORD), false, NOTHING) }
+pub fn MastXmlWriter_WriteFullEndElement<S: Sys>(s: &S, o: u64) -> Answer { finish(s, peek(o + RECORD), true, NOTHING) }
+pub fn MastXmlFast_WriteEndElement<S: Sys>(s: &S, o: u64, name: u64, count: u64) -> Answer { let w = counted(s, name, count)?; finish(s, peek(o + RECORD), false, w) }
+pub fn MastXmlFast_WriteFullEndElement<S: Sys>(s: &S, o: u64, name: u64, count: u64) -> Answer { let w = counted(s, name, count)?; finish(s, peek(o + RECORD), true, w) }
+pub fn MastXmlWriter_WriteEntityRef<S: Sys>(s: &S, o: u64, name: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let w = s.wide(name)?;
+    entity(s, peek(o + RECORD), w)
+}
+pub fn MastXmlWriter_WriteName<S: Sys>(s: &S, o: u64, name: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let w = s.wide(name)?;
+    if !whole_name(w) { return Ok(WC_NAMECHARACTER); }
+    text(s, peek(o + RECORD), w)
+}
+pub fn MastXmlWriter_WriteNmToken<S: Sys>(s: &S, o: u64, name: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let w = s.wide(name)?;
+    if w.count == 0 { return Ok(WC_NAMECHARACTER); }
+    for i in 0..w.count { if !in_name(w.get(i)) && w.get(i) & 0xF800 != 0xD800 { return Ok(WC_NAMECHARACTER); } }
+    text(s, peek(o + RECORD), w)
+}
+pub fn MastXmlWriter_WriteNode<S: Sys>(s: &S, o: u64, reader: u64, defaults: u64) -> Answer {
+    if reader == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let defaults = defaults & 0xFFFFFFFF != 0;
+    let (state, answer) = ask_number(s, reader, 4, &[5])?;
+    if failed(answer) { return Ok(answer); }
+    // At the end or closed there is nothing.
+    if state > 2 { return Ok(S_FALSE); }
+    let all = state == 0;
+    let mut deep = 0u64;
+    let mut read = S_OK;
+    if all { read = ask_number(s, reader, 6, &[])?.1; }
+    while read == S_OK {
+        let (kind, _) = ask_number(s, reader, 7, &[])?;
+        let answer = if kind == END && deep != 0 { deep -= 1; let w = ask(s, reader, 12)?; finish(s, r, true, w)? } else { copy_node(s, r, reader, defaults)? };
+        if failed(answer) { return Ok(answer); }
+        if kind == ELEMENT {
+            if invoke(s, reader, 20, &[])? & 0xFFFFFFFF != 0 { let w = ask(s, reader, 12)?; let answer = finish(s, r, false, w)?; if failed(answer) { return Ok(answer); } }
+            else { deep += 1; }
+        }
+        read = ask_number(s, reader, 6, &[])?.1;
+        if !all && deep == 0 { break; }
+    }
+    Ok(read)
+}
+pub fn MastXmlWriter_WriteNodeShallow<S: Sys>(s: &S, o: u64, reader: u64, defaults: u64) -> Answer {
+    if reader == 0 { return Ok(E_INVALIDARG); }
+    copy_node(s, peek(o + RECORD), reader, defaults & 0xFFFFFFFF != 0)
+}
+pub fn MastXmlWriter_WriteProcessingInstruction<S: Sys>(s: &S, o: u64, name: u64, w: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let (name, w) = (s.wide(name)?, given_text(s, w)?);
+    instruction(s, peek(o + RECORD), name, w)
+}
+pub fn MastXmlWriter_WriteQualifiedName<S: Sys>(s: &S, o: u64, local: u64, space: u64) -> Answer {
+    if local == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let (local, space) = (s.wide(local)?, given_text(s, space)?);
+    if !plain_name(local) { return Ok(WC_NAMECHARACTER); }
+    if is_space(r, NOTHING, space) { return text(s, r, local); }
+    let prefix = if is_text(space, XML_SPACE) { crate::own::ascii(s, b"xml") } else { match prefix_for(r, space, true) { Some(w) => w, None => return Ok(WR_NAMESPACEUNDECLARED) } };
+    text(s, r, joined(s, prefix, local))
+}
+pub fn MastXmlWriter_WriteRaw<S: Sys>(s: &S, o: u64, w: u64) -> Answer { if w == 0 { return Ok(S_OK); } let w = s.wide(w)?; raw(s, peek(o + RECORD), w) }
+pub fn MastXmlWriter_WriteRawChars<S: Sys>(s: &S, o: u64, w: u64, count: u64) -> Answer {
+    let count = count & 0xFFFFFFFF;
+    if w == 0 && count != 0 { return Ok(E_INVALIDARG); }
+    if w == 0 || count == 0 { return Ok(S_OK); }
+    let w = s.units(w, count)?;
+    raw(s, peek(o + RECORD), w)
+}
+pub fn MastXmlWriter_WriteStartDocument<S: Sys>(s: &S, o: u64, standalone: u64) -> Answer {
+    let r = peek(o + RECORD);
+    let standalone = standalone & 0xFFFFFFFF;
+    if standalone > 2 { return Ok(E_INVALIDARG); }
+    let e = stopped(r);
+    if e != 0 { return Ok(e); }
+    head(s, r, standalone)
+}
+pub fn MastXmlWriter_WriteStartElement<S: Sys>(s: &S, o: u64, prefix: u64, local: u64, space: u64) -> Answer {
+    if local == 0 { return Ok(E_INVALIDARG); }
+    let (prefix, local, space) = (given_text(s, prefix)?, s.wide(local)?, given_text(s, space)?);
+    start(s, peek(o + RECORD), prefix, local, space)
+}
+pub fn MastXmlFast_WriteStartElement<S: Sys>(s: &S, o: u64, name: u64, count: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let w = counted(s, name, count)?;
+    start(s, peek(o + RECORD), NOTHING, w, NOTHING)
+}
+pub fn MastXmlWriter_WriteString<S: Sys>(s: &S, o: u64, w: u64) -> Answer { if w == 0 { return Ok(S_OK); } let w = s.wide(w)?; text(s, peek(o + RECORD), w) }
+pub fn MastXmlWriter_WriteWhitespace<S: Sys>(s: &S, o: u64, w: u64) -> Answer { if w == 0 { return Ok(S_OK); } let w = s.wide(w)?; spaces(s, peek(o + RECORD), w) }
+pub fn MastXmlWriter_Flush<S: Sys>(s: &S, o: u64) -> Answer {
+    let r = peek(o + RECORD);
+    if peek(r + W_STREAM) == 0 { return Ok(E_UNEXPECTED); }
+    drain(s, r)?;
+    if peek(r + W_ERROR) != 0 { return over(r); }
+    // Commit is an IStream's.
+    let stream = query(s, peek(r + W_STREAM), ISTREAM)?;
+    if stream == 0 { return Ok(S_OK); }
+    let answer = invoke(s, stream, 8, &[0])?;
+    release(s, stream)?;
+    Ok(if failed(answer) { answer } else { S_OK })
+}
+
+pub const METHODS: [&[u8]; 29] = [b"MastXmlWriter_SetOutput", b"MastXmlWriter_GetProperty", b"MastXmlWriter_SetProperty", b"MastXmlWriter_WriteAttributes",
+    b"MastXmlWriter_WriteAttributeString", b"MastXmlWriter_WriteCData", b"MastXmlWriter_WriteCharEntity", b"MastXmlWriter_WriteChars", b"MastXmlWriter_WriteComment",
+    b"MastXmlWriter_WriteDocType", b"MastXmlWriter_WriteElementString", b"MastXmlWriter_WriteEndDocument", b"MastXmlWriter_WriteEndElement",
+    b"MastXmlWriter_WriteEntityRef", b"MastXmlWriter_WriteFullEndElement", b"MastXmlWriter_WriteName", b"MastXmlWriter_WriteNmToken", b"MastXmlWriter_WriteNode",
+    b"MastXmlWriter_WriteNodeShallow", b"MastXmlWriter_WriteProcessingInstruction", b"MastXmlWriter_WriteQualifiedName", b"MastXmlWriter_WriteRaw",
+    b"MastXmlWriter_WriteRawChars", b"MastXmlWriter_WriteStartDocument", b"MastXmlWriter_WriteStartElement", b"MastXmlWriter_WriteString",
+    b"MastXmlWriter_WriteSurrogateCharEntity", b"MastXmlWriter_WriteWhitespace", b"MastXmlWriter_Flush"];
+pub const FAST_METHODS: [&[u8]; 28] = [b"MastXmlWriter_SetOutput", b"MastXmlWriter_GetProperty", b"MastXmlWriter_SetProperty", b"MastXmlWriter_WriteAttributes",
+    b"MastXmlFast_WriteAttributeString", b"MastXmlWriter_WriteCData", b"MastXmlWriter_WriteCharEntity", b"MastXmlWriter_WriteChars", b"MastXmlWriter_WriteComment",
+    b"MastXmlWriter_WriteDocType", b"MastXmlFast_WriteElementString", b"MastXmlWriter_WriteEndDocument", b"MastXmlFast_WriteEndElement",
+    b"MastXmlWriter_WriteEntityRef", b"MastXmlFast_WriteFullEndElement", b"MastXmlWriter_WriteName", b"MastXmlWriter_WriteNmToken", b"MastXmlWriter_WriteNode",
+    b"MastXmlWriter_WriteNodeShallow", b"MastXmlWriter_WriteProcessingInstruction", b"MastXmlWriter_WriteRaw", b"MastXmlWriter_WriteRawChars",
+    b"MastXmlWriter_WriteStartDocument", b"MastXmlFast_WriteStartElement", b"MastXmlWriter_WriteString", b"MastXmlWriter_WriteSurrogateCharEntity",
+    b"MastXmlWriter_WriteWhitespace", b"MastXmlWriter_Flush"];

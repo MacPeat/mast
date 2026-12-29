@@ -10,6 +10,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `TabbedTextOutA` | user32.dll | implemented | `runtime/src/look.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-tabbedtextouta) | – | Waits | Waits |
 | `TabbedTextOutW` | user32.dll | implemented | `runtime/src/look.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-tabbedtextoutw) | – | Waits | Waits |
+| `TakeSnapshotVhdSet` | virtdisk.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/virtdisk/nf-virtdisk-takesnapshotvhdset) | – | Waits | Waits |
 | `tan` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/tan-tanf-tanl) | 1 fields | Waits | Waits |
 | `tanf` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/tan-tanf-tanl) | – | Waits | Waits |
 | `tanh` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/tanh-tanhf-tanhl) | 1 fields | Waits | Waits |
@@ -81,12 +82,30 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `TpSetPoolMinThreads` | ntdll.dll | implemented | `runtime/src/pool.rt` | no page of its own | – | Waits | Waits |
 | `TpSimpleTryPost` | ntdll.dll | implemented | `runtime/src/pool.rt` | no page of its own | – | Waits | Waits |
 | `trace_agents` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/cxxrt.rt` | no page of its own | – | Waits | Waits |
+| `TraceDeregisterA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceDeregisterExA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceDeregisterExW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceDeregisterW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceDumpExA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceDumpExW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
 | `TraceEvent` | advapi32.dll | implemented | `runtime/src/advapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-traceevent) | 1 fields | Waits | Waits |
 | `TraceEventInstance` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-traceeventinstance) | – | Waits | Waits |
+| `TraceGetConsoleA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceGetConsoleW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
 | `TraceMessage` | advapi32.dll | implemented | `runtime/src/advapi_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-tracemessage) | – | Waits | Waits |
 | `TraceMessageVa` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-tracemessageva) | – | Waits | Waits |
+| `TracePrintfA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TracePrintfExA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TracePrintfExW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TracePrintfW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TracePutsExA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TracePutsExW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
 | `TraceQueryInformation` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-tracequeryinformation) | – | Waits | Waits |
+| `TraceRegisterExA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceRegisterExW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
 | `TraceSetInformation` | advapi32.dll | stub | `runtime/src/advapi_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-tracesetinformation) | – | Waits | Waits |
+| `TraceVprintfExA` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `TraceVprintfExW` | rtutils.dll | partial | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
 | `TrackMouseEvent` | user32.dll | implemented | `runtime/src/window.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-trackmouseevent) | – | Waits | Waits |
 | `TrackPopupMenu` | user32.dll | implemented | `runtime/src/menu.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-trackpopupmenu) | – | Waits | Waits |
 | `TrackPopupMenuEx` | user32.dll | implemented | `runtime/src/menu.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-trackpopupmenuex) | – | Waits | Waits |
