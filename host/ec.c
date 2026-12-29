@@ -118,6 +118,14 @@ void mast_ec_took(uint64_t t) {
 static int in_quick(uint64_t pc) { return pc >= (uint64_t)quick_begins && pc < (uint64_t)quick_ends; }
 static int by_name(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
 
+// Two words of a thread's at the same place don't compile: a case may stand here only once. 0x11D0 is the runtime's E_BEGINS.
+__attribute__((unused)) static void each_has_its_own_place(int at) {
+    switch (at) {
+    case E_HOST: case E_RUNS: case E_READY: case E_WHAT: case E_RETURN: case E_FPCR: case E_FPSR: case E_LAST: case E_LAST + 8: case E_LAST + 16:
+    case 0x11D0: case E_ONE: case E_BACK: case E_LATER: case E_HAS: return;
+    }
+}
+
 // One of Mast's own DLLs is in the process, which stays: its exports with an ARM64 version go into the table. What they begin with is from the
 // signature table and not from memory, where a hook may be already.
 uint64_t mast_ec_library(uint64_t base) {

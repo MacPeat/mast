@@ -283,8 +283,9 @@ ECQ calloc
     FIND
     mul x16, x0, x1
     CLEAR
-    mul x1, x0, x1
-    TAKE x1
+    // x1 stays as it came: the slow way may still have to begin again.
+    mul x2, x0, x1
+    TAKE x2
     mov x0, x11
     ret
 

@@ -38,7 +38,7 @@
 #define E_ONE 0x11D8
 #define E_BACK 0x11E0
 // Where a function of ec-quick.h, or a helper, returns to in truth, while the thread is to stop once it does.
-#define E_LATER 0x11E8
+#define E_LATER 0x11F0
 
 // The table of exports with ARM64 versions has 1 << this many places of 32 bytes, and some more behind them.
 #define EC_QUICK_BITS 13

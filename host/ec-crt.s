@@ -300,7 +300,10 @@ ECQ memchr
     stp q0, q1, [x12]
     stp q2, q3, [x15, #-32]
     \then
-24: cmp x8, \n
+    // A count that no memory has would wrap around.
+24: lsr x17, \n, #47
+    cbnz x17, Lslow
+    cmp x8, \n
     b.lo 26f
     ldp q4, q5, [x11, #-64]
     ldp q6, q7, [x11, #-32]
@@ -384,7 +387,10 @@ ECQ memcpy_s
     stp q0, q0, [\at]
     stp q0, q0, [x15, #-32]
     ret
-34: sub x15, x15, #64
+    // A count that no memory has would wrap around.
+34: lsr x11, \n, #47
+    cbnz x11, Lslow
+    sub x15, x15, #64
     mov x11, \at
 35: stp q0, q0, [x11]
     stp q0, q0, [x11, #32]

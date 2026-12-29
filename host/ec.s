@@ -152,9 +152,12 @@ _mast_ec_check:
     eor x9, x11, x11, lsr #EC_QUICK_BITS
     and x9, x9, #(((1 << EC_QUICK_BITS) - 1) << 5)
     add x17, x17, x9
+    // x9 becomes 0 for its place. That goes into the next address, so that the rest is read after it: mast_ec_library writes it last.
 2:  ldr x9, [x17]
     cmp x9, x11
     b.ne 3f
+    sub x9, x9, x11
+    add x17, x17, x9
 .globl _mast_ec_looks
 _mast_ec_looks:
     ldr x9, [x11]

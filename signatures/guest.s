@@ -1745,6 +1745,10 @@ QUICK \name
     lea r9, [rcx + r8 - 16]
     cmp r8, 96
     jb 3f
+    // A count that no memory has would wrap around. The runtime refuses it.
+    mov r10, r8
+    shr r10, 47
+    jnz 8f
     lea r10, [rcx + r8 - 80]
 6:  movdqu [rcx], xmm0
     movdqu [rcx + 16], xmm0
@@ -1759,6 +1763,7 @@ QUICK \name
     jb 3b
     movdqu [r9], xmm0
     ret
+8:
 .endm
 QUICK memset
     FILL
@@ -1767,10 +1772,14 @@ QUICK RtlFillMemory
     mov edx, r8d
     mov r8, r9
     FILL
+    mov r9, rdx
+    mov rdx, r8
+    mov r8, r9
 QUICK RtlZeroMemory
     mov r8, rdx
     xor edx, edx
     FILL
+    mov rdx, r8
 .irp name, strchr, wcschr
 QUICK \name
     .ifc \name, strchr
