@@ -79,7 +79,7 @@ def page(header, name):
 def read():
     """The libraries in the order of their files, and all functions."""
     libraries, functions = {}, []
-    order = ['ntdll.sig', 'kernelbase.sig', 'kernel32.sig', 'ucrtbase.sig', 'msvcrt.sig', 'ole32.sig', 'dbghelp.sig']
+    order = ['ntdll.sig', 'kernelbase.sig', 'kernel32.sig', 'ucrtbase.sig', 'msvcrt.sig', 'ole32.sig', 'dbghelp.sig', 'd3dcompiler_47.sig']
     names = sorted((f for f in os.listdir(TABLES) if f.endswith('.sig')), key=lambda f: (order.index(f) if f in order else 9, f))
     for file in names:
         library, module, header, rows = None, None, None, {}
@@ -107,6 +107,12 @@ def read():
                     if name not in source.exports:
                         wrong('%s has no %s' % (words[1], name))
                     library.exports.setdefault(name, source.exports[name])
+            elif words[0] == 'ordinals':
+                # Those of functions that came with `same`: NAME@N.
+                for name, ordinal in (w.split('@') for w in words[1:]):
+                    if name not in library.exports:
+                        wrong('no function ' + name)
+                    library.ordinals[name] = int(ordinal)
             elif words[0] == 'without':
                 # What `same` brought that this one doesn't have.
                 for name in words[1:]:
@@ -307,11 +313,16 @@ def version_resource(library):
 
     # The installer has a version of its own, which setups look for.
     version = (5 if library.name in ('msi.dll', 'msiexec.exe') else 10, 0, 26100, 1)
+    # So do the older shader compilers, a little less than Microsoft's: its setup puts those in the place of an older file only.
+    older = re.match(r'd3dcompiler_(3\d|4[0-3])\.dll$', library.name)
+    if older:
+        version = (9, {33: 18, 34: 19, 35: 19, 36: 19, 37: 22, 38: 23, 39: 24, 40: 24, 41: 26, 42: 27, 43: 29}[int(older.group(1))], 0, 1)
+    said = '%d.%d.%d.%d' % version if older else '10.0.26100.1'
     words = struct.pack('<HHHH', version[1], version[0], version[3], version[2])
     fixed = struct.pack('<II', 0xFEEF04BD, 0x10000) + words + words + struct.pack('<IIIIIII', 0x3F, 0, 0x40004, 2, 0, 0, 0)
-    texts = [('CompanyName', 'MetalSharp'), ('FileDescription', 'Mast API'), ('FileVersion', '10.0.26100.1'),
+    texts = [('CompanyName', 'MetalSharp'), ('FileDescription', 'Mast API'), ('FileVersion', said),
              ('InternalName', library.name), ('OriginalFilename', library.name), ('ProductName', 'Mast'),
-             ('ProductVersion', '10.0.26100.1')]
+             ('ProductVersion', said)]
     strings = padded([block(k, (v + '\0').encode('utf-16-le'), text=True) for k, v in texts])
     info = block('VS_VERSION_INFO', fixed, padded([
         block('StringFileInfo', b'', block('040904B0', b'', strings, True), True),
@@ -493,7 +504,7 @@ def narrowed(library, code):
             if name not in to.exports and not name.endswith('@quick'):
                 to.exports[name] = Function(name, 'narrow', 'void', [])
                 to.exports[name].guest, to.exports[name].id = True, 0
-    to.ordinals = {n: o for n, o in library.ordinals.items() if n in to.exports}
+    to.ordinals = {n: o for n, o in {**library.ordinals, **library.narrow_ordinals}.items() if n in to.exports}
     return to
 
 

@@ -1,7 +1,7 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! d3dcompiler_47.dll, from Microsoft's pages on it and from what the reference answers: compiling and preprocessing, which
+//! d3dcompiler_47.dll and, with `d3dold`, versions 33 to 43, from Microsoft's pages on it and from what the reference answers: compiling and preprocessing, which
 //! `hlsl` does; blobs, and what may be taken out of a shader's container or put into it; the shader's text, see `d3ddis`,
 //! and its reflection, see `d3dreflect`.
 //!
@@ -23,6 +23,8 @@ const INVALID: u64 = NOT_CONTAINER;
 const WARNED: u64 = 0x88760B59;
 /// A flag of a job's for the compiler: there is nothing that opens files.
 pub const NO_HANDLER: u64 = 1 << 40;
+/// Another: it is for a program of versions 33 to 39, which know no model 5 and count what is no array as one element.
+pub const EARLY: u64 = 1 << 41;
 
 // Blobs: ID3DBlob is ID3D10Blob.
 
@@ -225,10 +227,11 @@ pub fn D3DGetTraceInstructionOffsets<S: Sys>(s: &S, at: u64, size: u64, flags: u
 
 // Reflection.
 
-pub fn D3DReflect<S: Sys>(s: &S, at: u64, size: u64, iid: u64, to: u64) -> Answer {
+pub fn D3DReflect<S: Sys>(s: &S, at: u64, size: u64, iid: u64, to: u64) -> Answer { reflect(s, at, size, iid, to, crate::d3dreflect::TODAY) }
+pub fn reflect<S: Sys>(s: &S, at: u64, size: u64, iid: u64, to: u64, of: u64) -> Answer {
     let b = shader(s, at, size)?;
     if b.at == 0 || iid == 0 || to == 0 { return Ok(INVALID); }
-    match crate::d3dreflect::reflect(s, b.at, b.size, guid(s, iid)?)? {
+    match crate::d3dreflect::reflect(s, b.at, b.size, guid(s, iid)?, of)? {
         Ok(o) => { put_word(s, to, o)?; Ok(S_OK) }
         Err(e) => Ok(e),
     }
@@ -429,11 +432,11 @@ const OTHERS: [&[u8]; 10] = [
 fn among(t: Bytes, list: &[&[u8]]) -> bool { for w in list { if crate::d3ddis::is(t, w) { return true; } } false }
 
 /// Why a compilation isn't begun, if so: the code, with a message in `b`.
-fn refused<S: Sys>(target: Bytes, entry: Bytes, flags: u64, b: &mut Buffer<S>) -> u64 {
+fn refused<S: Sys>(s: &S, target: Bytes, entry: Bytes, flags: u64, b: &mut Buffer<S>) -> u64 {
     if flags & 0xDF0301C0 != 0 { b.text(b"D3DCompile: Invalid flags specified\n"); return INVALID; }
     if flags & 0x1800 == 0x1800 { b.text(b"error X3116: Flags specified both compatibility and strict mode. These are mutually exclusive\n"); return INVALID; }
     let library = target.size > 4 && peek32(target.at) == 0x5F62696C;
-    let known = if target.size < 4 { false } else if among(target, &OTHERS) { true } else {
+    let known = if target.size < 4 || (flags & EARLY != 0 && peek8(target.at + 3) == 53) { false } else if among(target, &OTHERS) { true } else {
         let rest = Bytes { at: target.at + 3, size: target.size - 3 };
         match peek32(target.at) & 0xFFFFFF {
             0x5F7370 => among(rest, &PIXEL),
@@ -457,6 +460,11 @@ fn refused<S: Sys>(target: Bytes, entry: Bytes, flags: u64, b: &mut Buffer<S>) -
         b.text(b"error X3506: Mast compiles no effects and no libraries, as for target '");
         b.bytes(target.at, target.size);
         b.text(b"'\n");
+        if !library {
+            let mut t = Buffer::new(s);
+            t.text(b"mast: the program compiles an effect, which Mast's shader compiler doesn't do. Microsoft's DirectX End-User Runtime has one that does, and is used once it is installed\n");
+            s.tell(t.at, t.size);
+        }
         return E_FAIL;
     }
     let model = peek8(target.at + 3);
@@ -486,7 +494,7 @@ fn compile<S: Sys>(s: &S, source: Bytes, name: Wide, a: Asked, flags: u64) -> An
     if a.target == 0 { say(s, a.errors, b"D3DCompile: pTarget pointer is invalid\n")?; return Ok(INVALID); }
     let mut b = Buffer::new(s);
     let entry = if a.entry == 0 { NOTHING } else { text_of(s, a.entry)? };
-    let why = refused(text_of(s, a.target)?, entry, flags, &mut b);
+    let why = refused(s, text_of(s, a.target)?, entry, flags, &mut b);
     if why != 0 { tell(s, a.errors, &b)?; return Ok(why); }
     let (o, empty): (Outcome, bool) = job(s, source, name, a, flags, true)?;
     let mut code = if o.good { S_OK } else if empty { E_INVALIDARG } else if contains(o.messages, b"error X3129") { WARNED } else { E_FAIL };

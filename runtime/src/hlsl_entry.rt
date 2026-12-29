@@ -478,6 +478,15 @@ impl Hl {
         // First what there is, then the registers, then the values.
         let mut lists = List::new(40);
         let from = if patch && stage == HS { self.io.inputs.count } else { 0 };
+        // What the function itself gives has the first registers, then come its parameters.
+        let mut last = List::new(16);
+        let y = g(f, F_TYPE);
+        let out = Way { list: if patch { L_PATCH } else { L_OUT }, input: false, points: false, stream: 0, kind: T_OUT };
+        if g(y, Y_FLAT) != 0 {
+            let (name, mut i) = numbered(word(g(f, F_SEMANTIC)));
+            if name.size == 0 && g(y, Y_KIND) != STRUCT { let w = word(g(f, F_NAME)); return self.bad(node, 3503, &[said(b"'"), w, said(b"': function return value missing semantics")]); }
+            self.elements(y, name, &mut i, g(f, F_MODES) & LOOKS, out, g(f, F_TOKEN), &mut last, 0, 1)?;
+        }
         let mut p = g(f, F_PARAMETERS);
         while p != 0 {
             let y = g(p, D_TYPE);
@@ -532,14 +541,6 @@ impl Hl {
             put(at, 2, o.at);
             put(at, 3, o.count);
             p = g(p, D_NEXT);
-        }
-        let mut last = List::new(16);
-        let y = g(f, F_TYPE);
-        let out = Way { list: if patch { L_PATCH } else { L_OUT }, input: false, points: false, stream: 0, kind: T_OUT };
-        if g(y, Y_FLAT) != 0 {
-            let (name, mut i) = numbered(word(g(f, F_SEMANTIC)));
-            if name.size == 0 && g(y, Y_KIND) != STRUCT { let w = word(g(f, F_NAME)); return self.bad(node, 3503, &[said(b"'"), w, said(b"': function return value missing semantics")]); }
-            self.elements(y, name, &mut i, g(f, F_MODES) & LOOKS, out, g(f, F_TOKEN), &mut last, 0, 1)?;
         }
         if !(patch && stage == HS) { let w = Way { list: L_IN, input: true, points: false, stream: 0, kind: T_IN }; self.placed(w, from); }
         if stage == DS { let w = Way { list: L_PATCH, input: true, points: false, stream: 0, kind: T_PATCH }; self.placed(w, 0); }

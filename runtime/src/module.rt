@@ -189,6 +189,15 @@ pub fn shipped_runtime<S: Sys>(s: &S, wanted: Wide) -> bool {
         || starts(s, wanted, b"concrt") || starts(s, wanted, b"vccorlib") || starts(s, wanted, b"vcomp")
 }
 
+/// Microsoft's older shader compilers, D3DCompiler_33.dll to D3DCompiler_43.dll. The DirectX runtime's setup installs them, and then they
+/// are the ones a program gets: they compile effects too, which Mast's own don't.
+pub fn older_compiler(name: u64, count: u64) -> bool {
+    let at = |i: u64| -> u64 { let c = peek16(name + 2 * i); if c >= 65 && c <= 90 { c + 32 } else { c } };
+    if count != 18 { return false; }
+    for i in 0..18u64 { if i != 12 && i != 13 && at(i) != b"d3dcompiler_00.dll"[i as usize] as u64 { return false; } }
+    (at(12) == 51 && at(13) >= 51 && at(13) <= 57) || (at(12) == 52 && at(13) >= 48 && at(13) <= 51)
+}
+
 /// Whether a name ends with `end`, which is in small letters.
 fn ends(w: Wide, end: &[u8]) -> bool { let n = end.len() as u64; w.count >= n && w.from(w.count - n).is(end) }
 
@@ -418,9 +427,11 @@ fn enter<S: Sys>(s: &S, at: Wide, native: bool) -> Result<u64, u64> {
     // Mono is in the system layer too, and is x86 code like any program's.
     let mono = at.count > 16 && text::same(at.first(16), ascii(s, b"C:\\Windows\\Mono\\"));
     // An installer may have put Windows' own file in the place of one of Mast's. Mast's is the one that runs, but for a Visual C++
-    // runtime: there it is the installed one, with its own code, as the C++ library installed with it expects.
+    // runtime, where it is the installed one, with its own code, as the C++ library installed with it expects, and an older shader
+    // compiler.
     let layer = s.p(ROOT_SYSTEM);
-    let over = !native && spot.drive == 67 && found.root != layer && !mono && !shipped_runtime(s, at.from(at.after_last(92))) && s.stat(layer, spot.path).is_ok();
+    let name = at.from(at.after_last(92));
+    let over = !native && spot.drive == 67 && found.root != layer && !mono && !shipped_runtime(s, name) && !older_compiler(name.at, name.count) && s.stat(layer, spot.path).is_ok();
     let own = over || (found.root == layer && !mono);
     let file = if over { s.open(layer, spot.path, O_READ) } else { s.open(found.root, found.path, O_READ) }.map_err(from_host)?;
     let mut il = false;

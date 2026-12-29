@@ -1,0 +1,30 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! What D3DCompiler_33.dll to D3DCompiler_43.dll have of their own: the names that versions 33 to 39 gave to the functions of
+//! `d3dcompiler`, and the interfaces that each version's reflection has. Microsoft's DLLs were asked from outside, as these names
+//! have no pages: what they export, how many arguments each function takes away, and what its D3DX10 gives it.
+
+use crate::d3dcompiler::{D3DCompile2, D3DDisassemble, D3DDisassemble10Effect, D3DGetDebugInfo, D3DPreprocess, EARLY};
+use crate::effects::*;
+use crate::state::*;
+
+pub fn D3DCompileFromMemory<S: Sys>(s: &S, at: u64, size: u64, name: u64, macros: u64, include: u64, entry: u64, target: u64, flags: u64, effect: u64, code: u64, errors: u64) -> Answer {
+    D3DCompile2(s, at, size, name, macros, include, entry, target, flags | EARLY, effect, 0, 0, 0, code, errors)
+}
+pub fn D3DPreprocessFromMemory<S: Sys>(s: &S, at: u64, size: u64, name: u64, macros: u64, include: u64, code: u64, errors: u64) -> Answer {
+    D3DPreprocess(s, at, size, name, macros, include, code, errors)
+}
+pub fn D3DDisassembleCode<S: Sys>(s: &S, at: u64, size: u64, colors: u64, comments: u64, to: u64) -> Answer {
+    D3DDisassemble(s, at, size, (colors & 0xFFFFFFFF != 0) as u64, comments, to)
+}
+pub fn D3DDisassembleEffect<S: Sys>(s: &S, effect: u64, colors: u64, to: u64) -> Answer { D3DDisassemble10Effect(s, effect, colors, to) }
+pub fn D3DGetCodeDebugInfo<S: Sys>(s: &S, at: u64, size: u64, to: u64) -> Answer { D3DGetDebugInfo(s, at, size, to) }
+/// The interface comes first here, and it is one of Direct3D 10's.
+pub fn D3DReflectCode<S: Sys>(s: &S, iid: u64, at: u64, size: u64, to: u64) -> Answer {
+    crate::d3dcompiler::reflect(s, at, size, iid, to, crate::d3dreflect::EARLY)
+}
+/// Versions 41 and 42: of Direct3D 11's interface as it was then. `d3dold40` and `d3dold43` have those of versions 40 and 43.
+pub fn D3DReflect<S: Sys>(s: &S, at: u64, size: u64, iid: u64, to: u64) -> Answer {
+    crate::d3dcompiler::reflect(s, at, size, iid, to, crate::d3dreflect::MIDDLE)
+}

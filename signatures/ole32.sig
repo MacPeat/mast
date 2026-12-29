@@ -669,3 +669,55 @@ OleCreateFromFileEx i32(ptr,wstr,ptr,u32,u32,u32,ptr,ptr,ptr,ptr,ptr,ptr,ptr) st
 OleCreateLinkEx i32(ptr,ptr,u32,u32,u32,ptr,ptr,ptr,ptr,ptr,ptr,ptr) stub 0x80004001 - ole2
 OleCreateLinkFromDataEx i32(ptr,ptr,u32,u32,u32,ptr,ptr,ptr,ptr,ptr,ptr,ptr) stub 0x80004001 - ole2
 OleCreateLinkToFileEx i32(wstr,ptr,u32,u32,u32,ptr,ptr,ptr,ptr,ptr,ptr,ptr) stub 0x80004001 - ole2
+
+# The objects of the shader compilers, d3dcompiler_33.dll to d3dcompiler_47.dll. They are here since each of those may be the
+# program's own copy, and this DLL is always Mast's.
+module d3dcompiler
+MastBlob_GetBufferPointer ptr(ptr) implemented -
+MastBlob_GetBufferSize u64(ptr) implemented -
+module d3dreflect
+MastReflect_GetDesc i32(ptr,ptr) implemented -
+MastReflect_GetConstantBufferByIndex ptr(ptr,u32) implemented -
+MastReflect_GetConstantBufferByName ptr(ptr,str) implemented -
+MastReflect_GetResourceBindingDesc i32(ptr,u32,ptr) implemented -
+MastReflect_GetResourceBindingDescByName i32(ptr,str,ptr) implemented -
+MastReflect_GetInputParameterDesc i32(ptr,u32,ptr) implemented -
+MastReflect_GetOutputParameterDesc i32(ptr,u32,ptr) implemented -
+MastReflect_GetPatchConstantParameterDesc i32(ptr,u32,ptr) implemented -
+MastReflect_GetVariableByName ptr(ptr,str) implemented -
+MastReflect_GetMovInstructionCount u32(ptr) implemented -
+MastReflect_GetMovcInstructionCount u32(ptr) implemented -
+MastReflect_GetConversionInstructionCount u32(ptr) implemented -
+MastReflect_GetBitwiseInstructionCount u32(ptr) implemented -
+MastReflect_GetGSInputPrimitive u32(ptr) implemented -
+MastReflect_IsSampleFrequencyShader i32(ptr) implemented -
+MastReflect_GetNumInterfaceSlots u32(ptr) implemented -
+MastReflect_GetMinFeatureLevel i32(ptr,ptr) implemented -
+MastReflect_GetThreadGroupSize u32(ptr,ptr,ptr,ptr) implemented -
+MastReflect_GetRequiresFlags u64(ptr) implemented -
+MastReflectBuffer_GetDesc i32(ptr,ptr) implemented -
+MastReflectBuffer_GetVariableByIndex ptr(ptr,u32) implemented -
+MastReflectBuffer_GetVariableByName ptr(ptr,str) implemented -
+MastReflectVariable_GetDesc i32(ptr,ptr) implemented -
+MastReflectVariable_GetType ptr(ptr) implemented -
+MastReflectVariable_GetBuffer ptr(ptr) implemented -
+MastReflectVariable_GetInterfaceSlot u32(ptr,u32) implemented -
+MastReflectType_GetDesc i32(ptr,ptr) implemented -
+MastReflectType_GetMemberTypeByIndex ptr(ptr,u32) implemented -
+MastReflectType_GetMemberTypeByName ptr(ptr,str) implemented -
+MastReflectType_GetMemberTypeName ptr(ptr,u32) implemented -
+MastReflectType_IsEqual i32(ptr,ptr) implemented -
+MastReflectType_GetSubType ptr(ptr) implemented -
+MastReflectType_GetBaseClass ptr(ptr) implemented -
+MastReflectType_GetNumInterfaces u32(ptr) implemented -
+MastReflectType_GetInterfaceByIndex ptr(ptr,u32) implemented -
+MastReflectType_IsOfType i32(ptr,ptr) implemented -
+MastReflectType_ImplementsInterface i32(ptr,ptr) implemented -
+MastReflect10_GetMovInstructionCount i32(ptr,ptr) implemented -
+MastReflect10_GetMovcInstructionCount i32(ptr,ptr) implemented -
+MastReflect10_GetConversionInstructionCount i32(ptr,ptr) implemented -
+MastReflect10_GetBitwiseInstructionCount i32(ptr,ptr) implemented -
+MastReflect10_GetGSInputPrimitive i32(ptr,ptr) implemented -
+MastReflect10_IsLevel9Shader i32(ptr,ptr) implemented -
+MastReflect10_IsSampleFrequencyShader i32(ptr,ptr) implemented -
+data MastD3dTables 4608

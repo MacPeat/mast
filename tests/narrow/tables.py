@@ -63,7 +63,7 @@ def rows():
                 same.append((dll, words[1], words[2:]))
             elif words[0] == 'without':
                 without.setdefault(dll, set()).update(words[1:])
-            elif words[0] == 'module':
+            elif words[0] in ('module', 'ordinals'):
                 pass
             elif words[0] == 'data':
                 exports[dll].add(words[1])
@@ -265,6 +265,10 @@ class Narrow:
                 self.special.update((dll, n) for n in words[1:])
             elif words[0] == 'same32':
                 pass
+            elif words[0] == 'ordinal32':
+                if len(words) != 3 or not words[2].isdigit():
+                    raise Wrong(where + ': what is that?')
+                row(words[1])
             elif words[0] in ('size', 'only64', 'cdecl') and '(' not in line:
                 into = {'size': self.wide, 'only64': self.only64, 'cdecl': self.cdecl}[words[0]]
                 for name in words[1:]:

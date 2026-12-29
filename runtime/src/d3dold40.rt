@@ -1,0 +1,11 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! D3DCompiler_40.dll's reflection, which has a shorter structure for a variable than versions 41 and 42, see `d3dold`.
+
+use crate::effects::*;
+use crate::state::*;
+
+pub fn D3DReflect<S: Sys>(s: &S, at: u64, size: u64, iid: u64, to: u64) -> Answer {
+    crate::d3dcompiler::reflect(s, at, size, iid, to, crate::d3dreflect::FIRST_11)
+}
