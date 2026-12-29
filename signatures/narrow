@@ -2302,6 +2302,8 @@ SetupInstallServicesFromInfSectionExA = shared
 dll kernelbase.dll
 SetThreadSelectedCpuSetMasks = shared
 SetProcessDefaultCpuSetMasks = shared
+RegisterAppStateChangeNotification = shared
+UnregisterAppStateChangeNotification = shared
 
 # D3D_SHADER_MACRO, ID3DInclude and what the pointers hold are in the program's own layout.
 dll d3dcompiler_47.dll
@@ -2357,6 +2359,7 @@ RasEnumConnectionsA = shared
 RasEnumConnectionsW = shared
 
 dll imagehlp.dll
+ImageGetDigestStream bool(handle,u32,cb:bool(ptr,ptr,u32),ptr)
 MapAndLoad = shared
 UnMapAndLoad = shared
 ImageUnload = shared

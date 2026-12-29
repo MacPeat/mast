@@ -17,8 +17,9 @@
 | Launcher | How far |
 | --- | --- |
 | **Steam** | ● Installs, updates, signs in, shows the library and starts games |
-| **Rockstar Games** | ◐ Signs in and shows its main window |
-| **Ubisoft Connect, Battle.net, Epic Games** | ◐ Install, and show their login. Nobody has signed in yet |
+| **Rockstar Games** | ● Signs in and starts GTA V Enhanced |
+| **Epic Games** | ● Signs in, stays signed in, and starts Hogwarts Legacy, as a person reported |
+| **Ubisoft Connect, Battle.net** | ◐ Install, and show their login. Nobody has signed in yet |
 
 Steam is at its library page in 8 to 10 seconds.
 

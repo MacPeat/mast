@@ -1664,3 +1664,7 @@ Wow64SetThreadContext bool(handle,ptr) implemented
 module rtl
 # kernel32's alone on Windows, where every thread's function is called from.
 BaseThreadInitThunk void(u32,ptr,ptr) partial -
+module appstate appnotify
+# twinapi.appcore.dll's on Windows; programs ask the API set for them.
+RegisterAppStateChangeNotification u32(ptr,ptr,ptr) implemented
+UnregisterAppStateChangeNotification void(ptr) implemented

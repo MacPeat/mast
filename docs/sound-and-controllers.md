@@ -29,7 +29,7 @@ Sound is heard 32 ms after a program writes it.
 | **Wheels and sticks** | Buttons and axes. No force feedback |
 
 > [!NOTE]
-> Tested with virtual controllers. No real one has been tried yet.
+> Tested with virtual controllers. Of real ones, a person has played with an Xbox One controller on a cable.
 
 ## Video
 

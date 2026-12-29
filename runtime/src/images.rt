@@ -137,6 +137,113 @@ const LOADED: u64 = 2288;
 const BAD_FORMAT: u64 = 193;
 const NO_HANDLE: u64 = 0xFFFFFFFFFFFFFFFF;
 
+// The bytes of a file that its digest is made of.
+
+/// The most ranges that are left out, and how many bytes the callback gets at a time.
+const RANGES: u64 = 64;
+const PIECE: u64 = 0x100000;
+/// Where in the file an address of the image is, or 0.
+fn place(b: u64, size: u64, sections: u64, count: u64, address: u64) -> u64 {
+    for i in 0..count {
+        let h = b + sections + 40 * i;
+        let (start, length, at) = (peek32(h + 12), peek32(h + 16), peek32(h + 20));
+        if address >= start && address < start + length && at + address - start < size { return at + address - start; }
+    }
+    0
+}
+struct Ranges { at: u64, count: u64, size: u64 }
+impl Ranges {
+    /// A part of the file, no further than its end.
+    fn add(&mut self, from: u64, length: u64) {
+        if from == 0 || from >= self.size || length == 0 || self.count >= RANGES { return; }
+        poke(self.at + 16 * self.count, from);
+        poke(self.at + 16 * self.count + 8, if from + length > self.size { self.size } else { from + length });
+        self.count += 1;
+    }
+}
+/// Gives the callback a part of the file but for what is in `out`; false when it says to stop.
+fn stream<S: Sys>(s: &S, base: u64, from: u64, end: u64, out: &Ranges, call: u64, context: u64) -> Result<bool, Fault> {
+    let mut at = from;
+    while at < end {
+        // The next one that begins here or later, and what this one covers.
+        let mut stop = end;
+        let mut past = at;
+        for i in 0..out.count {
+            let (a, z) = (peek(out.at + 16 * i), peek(out.at + 16 * i + 8));
+            if a <= at && z > past { past = z; }
+            if a > at && a < stop { stop = a; }
+        }
+        if past > at { at = past; continue; }
+        let n = if stop - at > PIECE { PIECE } else { stop - at };
+        if s.call(call, &[context, base + at, n])? & 0xFFFFFFFF == 0 { return Ok(false); }
+        at += n;
+    }
+    Ok(true)
+}
+/// ImageGetDigestStream: the headers and the sections in their order in the file, then the resources, then what is for debuggers, each of
+/// those two if `level` has it. The checksum and the certificates, with their entry, are never in it, nor is what comes after the last
+/// section, by the PE format's appendix on Authenticode. Partial: the page doesn't say which bytes are "import information"; without that
+/// flag it is the table that the loader fills in and that of bound imports that are left out here, and nobody has compared the digest
+/// with that of Windows.
+pub fn ImageGetDigestStream<S: Sys>(s: &S, h: u64, level: u64, call: u64, context: u64) -> Answer {
+    if call == 0 || level & 0xFFFFFFF8 != 0 { return fail(s, ERROR_BAD_PARAMETER); }
+    let size = match crate::k_files::stat_of(s, h) { Ok((_, stat)) if stat.size >> 32 == 0 => stat.size, _ => return fail(s, 6) };
+    if size == 0 { return fail(s, BAD_FORMAT); }
+    let base = view(s, h, false)?;
+    if base == 0 { return Ok(0); }
+    let b = s.span(base, size, READ)?;
+    let nt = header(b, size);
+    let count = if nt == 0 { 0 } else { peek16(b + nt + 6) };
+    let sections = if nt == 0 { 0 } else { nt + 24 + peek16(b + nt + 20) };
+    let kind = if nt == 0 { 0 } else { peek16(b + nt + 24) };
+    if (kind != 0x10B && kind != 0x20B) || sections + 40 * count > size {
+        crate::k_base::UnmapViewOfFile(s, base)?;
+        return fail(s, BAD_FORMAT);
+    }
+    let entries = nt + 24 + if kind == 0x10B { 96 } else { 112 };
+    let known = peek32(b + entries - 4);
+    let entry = |i: u64| -> (u64, u64) { if i < known && entries + 8 * i + 8 <= sections { (peek32(b + entries + 8 * i), peek32(b + entries + 8 * i + 4)) } else { (0, 0) } };
+    let room = scratch(s, 48 * RANGES);
+    let mut out = Ranges { at: room, count: 0, size };
+    let mut resources = Ranges { at: room + 16 * RANGES, count: 0, size };
+    let mut debug = Ranges { at: room + 32 * RANGES, count: 0, size };
+    out.add(nt + 88, 4);
+    if known > 4 { out.add(entries + 32, 8); }
+    let (at, length) = entry(4);
+    out.add(at, length);
+    let (at, length) = entry(2);
+    resources.add(place(b, size, sections, count, at), length);
+    let (at, length) = entry(6);
+    let table = place(b, size, sections, count, at);
+    if table != 0 && table + length <= size {
+        debug.add(table, length);
+        for i in 0..length / 28 { debug.add(peek32(b + table + 28 * i + 24), peek32(b + table + 28 * i + 16)); }
+    }
+    if level & 4 == 0 {
+        let (at, length) = entry(12);
+        out.add(place(b, size, sections, count, at), length);
+        // Bound imports are in the headers, where an address is the place in the file.
+        let (at, length) = entry(11);
+        out.add(at, length);
+    }
+    // What is said later isn't said with the image.
+    let fixed = out.count;
+    for list in [&resources, &debug].iter() { for i in 0..list.count { let a = peek(list.at + 16 * i); out.add(a, peek(list.at + 16 * i + 8) - a); } }
+    let mut end = peek32(b + nt + 84);
+    for i in 0..count { let q = b + sections + 40 * i; let z = peek32(q + 20) + peek32(q + 16); if peek32(q + 16) != 0 && z > end { end = z; } }
+    if end > size { end = size; }
+    let mut good = stream(s, base, 0, end, &out, call, context)?;
+    out.count = fixed;
+    for (flag, list) in [(2u64, &resources), (1, &debug)].iter() {
+        if level & *flag == 0 { continue; }
+        for i in 0..list.count { if good { good = stream(s, base, peek(list.at + 16 * i), peek(list.at + 16 * i + 8), &out, call, context)?; } }
+    }
+    let e = last_error(s);
+    crate::k_base::UnmapViewOfFile(s, base)?;
+    if !good { return fail(s, e); }
+    Ok(1)
+}
+
 /// The file of a name, or of the path `places` as SearchPath has it, with the extension if it has none.
 fn open_image<S: Sys>(s: &S, name: u64, places: u64, extension: &[u8], write: bool) -> Result<Option<(u64, u64)>, Fault> {
     let (access, share) = (if write { 0xC0000000 } else { 0x80000000 }, 1);

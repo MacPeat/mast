@@ -37,6 +37,17 @@ for bits in 64 32; do
   $gcc $flags -shared -DWHOLE "$here/broken.c" -o "$at/plug/whole.dll" -L"$at/lib" -lextra
   $gcc $flags "$here/dlls.c" -o "$at/dlls.exe"
   $gcc $flags "$here/imports.c" -o "$at/imports.exe" -L"$at/lib" -lnear
+  # A shader compiler that needs what no C runtime has, in a folder of its own, and one of a version that Mast doesn't have.
+  mkdir -p "$at/system"
+  printf 'LIBRARY ucrtbase.dll\nEXPORTS\n missing_f\n' > "$at/lib/x.def"; "$tool" -d "$at/lib/x.def" -l "$at/lib/libcrt.a"
+  printf 'LIBRARY d3dcompiler_47.dll\nEXPORTS\n D3DCreateBlob%s\n' "$([ $bits = 64 ] || echo @8)" > "$at/lib/x.def"; "$tool" -k -d "$at/lib/x.def" -l "$at/lib/libcompiler.a"
+  $gcc $flags -shared "$here/broken.c" -o "$at/system/d3dcompiler_47.dll" -L"$at/lib" -lfar -lcrt
+  cp "$at/system/d3dcompiler_47.dll" "$at/system/d3dcompiler_46.dll"; cp "$at/far.dll" "$at/system/"
+  printf '1 24 "system.manifest"\n1 RCDATA { "a resource, and some more of it" }\n' > "$at/system/x.rc"
+  printf '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"/>' > "$at/system/system.manifest"
+  (cd "$at/system" && ${gcc%gcc}windres x.rc x.o)
+  $gcc $flags -g -Wl,--build-id "$here/system.c" "$at/system/x.o" -o "$at/system/system.exe"
+  $gcc $flags -DLINKED "$here/system.c" -o "$at/system/linked.exe" -L"$at/lib" -lcompiler
   echo "$bits-bit"
   without="mast: whole.dll needs extra.dll, which is neither part of Mast nor beside the program"
   said "an import that leads on" "  imported: 1077
@@ -54,6 +65,16 @@ flags: 19 checks, 0 failed" "$(start dlls.exe flags)"
 folders: 11 checks, 0 failed" "$(start dlls.exe folders)"
   said "a mod's DLL" "proxy: 4 checks, 0 failed" "$(MAST_GAME_OVERRIDE=version.dll=n,b start dlls.exe proxy)"
   said "a header that is gone" "wiped: $([ $bits = 64 ] && echo 3 || echo 2) checks, 0 failed" "$(start dlls.exe wiped)"
+  stands="mast: d3dcompiler_47.dll needs missing_f of ucrtbase.dll, which isn't there
+mast: Mast's own d3dcompiler_47.dll runs instead of the program's"
+  said "a shader compiler that can't run" "$stands
+$stands
+mast: d3dcompiler_46.dll needs missing_f of ucrtbase.dll, which isn't there
+system: 6 checks, 0 failed" "$(start system/system.exe compiler)"
+  said "one that the program is linked to" "$stands
+linked: 00000000 1" "$(start system/linked.exe)"
+  said "smaller DLLs" "system: 17 checks, 0 failed" "$(start system/system.exe)"
+  said "a file's digest" "$(python3 "$here/digest.py" "$at/system/system.exe")" "$(start system/system.exe digest system.exe)"
   said "the end of the process" "  user starts, base 1
 ending: 1 checks, 0 failed
   user goes, base 1

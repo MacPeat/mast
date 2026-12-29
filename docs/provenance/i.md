@@ -66,6 +66,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ImageEnumerateCertificates` | imagehlp.dll | implemented | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imagehlp/nf-imagehlp-imageenumeratecertificates) | – | Waits | Waits |
 | `ImageGetCertificateData` | imagehlp.dll | implemented | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imagehlp/nf-imagehlp-imagegetcertificatedata) | – | Waits | Waits |
 | `ImageGetCertificateHeader` | imagehlp.dll | implemented | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imagehlp/nf-imagehlp-imagegetcertificateheader) | – | Waits | Waits |
+| `ImageGetDigestStream` | imagehlp.dll | partial | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imagehlp/nf-imagehlp-imagegetdigeststream) | – | Waits | Waits |
 | `ImagehlpApiVersion` | dbghelp.dll | implemented | `runtime/src/symbols.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/dbghelp/nf-dbghelp-imagehlpapiversion) | – | Waits | Waits |
 | `ImagehlpApiVersionEx` | dbghelp.dll | implemented | `runtime/src/symbols.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/dbghelp/nf-dbghelp-imagehlpapiversionex) | – | Waits | Waits |
 | `ImageList_Add` | comctl32.dll | implemented | `runtime/src/imagelist.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-imagelist_add) | – | Waits | Waits |
@@ -116,11 +117,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ImageUnload` | imagehlp.dll | implemented | `runtime/src/images.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imagehlp/nf-imagehlp-imageunload) | – | Waits | Waits |
 | `imaxabs` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_text.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/imaxabs) | 1 fields | Waits | Waits |
 | `imaxdiv` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_text.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/imaxdiv) | 2 fields | Waits | Waits |
-| `ImmAssociateContext` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immassociatecontext) | – | Waits | Waits |
-| `ImmAssociateContextEx` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immassociatecontextex) | – | Waits | Waits |
+| `ImmAssociateContext` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immassociatecontext) | – | Waits | Waits |
+| `ImmAssociateContextEx` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immassociatecontextex) | – | Waits | Waits |
 | `ImmConfigureIMEA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immconfigureimea) | – | Waits | Waits |
 | `ImmConfigureIMEW` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immconfigureimew) | – | Waits | Waits |
-| `ImmCreateContext` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immcreatecontext) | – | Waits | Waits |
+| `ImmCreateContext` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immcreatecontext) | – | Waits | Waits |
 | `ImmCreateIMCC` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immcreateimcc) | – | Waits | Waits |
 | `ImmCreateSoftKeyboard` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immcreatesoftkeyboard) | – | Waits | Waits |
 | `ImmDestroyContext` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immdestroycontext) | – | Waits | Waits |
@@ -137,18 +138,18 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ImmGenerateMessage` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immgeneratemessage) | – | Waits | Waits |
 | `ImmGetCandidateListA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcandidatelista) | – | Waits | Waits |
 | `ImmGetCandidateListCountA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcandidatelistcounta) | – | Waits | Waits |
-| `ImmGetCandidateListCountW` | imm32.dll | implemented | `runtime/src/shell_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcandidatelistcountw) | – | Waits | Waits |
-| `ImmGetCandidateListW` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcandidatelistw) | – | Waits | Waits |
+| `ImmGetCandidateListCountW` | imm32.dll | partial | `runtime/src/shell_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcandidatelistcountw) | – | Waits | Waits |
+| `ImmGetCandidateListW` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcandidatelistw) | – | Waits | Waits |
 | `ImmGetCandidateWindow` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcandidatewindow) | – | Waits | Waits |
 | `ImmGetCompositionFontA` | imm32.dll | implemented | `runtime/src/shell_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionfonta) | – | Waits | Waits |
 | `ImmGetCompositionFontW` | imm32.dll | implemented | `runtime/src/shell_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionfontw) | – | Waits | Waits |
-| `ImmGetCompositionStringA` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionstringa) | – | Waits | Waits |
-| `ImmGetCompositionStringW` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionstringw) | – | Waits | Waits |
-| `ImmGetCompositionWindow` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionwindow) | – | Waits | Waits |
-| `ImmGetContext` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcontext) | – | Waits | Waits |
+| `ImmGetCompositionStringA` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionstringa) | – | Waits | Waits |
+| `ImmGetCompositionStringW` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionstringw) | – | Waits | Waits |
+| `ImmGetCompositionWindow` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcompositionwindow) | – | Waits | Waits |
+| `ImmGetContext` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcontext) | – | Waits | Waits |
 | `ImmGetConversionListA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetconversionlista) | – | Waits | Waits |
 | `ImmGetConversionListW` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetconversionlistw) | – | Waits | Waits |
-| `ImmGetConversionStatus` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetconversionstatus) | – | Waits | Waits |
+| `ImmGetConversionStatus` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetconversionstatus) | – | Waits | Waits |
 | `ImmGetDefaultIMEWnd` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetdefaultimewnd) | – | Waits | Waits |
 | `ImmGetDescriptionA` | imm32.dll | implemented | `runtime/src/shell_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetdescriptiona) | – | Waits | Waits |
 | `ImmGetDescriptionW` | imm32.dll | implemented | `runtime/src/shell_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetdescriptionw) | – | Waits | Waits |
@@ -161,7 +162,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ImmGetIMEFileNameW` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetimefilenamew) | – | Waits | Waits |
 | `ImmGetImeMenuItemsA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetimemenuitemsa) | – | Waits | Waits |
 | `ImmGetImeMenuItemsW` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetimemenuitemsw) | – | Waits | Waits |
-| `ImmGetOpenStatus` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetopenstatus) | – | Waits | Waits |
+| `ImmGetOpenStatus` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetopenstatus) | – | Waits | Waits |
 | `ImmGetProperty` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetproperty) | – | Waits | Waits |
 | `ImmGetRegisterWordStyleA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetregisterwordstylea) | – | Waits | Waits |
 | `ImmGetRegisterWordStyleW` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetregisterwordstylew) | – | Waits | Waits |
@@ -174,21 +175,21 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `ImmIsUIMessageW` | imm32.dll | implemented | `runtime/src/shell_more.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immisuimessagew) | – | Waits | Waits |
 | `ImmLockIMC` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immlockimc) | – | Waits | Waits |
 | `ImmLockIMCC` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immlockimcc) | – | Waits | Waits |
-| `ImmNotifyIME` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immnotifyime) | – | Waits | Waits |
+| `ImmNotifyIME` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immnotifyime) | – | Waits | Waits |
 | `ImmRegisterWordA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immregisterworda) | – | Waits | Waits |
 | `ImmRegisterWordW` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immregisterwordw) | – | Waits | Waits |
 | `ImmReleaseContext` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immreleasecontext) | – | Waits | Waits |
 | `ImmRequestMessageA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immrequestmessagea) | – | Waits | Waits |
 | `ImmRequestMessageW` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immrequestmessagew) | – | Waits | Waits |
 | `ImmReSizeIMCC` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immresizeimcc) | – | Waits | Waits |
-| `ImmSetCandidateWindow` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcandidatewindow) | – | Waits | Waits |
-| `ImmSetCompositionFontA` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionfonta) | – | Waits | Waits |
-| `ImmSetCompositionFontW` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionfontw) | – | Waits | Waits |
+| `ImmSetCandidateWindow` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcandidatewindow) | – | Waits | Waits |
+| `ImmSetCompositionFontA` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionfonta) | – | Waits | Waits |
+| `ImmSetCompositionFontW` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionfontw) | – | Waits | Waits |
 | `ImmSetCompositionStringA` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionstringa) | – | Waits | Waits |
-| `ImmSetCompositionStringW` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionstringw) | – | Waits | Waits |
-| `ImmSetCompositionWindow` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionwindow) | – | Waits | Waits |
-| `ImmSetConversionStatus` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetconversionstatus) | – | Waits | Waits |
-| `ImmSetOpenStatus` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetopenstatus) | – | Waits | Waits |
+| `ImmSetCompositionStringW` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionstringw) | – | Waits | Waits |
+| `ImmSetCompositionWindow` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcompositionwindow) | – | Waits | Waits |
+| `ImmSetConversionStatus` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetconversionstatus) | – | Waits | Waits |
+| `ImmSetOpenStatus` | imm32.dll | partial | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetopenstatus) | – | Waits | Waits |
 | `ImmSetStatusWindowPos` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetstatuswindowpos) | – | Waits | Waits |
 | `ImmShowSoftKeyboard` | imm32.dll | stub | `runtime/src/sys_rest.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/immdev/nf-immdev-immshowsoftkeyboard) | – | Waits | Waits |
 | `ImmSimulateHotKey` | imm32.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsimulatehotkey) | – | Waits | Waits |
@@ -210,6 +211,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `inet_ntoa` | ws2_32.dll | conformant | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-inet_ntoa) | 1 fields | Waits | Waits |
 | `inet_ntop` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inet_ntop) | – | Waits | Waits |
 | `inet_pton` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inet_pton) | – | Waits | Waits |
+| `InetIsOffline` | url.dll | implemented | `runtime/src/url.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/intshcut/nf-intshcut-inetisoffline) | – | Waits | Waits |
 | `InetNtopW` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inetntopw) | – | Waits | Waits |
 | `InetPtonW` | ws2_32.dll | implemented | `runtime/src/winsock.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/ws2tcpip/nf-ws2tcpip-inetptonw) | – | Waits | Waits |
 | `InflateRect` | user32.dll | implemented | `runtime/src/look.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-inflaterect) | – | Waits | Waits |

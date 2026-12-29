@@ -31,29 +31,29 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**C**](docs/provenance/c.md) | 953 | 0 | 623 | 201 | 129 | 47 |
 | [**D**](docs/provenance/d.md) | 514 | 0 | 291 | 100 | 123 | 5 |
 | [**E**](docs/provenance/e.md) | 247 | 0 | 181 | 42 | 24 | 11 |
-| [**F**](docs/provenance/f.md) | 239 | 0 | 136 | 42 | 61 | 48 |
+| [**F**](docs/provenance/f.md) | 240 | 0 | 137 | 42 | 61 | 48 |
 | [**G**](docs/provenance/g.md) | 1,004 | 0 | 729 | 141 | 134 | 77 |
 | [**H**](docs/provenance/h.md) | 35 | 2 | 12 | 12 | 9 | 7 |
-| [**I**](docs/provenance/i.md) | 464 | 2 | 329 | 37 | 96 | 29 |
+| [**I**](docs/provenance/i.md) | 466 | 2 | 311 | 57 | 96 | 29 |
 | [**J**](docs/provenance/j.md) | 12 | 0 | 3 | 4 | 5 | 0 |
 | [**K**](docs/provenance/k.md) | 33 | 0 | 15 | 11 | 7 | 0 |
 | [**L**](docs/provenance/l.md) | 415 | 0 | 106 | 61 | 248 | 27 |
-| [**M**](docs/provenance/m.md) | 2,022 | 0 | 1,631 | 326 | 65 | 18 |
+| [**M**](docs/provenance/m.md) | 2,023 | 0 | 1,632 | 326 | 65 | 18 |
 | [**N**](docs/provenance/n.md) | 380 | 2 | 150 | 78 | 150 | 16 |
-| [**O**](docs/provenance/o.md) | 177 | 0 | 116 | 36 | 25 | 3 |
+| [**O**](docs/provenance/o.md) | 178 | 0 | 117 | 36 | 25 | 3 |
 | [**P**](docs/provenance/p.md) | 567 | 0 | 316 | 67 | 184 | 4 |
 | [**Q**](docs/provenance/q.md) | 64 | 0 | 34 | 13 | 17 | 3 |
-| [**R**](docs/provenance/r.md) | 605 | 0 | 443 | 105 | 57 | 54 |
+| [**R**](docs/provenance/r.md) | 606 | 0 | 444 | 105 | 57 | 54 |
 | [**S**](docs/provenance/s.md) | 1,305 | 0 | 722 | 224 | 359 | 57 |
 | [**T**](docs/provenance/t.md) | 112 | 0 | 78 | 15 | 19 | 15 |
-| [**U**](docs/provenance/u.md) | 126 | 0 | 91 | 17 | 18 | 2 |
+| [**U**](docs/provenance/u.md) | 127 | 0 | 92 | 17 | 18 | 2 |
 | [**V**](docs/provenance/v.md) | 409 | 0 | 370 | 37 | 2 | 6 |
 | [**W**](docs/provenance/w.md) | 464 | 7 | 205 | 58 | 194 | 29 |
 | [**X**](docs/provenance/x.md) | 1 | 0 | 0 | 1 | 0 | 0 |
 | [**Y**](docs/provenance/y.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Z**](docs/provenance/z.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Other**](docs/provenance/other.md) | 853 | 1 | 502 | 350 | 0 | 103 |
-| **All** | **11,404** | **14** | **7,245** | **2,054** | **2,091** | **580** |
+| **All** | **11,411** | **14** | **7,232** | **2,074** | **2,091** | **580** |
 
 <!-- rows end -->
 
@@ -117,6 +117,10 @@ What programs rely on and no page tells. All of it is part of the review.
   outside too: the tables of exports of Microsoft's DLLs, how many bytes of arguments each 32-bit function takes away, what its
   D3DX10 gives them, and what they answered to the same shaders (`tests/shaders/older.cpp`). None was disassembled. The names and
   the order of `ID3D10ShaderReflection1`'s methods are in Microsoft's published metadata.
+- `url.dll`'s handlers have no page. That programs run `rundll32.exe url.dll,FileProtocolHandler ADDRESS` is in the programs, such as
+  Unity's, and what a function gets from rundll32 is on that command's page. The number 380 of `comctl32.dll` is `LoadIconMetric`: three
+  programs that import it by number give it that function's arguments. Which bytes `ImageGetDigestStream` leaves out as import
+  information is Mast's reading of its page, and wasn't compared with Windows.
 
 ### Bridges
 

@@ -212,7 +212,8 @@ pub fn DwmRegisterThumbnail<S: Sys>(s: &S, _to: u64, _from: u64, id: u64) -> Ans
 pub fn DwmUnregisterThumbnail<S: Sys>(_s: &S, _id: u64) -> Answer { Ok(E_INVALIDARG) }
 pub fn DwmUpdateThumbnailProperties<S: Sys>(_s: &S, _id: u64, _properties: u64) -> Answer { Ok(E_INVALIDARG) }
 
-// imm32: no input context; the Mac's input methods send the characters they make as WM_CHAR.
+// imm32: no input context; the Mac's input methods send the characters they make as WM_CHAR. Partial, all that is about a context: a program
+// can't see the text while it is made, nor the candidates, nor say where they show.
 
 pub fn ImmGetContext<S: Sys>(_s: &S, _window: u64) -> Answer { Ok(0) }
 pub fn ImmReleaseContext<S: Sys>(_s: &S, _window: u64, _context: u64) -> Answer { Ok(1) }
