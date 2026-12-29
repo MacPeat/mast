@@ -47,10 +47,13 @@ uint8_t *mast_ec_map;
 // Where the program's memory has the thunk for functions that have none.
 uint64_t mast_ec_thunk;
 // The exports with ARM64 versions, see mast_ec_check, and by how many bits the counter of rdtsc is ahead of the Mac's.
-typedef struct { uint64_t export, begins, function, unused; } Export;
+// `first` is what the export begins with, and `begins` the same but for one that nobody may call directly now, see mast_ec_breaks.
+typedef struct { uint64_t export, begins, function, first; } Export;
 #define EXPORTS (1u << EC_QUICK_BITS)
 #define EXPORTS_BEHIND 512
 Export *mast_ec_quick;
+// The table of the program's pages, with what each may, and of those that have translated code.
+uint64_t mast_ec_pages;
 uint32_t mast_ec_ahead;
 static pthread_key_t key;
 
@@ -96,6 +99,7 @@ void mast_ec_ready(uint64_t t) {
     stack_t s = { .ss_sp = (char *)p + 4096, .ss_size = ALTERNATE };
     sigaltstack(&s, NULL);
     F(F(t, 0x308), EC_TEB_THREAD) = t;
+    mast_ec_pages = F(t, CPU_PAGES);
     F(t, E_READY) = 1;
 }
 
@@ -126,6 +130,28 @@ __attribute__((unused)) static void each_has_its_own_place(int at) {
     }
 }
 
+// The addresses of any thread's breakpoints in debug registers, which only translated code stops at.
+static uint64_t breaks[15], breaks_count;
+static pthread_mutex_t breaks_lock = PTHREAD_MUTEX_INITIALIZER;
+// What a function with one goes the slow way by: none begins with this, as the first byte is no instruction in 64-bit code.
+#define BROKEN 0x0606060606060606ull
+static uint64_t begins_now(uint64_t export, uint64_t first) {
+    // No such function is longer than this. That the next one may have to go the slow way too does no harm.
+    for (uint64_t i = 0; i < breaks_count; i++) if (breaks[i] - export < 1024) return BROKEN;
+    return first;
+}
+// The list of them is another one now.
+uint64_t mast_ec_breaks(const uint64_t *list, uint64_t count) {
+    if (!mast_ec_quick) return 0;
+    pthread_mutex_lock(&breaks_lock);
+    breaks_count = count < 15 ? count : 15;
+    memcpy(breaks, list, breaks_count * 8);
+    for (Export *e = mast_ec_quick; e < mast_ec_quick + EXPORTS + EXPORTS_BEHIND; e++)
+        if (e->export) __atomic_store_n(&e->begins, begins_now(e->export, e->first), __ATOMIC_RELAXED);
+    pthread_mutex_unlock(&breaks_lock);
+    return 1;
+}
+
 // One of Mast's own DLLs is in the process, which stays: its exports with an ARM64 version go into the table. What they begin with is from the
 // signature table and not from memory, where a hook may be already.
 uint64_t mast_ec_library(uint64_t base) {
@@ -137,6 +163,7 @@ uint64_t mast_ec_library(uint64_t base) {
     const uint32_t *functions = (const uint32_t *)(b + exports[7]), *names = (const uint32_t *)(b + exports[8]);
     const uint16_t *numbers = (const uint16_t *)(b + exports[9]);
     uint64_t found = 0;
+    pthread_mutex_lock(&breaks_lock);
     for (const Quick *q = quicks; q < quicks_end; q++) {
         uint32_t low = 0, high = count;
         while (low < high) { uint32_t i = (low + high) / 2; if (strcmp((const char *)b + names[i], q->name) < 0) low = i + 1; else high = i; }
@@ -150,11 +177,13 @@ uint64_t mast_ec_library(uint64_t base) {
         while (e->export && e->export != export) e++;
         // The last place stays empty, where every search ends.
         if (e->export || e + 1 >= mast_ec_quick + EXPORTS + EXPORTS_BEHIND) continue;
-        e->begins = begins ? begins->first : QUICK_NONE;
+        e->first = begins ? begins->first : QUICK_NONE;
+        e->begins = begins_now(export, e->first);
         e->function = (uint64_t)q->function;
         __atomic_store_n(&e->export, export, __ATOMIC_RELEASE);
         found++;
     }
+    pthread_mutex_unlock(&breaks_lock);
     return found;
 }
 

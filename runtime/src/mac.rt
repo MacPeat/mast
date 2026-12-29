@@ -61,7 +61,7 @@ impl Vm for Mac {
         while i < size / 4096 { poke8(to + i, if good { peek8(to + i) & 0x7F } else { 1 }); i += 1; }
     }
     fn renew(&self, at: u64, size: u64) -> bool { host::mmap(at, size, READ_WRITE, PRIVATE | FIXED | NORESERVE | ANONYMOUS, FAILED, 0) == at }
-    fn breaks(&self, list: u64, count: u64) { if !self.arm() { host::x86_breaks(self.thread, list, count); } }
+    fn breaks(&self, list: u64, count: u64) { if !self.arm() { host::x86_breaks(self.thread, list, count); let _ = host::mast_ec_breaks(list, count); } }
     fn forget_code(&self, at: u64, size: u64) { if self.arm() { crate::arm::forget(self, at, size); } else { host::x86_forget(self.thread, at, size); } }
     fn rights(&self, at: u64, size: u64, value: u64) -> bool { !self.arm() && host::x86_rights(self.thread, at, size, value) != 0 }
     fn guard(&self, at: u64, size: u64, value: u64) {

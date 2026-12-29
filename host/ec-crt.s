@@ -235,6 +235,30 @@ ECQ memchr
 3:  mov x0, #0
     ret
 
+// Goes the slow way if a page that is to be written has x86-64 code which was translated: the x86-64 version's writes are what drops the translation. One look at each
+// page is enough, as at a translated write. Places that no program's memory is at have none. x8, x11, x15, x16 and x17 are used.
+.macro NO_CODE at, n
+    cbz \n, 18f
+    sub x16, \n, #1
+    adds x16, \at, x16
+    b.cs Lslow
+    lsr x11, x16, #47
+    cbnz x11, Lslow
+    lsr x16, x16, #12
+    lsr x15, \at, #12
+    adrp x17, _mast_ec_pages@PAGE
+    ldr x17, [x17, _mast_ec_pages@PAGEOFF]
+16: lsr x11, x15, #20
+    ldr x11, [x17, x11, lsl #3]
+    cbz x11, 17f
+    ubfx x8, x15, #0, #20
+    ldrb w11, [x11, x8]
+    tbnz w11, #7, Lslow
+17: cmp x15, x16
+    add x15, x15, #1
+    b.lo 16b
+18:
+.endm
 // Goes the slow way if a refused access could come after a write that changed the source: if two places overlap and are on more than one page. x8 = how
 // far they are apart. x11, x15 and x16 are used.
 .macro ONCE to, from, n
@@ -254,6 +278,7 @@ ECQ memchr
 // `n` bytes from `from` to x12, with x0 as it is, and then to `then`. The places may overlap. Both ends are read before anything is written, and each part before
 // it is; where the target begins within the source, it goes from the end to the beginning. `from` and `n` stay, and may be none of the registers that this uses.
 .macro COPY from, n, then
+    NO_CODE x12, \n
     ONCE x12, \from, \n
     cmp \n, #32
     b.hi 23f
@@ -356,6 +381,7 @@ ECQ memcpy_s
 
 // `n` bytes of what v0 is full of, from `at` on, and back.
 .macro FILL at, n
+    NO_CODE \at, \n
     cmp \n, #16
     b.hs 32f
     fmov x8, d0

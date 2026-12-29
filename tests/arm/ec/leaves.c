@@ -1,7 +1,7 @@
 // Copyright 2026 MetalSharp
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// The functions that ARM64EC code calls without leaving for x86-64 code, see mast_ec_call in host/ec.s: what they do, that a function
+// The functions that ARM64EC code calls without leaving for x86-64 code, see host/ec-quick.h: what they do, that a function
 // which somebody changed runs as it is now, and that they are faster than those that leave. With the argument `speed` it says how long each
 // takes, and some that do leave.
 #include <windows.h>
@@ -76,7 +76,7 @@ static void memory(void) {
     RemoveVectoredExceptionHandler(handler); VirtualFree(pages, 0, MEM_RELEASE);
 }
 
-// Each of the four beside its own x86-64 code: a copy of that behind a `nop` is no function that mast_ec_call knows, so it runs translated.
+// Each of the four beside its own x86-64 code: a copy of that behind a `nop` is no function that mast_ec_check knows, so it runs translated.
 // Any lengths, places and bytes, also where they overlap, and all of the memory around has to be the same.
 static unsigned next(void) { static unsigned long long x = 88172645463325252ull; x ^= x << 13; x ^= x >> 7; x ^= x << 17; return (unsigned)(x >> 16); }
 static void originals(void) {
@@ -137,10 +137,10 @@ static double now(void) { LARGE_INTEGER c, f; QueryPerformanceCounter(&c); Query
 #define TIME(what) ({ double best = 1e9; for (int round = 0; round < 5; round++) { double began = now(); for (int i = 0; i < 100000; i++) { what; } double each = (now() - began) / 100000; if (each < best) best = each; } best; })
 static volatile DWORD sink;
 
-// Those that don't leave have to be much faster than one that does, or mast_ec_call doesn't know them any more.
+// Those that don't leave have to be much faster than one that does, or mast_ec_check doesn't know them any more.
 static void quick(int show) {
     LARGE_INTEGER q; SRWLOCK own = SRWLOCK_INIT;
-    double leaves = TIME(sink += GetCurrentProcessId());
+    double leaves = TIME(sink += GetCommandLineA() != NULL);
     struct { const char *name; double took; int calls; } all[] = {
         { "GetCurrentThreadId", TIME(sink += GetCurrentThreadId()), 1 },
         { "GetLastError", TIME(sink += GetLastError()), 1 },
@@ -152,13 +152,13 @@ static void quick(int show) {
         { "memcmp, 16 bytes", TIME(sink += compare(to, to + 16, 16)), 1 },
         { "an SRW lock, taken and given back", TIME(AcquireSRWLockExclusive(&own); ReleaseSRWLockExclusive(&own)), 2 },
     };
-    if (show) printf("GetCurrentProcessId, which leaves: %.1f ns\n", leaves);
+    if (show) printf("GetCommandLineA, which leaves: %.1f ns\n", leaves);
     for (unsigned i = 0; i < sizeof all / sizeof *all; i++) {
         if (show) printf("%s: %.1f ns\n", all[i].name, all[i].took);
         if (all[i].took > leaves * all[i].calls / 2) { printf("wrong: %s takes %.1f ns, and a call that leaves %.1f\n", all[i].name, all[i].took, leaves); failed++; }
     }
 }
-// Others that programs call all the time, which do leave.
+// Others that programs call all the time.
 static void others(void) {
     HANDLE heap = GetProcessHeap(), event = CreateEventW(NULL, FALSE, FALSE, NULL); DWORD slot = TlsAlloc(); CRITICAL_SECTION section; MEMORY_BASIC_INFORMATION about; SRWLOCK own = SRWLOCK_INIT;
     InitializeCriticalSection(&section); TlsSetValue(slot, &slot);
