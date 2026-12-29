@@ -69,7 +69,7 @@ Games see an **NVIDIA GeForce RTX 4080**, so they offer DLSS. MetalFX does the w
 
 ## Shaders
 
-Games that compile shaders with Microsoft's `d3dcompiler_47.dll` get Mast's own compiler of the same name. Compiled shaders are kept, so the second start
+Games that compile shaders with Microsoft's `d3dcompiler_47.dll`, or with an older version from `D3DCompiler_33.dll` to `D3DCompiler_43.dll`, get Mast's own compiler of the same name. Compiled shaders are kept, so the second start
 of a game is smoother than the first.
 
 More: [Full Mast Specification, Bridges and engines](specification.md#14-bridges-and-engines), and its [shader compiler](specification.md#shaders).

@@ -92,8 +92,8 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastBlanket_CopyProxy` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastBlanket_QueryBlanket` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastBlanket_SetBlanket` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
-| `MastBlob_GetBufferPointer` | d3dcompiler_47.dll | implemented | `runtime/src/d3dcompiler.rt` | no page of its own | – | Waits | Waits |
-| `MastBlob_GetBufferSize` | d3dcompiler_47.dll | implemented | `runtime/src/d3dcompiler.rt` | no page of its own | – | Waits | Waits |
+| `MastBlob_GetBufferPointer` | ole32.dll | implemented | `runtime/src/d3dcompiler.rt` | no page of its own | – | Waits | Waits |
+| `MastBlob_GetBufferSize` | ole32.dll | implemented | `runtime/src/d3dcompiler.rt` | no page of its own | – | Waits | Waits |
 | `MastBrowseProc` | shell32.dll | implemented | `runtime/src/folders.rt` | no page of its own | – | Waits | Waits |
 | `MastButtonProc` | user32.dll | implemented | `runtime/src/controls.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-mastbuttonproc) | – | Waits | Waits |
 | `MastCallbackReturn` | ntdll.dll | implemented | x86 code | guest code, see `signatures/guest.s` | – | Waits | Waits |
@@ -952,9 +952,9 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastNetPoint_Unadvise` | netprofm.dll | implemented | `runtime/src/netlist.rt` | no page of its own | – | Waits | Waits |
 | `MastNotifyNews` | iphlpapi.dll | implemented | `runtime/src/netwatch.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-mastnotifynews) | – | Waits | Waits |
 | `MastNotifyStart` | iphlpapi.dll | implemented | `runtime/src/iphlpapi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-mastnotifystart) | – | Waits | Waits |
-| `MastObject_AddRef` | ole32.dll, d3dcompiler_47.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
-| `MastObject_QueryInterface` | ole32.dll, d3dcompiler_47.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
-| `MastObject_Release` | ole32.dll, d3dcompiler_47.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
+| `MastObject_AddRef` | ole32.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
+| `MastObject_QueryInterface` | ole32.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
+| `MastObject_Release` | ole32.dll, dxva2.dll, hnetcfg.dll, ieframe.dll, inseng.dll, mfplat.dll, mscoree.dll, msxml3.dll, netprofm.dll, oleacc.dll, oleaut32.dll, propsys.dll, riched20.dll, rpcrt4.dll, shell32.dll, uiautomationcore.dll, wintypes.dll | implemented | `runtime/src/comobj.rt` | no page of its own | – | Waits | Waits |
 | `MastOldHost_Close` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |
 | `MastOldHost_Count` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |
 | `MastOldHost_CreateDomain` | mscoree.dll | implemented | `runtime/src/clr.rt` | no page of its own | – | Waits | Waits |
@@ -1045,43 +1045,50 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `MastRecord_RecordCreateCopy` | oleaut32.dll | implemented | `runtime/src/recordinfo.rt` | no page of its own | – | Waits | Waits |
 | `MastRecord_RecordDestroy` | oleaut32.dll | implemented | `runtime/src/recordinfo.rt` | no page of its own | – | Waits | Waits |
 | `MastRecord_RecordInit` | oleaut32.dll | implemented | `runtime/src/recordinfo.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetBitwiseInstructionCount` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetConstantBufferByIndex` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetConstantBufferByName` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetConversionInstructionCount` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetGSInputPrimitive` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetInputParameterDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetMinFeatureLevel` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetMovcInstructionCount` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetMovInstructionCount` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetNumInterfaceSlots` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetOutputParameterDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetPatchConstantParameterDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetRequiresFlags` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetResourceBindingDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetResourceBindingDescByName` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetThreadGroupSize` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_GetVariableByName` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflect_IsSampleFrequencyShader` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectBuffer_GetDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectBuffer_GetVariableByIndex` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectBuffer_GetVariableByName` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetBaseClass` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetInterfaceByIndex` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetMemberTypeByIndex` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetMemberTypeByName` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetMemberTypeName` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetNumInterfaces` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_GetSubType` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_ImplementsInterface` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_IsEqual` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectType_IsOfType` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectVariable_GetBuffer` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectVariable_GetDesc` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectVariable_GetInterfaceSlot` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
-| `MastReflectVariable_GetType` | d3dcompiler_47.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect10_GetBitwiseInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect10_GetConversionInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect10_GetGSInputPrimitive` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect10_GetMovcInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect10_GetMovInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect10_IsLevel9Shader` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect10_IsSampleFrequencyShader` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetBitwiseInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetConstantBufferByIndex` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetConstantBufferByName` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetConversionInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetGSInputPrimitive` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetInputParameterDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetMinFeatureLevel` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetMovcInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetMovInstructionCount` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetNumInterfaceSlots` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetOutputParameterDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetPatchConstantParameterDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetRequiresFlags` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetResourceBindingDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetResourceBindingDescByName` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetThreadGroupSize` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_GetVariableByName` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflect_IsSampleFrequencyShader` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectBuffer_GetDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectBuffer_GetVariableByIndex` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectBuffer_GetVariableByName` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetBaseClass` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetInterfaceByIndex` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetMemberTypeByIndex` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetMemberTypeByName` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetMemberTypeName` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetNumInterfaces` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_GetSubType` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_ImplementsInterface` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_IsEqual` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectType_IsOfType` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectVariable_GetBuffer` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectVariable_GetDesc` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectVariable_GetInterfaceSlot` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
+| `MastReflectVariable_GetType` | ole32.dll | implemented | `runtime/src/d3dreflect.rt` | no page of its own | – | Waits | Waits |
 | `MastRemote_Enter` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastRemote_Listen` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |
 | `MastRemote_Serve` | ole32.dll | implemented | `runtime/src/remote.rt` | no page of its own | – | Waits | Waits |

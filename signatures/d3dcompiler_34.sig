@@ -1,0 +1,7 @@
+# d3dcompiler_34.dll: as d3dcompiler_33.dll.
+dll d3dcompiler_34.dll 0x192600000
+
+same d3dcompiler_33.dll D3DCompileFromMemory D3DDisassembleCode D3DDisassembleEffect D3DGetCodeDebugInfo D3DPreprocessFromMemory D3DReflectCode
+same d3dcompiler_47.dll D3DGetInputAndOutputSignatureBlob D3DGetInputSignatureBlob D3DGetOutputSignatureBlob DebugSetMute
+
+ordinals D3DCompileFromMemory@1 D3DDisassembleCode@2 D3DDisassembleEffect@3 D3DGetCodeDebugInfo@4 D3DGetInputAndOutputSignatureBlob@5 D3DGetInputSignatureBlob@6 D3DGetOutputSignatureBlob@7 D3DPreprocessFromMemory@8 D3DReflectCode@9 DebugSetMute@10

@@ -49,7 +49,7 @@ static int package_of(const char *dll) {
         if (left && rest[left - 1] == 'd' && (left == 1 || rest[left - 2] == 'u' || (rest[left - 2] >= '0' && rest[left - 2] <= '9'))) return NOTHING;
         return version == 80 ? VC2005 : version == 90 ? VC2008 : version == 100 ? VC2010 : version == 110 ? VC2012 : version == 120 ? VC2013 : version == 140 ? VC14 : NOTHING;
     }
-    static const char *const direct[] = {"d3dx9_", "d3dx10", "d3dx11_", "d3dcompiler_3", "d3dcompiler_4", "d3dcsx_", "xinput1_1.", "xinput1_2.", "xinput1_3.", "xaudio2_", "x3daudio1_", "xactengine", "xapofx1_"};
+    static const char *const direct[] = {"d3dx9_", "d3dx10", "d3dx11_", "d3dcompiler_3", "d3dcompiler_40", "d3dcompiler_41", "d3dcompiler_42", "d3dcompiler_43", "d3dcsx_", "xinput1_1.", "xinput1_2.", "xinput1_3.", "xaudio2_", "x3daudio1_", "xactengine", "xapofx1_"};
     for (size_t i = 0; i < sizeof direct / sizeof *direct; i++) if (!strncmp(dll, direct[i], strlen(direct[i]))) return DIRECTX;
     if (!strcmp(dll, "openal32.dll")) return OPENAL;
     if (!strncmp(dll, "physxloader", 11)) return PHYSX;
@@ -89,6 +89,7 @@ int64_t mast_dll_at(const char *folder, const char *place, const char *dll, int6
 }
 
 // The DLLs of packages that a program has the names of, a line for each. One that it loads by itself is in none of its lists of imports.
+// A line of `effects` comes first if it names a target of Direct3D's effects, which Mast's own shader compilers don't do.
 static NSString *named_in(NSString *program) {
     NSMutableOrderedSet *all = [NSMutableOrderedSet orderedSet];
     int f = open([program fileSystemRepresentation], O_RDONLY | O_CLOEXEC);
@@ -113,6 +114,10 @@ static NSString *named_in(NSString *program) {
                 // Visual C++'s own libraries have names of others in them, which they ask for only if they are there.
                 if (package >= DIRECTX) [all addObject:[NSString stringWithUTF8String:name]];
             }
+            BOOL compiles = NO;
+            for (NSString *name in all) compiles = compiles || [name hasPrefix:@"d3dcompiler_"];
+            static const char *const targets[] = {"fx_2_0", "fx_4_0", "fx_4_1", "fx_5_0"};
+            for (size_t i = 0; compiles && i < 4; i++) if (memmem(p, size, targets[i], 7)) { [all insertObject:@"effects" atIndex:0]; break; }
             munmap((void *)p, size);
         }
     }

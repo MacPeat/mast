@@ -1,0 +1,2474 @@
+33: 1 D3DCompileFromMemory 2 D3DDisassembleCode 3 D3DDisassembleEffect 4 D3DGetCodeDebugInfo 5 D3DGetInputAndOutputSignatureBlob 6 D3DGetInputSignatureBlob 7 D3DGetOutputSignatureBlob 8 D3DPreprocessFromMemory 9 D3DReflectCode 10 DebugSetMute
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 8876086c error X3506: unrecognized compiler target 'ps_5_0'
+  cs_5_0 8876086c error X3506: unrecognized compiler target 'cs_5_0'
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+34: 1 D3DCompileFromMemory 2 D3DDisassembleCode 3 D3DDisassembleEffect 4 D3DGetCodeDebugInfo 5 D3DGetInputAndOutputSignatureBlob 6 D3DGetInputSignatureBlob 7 D3DGetOutputSignatureBlob 8 D3DPreprocessFromMemory 9 D3DReflectCode 10 DebugSetMute
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 8876086c error X3506: unrecognized compiler target 'ps_5_0'
+  cs_5_0 8876086c error X3506: unrecognized compiler target 'cs_5_0'
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+35: 1 D3DCompileFromMemory 2 D3DDisassembleCode 3 D3DDisassembleEffect 4 D3DGetCodeDebugInfo 5 D3DGetInputAndOutputSignatureBlob 6 D3DGetInputSignatureBlob 7 D3DGetOutputSignatureBlob 8 D3DPreprocessFromMemory 9 D3DReflectCode 10 DebugSetMute
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 8876086c error X3506: unrecognized compiler target 'ps_5_0'
+  cs_5_0 8876086c error X3506: unrecognized compiler target 'cs_5_0'
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+36: 1 D3DCompileFromMemory 2 D3DDisassembleCode 3 D3DDisassembleEffect 4 D3DGetCodeDebugInfo 5 D3DGetInputAndOutputSignatureBlob 6 D3DGetInputSignatureBlob 7 D3DGetOutputSignatureBlob 8 D3DPreprocessFromMemory 9 D3DReflectCode 10 DebugSetMute
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 8876086c error X3506: unrecognized compiler target 'ps_5_0'
+  cs_5_0 8876086c error X3506: unrecognized compiler target 'cs_5_0'
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+37: 1 D3DCompileFromMemory 2 D3DDisassembleCode 3 D3DDisassembleEffect 4 D3DGetCodeDebugInfo 5 D3DGetInputAndOutputSignatureBlob 6 D3DGetInputSignatureBlob 7 D3DGetOutputSignatureBlob 8 D3DPreprocessFromMemory 9 D3DReflectCode 10 DebugSetMute
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 8876086c error X3506: unrecognized compiler target 'ps_5_0'
+  cs_5_0 8876086c error X3506: unrecognized compiler target 'cs_5_0'
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+38: 1 D3DCompileFromMemory 2 D3DDisassembleCode 3 D3DDisassembleEffect 4 D3DGetCodeDebugInfo 5 D3DGetInputAndOutputSignatureBlob 6 D3DGetInputSignatureBlob 7 D3DGetOutputSignatureBlob 8 D3DPreprocessFromMemory 9 D3DReflectCode 10 D3DReturnFailure1 11 DebugSetMute
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 8876086c error X3506: unrecognized compiler target 'ps_5_0'
+  cs_5_0 8876086c error X3506: unrecognized compiler target 'cs_5_0'
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+39: 1 D3DCompileFromMemory 2 D3DDisassembleCode 3 D3DDisassembleEffect 4 D3DGetCodeDebugInfo 5 D3DGetInputAndOutputSignatureBlob 6 D3DGetInputSignatureBlob 7 D3DGetOutputSignatureBlob 8 D3DPreprocessFromMemory 9 D3DReflectCode 10 D3DReturnFailure1 11 DebugSetMute
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 112 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f
+    in 00000000 SV_VertexID 0 1 6 1 1 1
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0
+    out 00000000 TEXCOORD 1 1 0 3 3 c
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 40 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    let go 0
+   10.1: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+    shader 41 1 3 2 1, 112 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 0
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0
+    in 00000000 TEXCOORD 1 1 0 3 3 3
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 1 0 0, 0 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 1 0 0, 0 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 0 bytes
+      a
+      type 00000000 0 3 1 1 1 0 0, 0 bytes
+      b
+      type 00000000 1 2 1 2 1 0 4, 0 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 00000000 0, level 9 00000000 0, samples 00000000 0, nowhere 80070057
+    let go 0
+   11 of 42: 80004002
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 00000000 00000000 80004002 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 8876086c error X3506: unrecognized compiler target 'ps_5_0'
+  cs_5_0 8876086c error X3506: unrecognized compiler target 'cs_5_0'
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+40: 1 DebugSetMute 2 D3DCompile 3 D3DDisassemble 4 D3DDisassemble10Effect 5 D3DGetDebugInfo 6 D3DGetInputAndOutputSignatureBlob 7 D3DGetInputSignatureBlob 8 D3DGetOutputSignatureBlob 9 D3DPreprocess 10 D3DReflect 11 D3DReturnFailure1 12 D3DStripShader
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 152 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f 0, 28 bytes
+    in 00000000 SV_VertexID 0 1 6 1 1 1 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    out 00000000 TEXCOORD 1 1 0 3 3 c 0, 28 bytes
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 40 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 41 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 50 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_5_0
+  cs_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 50050 1 2 0 0, 152 bytes
+    resource 00000000 o 4 0 1 0 5 1 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    in 80070057
+    in 80070057
+    in 80070057
+    out 80070057
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 0 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 0 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 0 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 52
+   D3DGetOutputSignatureBlob 00000000 52
+   D3DGetInputAndOutputSignatureBlob 00000000 72
+   debug 80004005
+   text 00000000 cs_5_0
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+41: 1 D3DAssemble 2 DebugSetMute 3 D3DCompile 4 D3DDisassemble 5 D3DDisassemble10Effect 6 D3DGetDebugInfo 7 D3DGetInputAndOutputSignatureBlob 8 D3DGetInputSignatureBlob 9 D3DGetOutputSignatureBlob 10 D3DPreprocess 11 D3DReflect 12 D3DReturnFailure1 13 D3DStripShader
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 152 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f 0, 28 bytes
+    in 00000000 SV_VertexID 0 1 6 1 1 1 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    out 00000000 TEXCOORD 1 1 0 3 3 c 0, 28 bytes
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 40 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 41 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 50 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_5_0
+  cs_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 50050 1 2 0 0, 152 bytes
+    resource 00000000 o 4 0 1 0 5 1 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    in 80070057
+    in 80070057
+    in 80070057
+    out 80070057
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 52
+   D3DGetOutputSignatureBlob 00000000 52
+   D3DGetInputAndOutputSignatureBlob 00000000 72
+   debug 80004005
+   text 00000000 cs_5_0
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+42: 1 D3DAssemble 2 DebugSetMute 3 D3DCompile 4 D3DDisassemble 5 D3DDisassemble10Effect 6 D3DGetDebugInfo 7 D3DGetInputAndOutputSignatureBlob 8 D3DGetInputSignatureBlob 9 D3DGetOutputSignatureBlob 10 D3DPreprocess 11 D3DReflect 12 D3DReturnFailure1 13 D3DStripShader
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 10040 1 1 2 2, 152 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f 0, 28 bytes
+    in 00000000 SV_VertexID 0 1 6 1 1 1 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    out 00000000 TEXCOORD 1 1 0 3 3 c 0, 28 bytes
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 40 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 41 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 50 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_5_0
+  cs_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+    shader 50050 1 2 0 0, 152 bytes
+    resource 00000000 o 4 0 1 0 5 1 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    in 80070057
+    in 80070057
+    in 80070057
+    out 80070057
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 43: 80004002
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 00000000 80004002 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 52
+   D3DGetOutputSignatureBlob 00000000 52
+   D3DGetInputAndOutputSignatureBlob 00000000 72
+   debug 80004005
+   text 00000000 cs_5_0
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+43: 1 D3DAssemble 2 DebugSetMute 3 D3DCompile 4 D3DCompressShaders 5 D3DCreateBlob 6 D3DDecompressShaders 7 D3DDisassemble 8 D3DDisassemble10Effect 9 D3DGetBlobPart 10 D3DGetDebugInfo 11 D3DGetInputAndOutputSignatureBlob 12 D3DGetInputSignatureBlob 13 D3DGetOutputSignatureBlob 14 D3DPreprocess 15 D3DReflect 16 D3DReturnFailure1 17 D3DStripShader
+  vs_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 80004002
+   11 of 43: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+    shader 10040 1 1 2 2, 152 bytes
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    resource 80070057
+    in 00000000 POSITION 0 0 0 3 f f 0, 28 bytes
+    in 00000000 SV_VertexID 0 1 6 1 1 1 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    out 00000000 TEXCOORD 1 1 0 3 3 c 0, 28 bytes
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 124
+   D3DGetInputAndOutputSignatureBlob 00000000 216
+   debug 80004005
+   text 00000000 vs_4_0
+  ps_4_0 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 80004002
+   11 of 43: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+    shader 40 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_0
+  ps_4_1 00000000 RDEF ISGN OSGN SHDR STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 80004002
+   11 of 43: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+    shader 41 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_4_1
+  ps_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 80004002
+   11 of 43: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+    shader 50 1 3 2 1, 152 bytes
+    resource 00000000 k 3 1 1 1 0 0 0
+    resource 00000000 t 2 2 1 d 5 4 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    in 00000000 SV_Position 0 0 1 3 f 0 0, 28 bytes
+    in 00000000 TEXCOORD 1 1 0 3 3 3 0, 28 bytes
+    in 80070057
+    out 00000000 SV_Target 0 0 40 3 f 0 0, 28 bytes
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 00000000 t
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    let go 0
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 124
+   D3DGetOutputSignatureBlob 00000000 88
+   D3DGetInputAndOutputSignatureBlob 00000000 180
+   debug 80004005
+   text 00000000 ps_5_0
+  cs_5_0 00000000 RDEF ISGN OSGN SHEX STAT
+   10: 80004002
+   10.1: 80004002
+   11 of 42: 80004002
+   11 of 43: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+    shader 50050 1 2 0 0, 152 bytes
+    resource 00000000 o 4 0 1 0 5 1 ffffffff
+    resource 00000000 A 0 1 1 1 0 0 0
+    resource 80070057
+    resource 80070057
+    in 80070057
+    in 80070057
+    in 80070057
+    out 80070057
+    out 80070057
+    out 80070057
+    buffer 00000000 A 0 3 50 0
+     variable 00000000 c 0 10, no value, 1 bytes
+      type 00000000 1 3 1 4 0 0 0, 1 bytes
+     variable 00000000 m 10 1c, no value, 1 bytes
+      type 00000000 3 3 3 2 0 0 0, 1 bytes
+     variable 00000000 s 30 1c, no value, 1 bytes
+      type 00000000 5 0 1 3 2 2 0, 1 bytes
+      a
+      type 00000000 0 3 1 1 0 0 0, 1 bytes
+      b
+      type 00000000 1 2 1 2 0 0 4, 1 bytes
+      none
+      type 80004005
+     variable 80004005
+    by name 00000000 m
+    by name 80070057 
+    by name 80070057 
+    primitive 0, samples 0, slots 0, level 80070057
+    group 24 2 3 4
+    let go 0
+   11 of 47: 80004002
+   IUnknown: 00000000
+    asked: 80004002 80004002 80004002 00000000 80004002 00000000
+   D3DGetInputSignatureBlob 00000000 52
+   D3DGetOutputSignatureBlob 00000000 52
+   D3DGetInputAndOutputSignatureBlob 00000000 72
+   debug 80004005
+   text 00000000 cs_5_0
+  vs_1_1 00000000 fffe0101
+  vs_2_0 00000000 fffe0200
+  vs_3_0 00000000 fffe0300
+  ps_2_0 00000000 ffff0200
+  ps_2_a 00000000 ffff0201
+  ps_3_0 00000000 ffff0300
+  preprocessed 00000000 3 + 3
+  by number 1
+older: done

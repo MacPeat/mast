@@ -426,9 +426,24 @@ pub fn check(path: u64, to: u64) -> u64 {
     match r { Ok(report) => { poke(to, report); launch::OK }, Err(e) => e }
 }
 
+/// `module::older_compiler`, for a name of one byte for each character.
+fn older_compiler(dll: u64) -> bool {
+    let mut wide = [0u16; 18];
+    if length(dll) != 18 { return false; }
+    for i in 0..18u64 { wide[i as usize] = peek8(dll + i) as u16; }
+    crate::module::older_compiler(&wide as *const [u16; 18] as u64, 18)
+}
+fn beside_it(s: &Mac, folder: u64, dll: u64) -> bool {
+    let mut b = Buffer::new(s);
+    b.bytes(folder, length(folder));
+    b.byte(47);
+    b.bytes(dll, length(dll));
+    host::access(b.ended(), 4) & 0xFFFFFFFF == 0
+}
+
 /// For host/addons.m: the DLLs that are nowhere for this program, in a text that the caller frees, a line for each. Without those the
 /// program can't start. Then those of `more`, a text of the same kind, that are nowhere either, each after a `?`. `place` is the
-/// container's folder.
+/// container's folder. After a line of `effects` an older shader compiler counts as missing if only Mast has it.
 fn lacking_of(s: &Mac, path: u64, place: u64, more: u64) -> Result<u64, u64> {
     let db = database(s)?;
     let walk = walked(s, &db, path, place);
@@ -441,13 +456,16 @@ fn lacking_of(s: &Mac, path: u64, place: u64, more: u64) -> Result<u64, u64> {
     let wide = match launch::is_wide(s, path) { Some(w) => w, None => true };
     let mut i = 0u64;
     let total = if more == 0 { 0 } else { length(more) };
+    let effects = total > 8 && starts_with(more, b"effects\n");
+    if effects { i = 8; }
     while i < total {
         let mut end = i;
         while end < total && peek8(more + end) != 10 { end += 1; }
         let mut n = Buffer::new(s);
         n.bytes(more + i, end - i);
         let dll = n.ended();
-        if end > i && !db.has_dll(s, dll) && !bridged(dll) && !listed(&found.lacks, dll) && installed(s, &found, folder, dll, wide) == 0 {
+        let own = db.has_dll(s, dll) && !(effects && older_compiler(dll) && !beside_it(s, folder, dll));
+        if end > i && !own && !bridged(dll) && !listed(&found.lacks, dll) && installed(s, &found, folder, dll, wide) == 0 {
             let mut line = Buffer::new(s);
             line.byte(63);
             line.bytes(dll, end - i);

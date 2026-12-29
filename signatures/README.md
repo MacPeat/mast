@@ -36,6 +36,7 @@ A line that starts with `#` is a comment. The others:
 | `NAME guest STATUS` | A function of x86 code, from `guest.s` |
 | `NAME = DLL.FUNCTION [@N]` | A forwarder, and its ordinal. In ntdll.dll and msvcrt.dll, which have none on Windows, the function gets a stub of its own instead |
 | `same DLL [NAME …]` | This DLL exports the same functions as another, all of them or those named |
+| `ordinals NAME@N …` | The ordinals that Windows gives functions which came with `same` |
 | `alias NEW OLD` | Each function with a service number whose name starts with `OLD` is also exported with `NEW` in its place, as `Zw` for `Nt` |
 | `data NAME SIZE` | A variable of that many bytes |
 
@@ -129,6 +130,7 @@ message.
 | `export32 NAME = guest` | The same, for code in `guest32.s` |
 | `export32 NAME = x87 F`, `= sse2 F` | The function `F` of real numbers, with its arguments on the processor's stack of them or in `XMM0` and `XMM1` |
 | `same32 DLL [NAME …]`, `same32 DLL without NAME …` | The names of `export32` of another DLL as well |
+| `ordinal32 NAME N` | A function's ordinal in the 32-bit DLL, where it is another than in the 64-bit one |
 | `method NAME RESULT(KIND,…)` | Something of the program's that the runtime calls with `s.call_as`: `CALL_NAME` in `narrow_tables.rt` |
 
 ### `messages`

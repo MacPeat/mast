@@ -29,7 +29,7 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**A**](docs/provenance/a.md) | 261 | 0 | 91 | 45 | 125 | 16 |
 | [**B**](docs/provenance/b.md) | 140 | 0 | 69 | 31 | 40 | 3 |
 | [**C**](docs/provenance/c.md) | 953 | 0 | 623 | 201 | 129 | 47 |
-| [**D**](docs/provenance/d.md) | 505 | 0 | 284 | 98 | 123 | 5 |
+| [**D**](docs/provenance/d.md) | 514 | 0 | 291 | 100 | 123 | 5 |
 | [**E**](docs/provenance/e.md) | 247 | 0 | 181 | 42 | 24 | 11 |
 | [**F**](docs/provenance/f.md) | 239 | 0 | 136 | 42 | 61 | 48 |
 | [**G**](docs/provenance/g.md) | 1,004 | 0 | 729 | 141 | 134 | 77 |
@@ -38,7 +38,7 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**J**](docs/provenance/j.md) | 12 | 0 | 3 | 4 | 5 | 0 |
 | [**K**](docs/provenance/k.md) | 33 | 0 | 15 | 11 | 7 | 0 |
 | [**L**](docs/provenance/l.md) | 415 | 0 | 106 | 61 | 248 | 27 |
-| [**M**](docs/provenance/m.md) | 2,015 | 0 | 1,624 | 326 | 65 | 18 |
+| [**M**](docs/provenance/m.md) | 2,022 | 0 | 1,631 | 326 | 65 | 18 |
 | [**N**](docs/provenance/n.md) | 380 | 2 | 150 | 78 | 150 | 16 |
 | [**O**](docs/provenance/o.md) | 177 | 0 | 116 | 36 | 25 | 3 |
 | [**P**](docs/provenance/p.md) | 567 | 0 | 316 | 67 | 184 | 4 |
@@ -53,7 +53,7 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**Y**](docs/provenance/y.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Z**](docs/provenance/z.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Other**](docs/provenance/other.md) | 853 | 1 | 502 | 350 | 0 | 103 |
-| **All** | **11,388** | **14** | **7,231** | **2,052** | **2,091** | **580** |
+| **All** | **11,404** | **14** | **7,245** | **2,054** | **2,091** | **580** |
 
 <!-- rows end -->
 
@@ -111,6 +111,12 @@ What programs rely on and no page tells. All of it is part of the review.
   `d3dcompiler.rt` have them from outside: what Microsoft's DLL wrote for shaders written for the purpose, and what it said of
   containers made by hand. It wasn't disassembled. The checksum is MD5's rounds (RFC 1321) with another end, found the same way.
   Direct3D 9's bytecode is on [Microsoft's pages](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/shader-code-format).
+
+- `D3DCompiler_33.dll` to `D3DCompiler_43.dll` have no pages for the names that versions 33 to 39 used, and none for the interfaces
+  their reflection has. `runtime/src/d3dold.rt`, the older forms in `d3dreflect.rt` and the ordinals in `signatures/` are from
+  outside too: the tables of exports of Microsoft's DLLs, how many bytes of arguments each 32-bit function takes away, what its
+  D3DX10 gives them, and what they answered to the same shaders (`tests/shaders/older.cpp`). None was disassembled. The names and
+  the order of `ID3D10ShaderReflection1`'s methods are in Microsoft's published metadata.
 
 ### Bridges
 

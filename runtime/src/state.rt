@@ -476,7 +476,7 @@ pub const WIN_EVENTS: u64 = 0x6C0;
 pub const WIN_EVENTS_WAITING: u64 = 0x6C8;
 /// What SHBrowseForFolder's window keeps while there is one, see `folders`.
 pub const BROWSING: u64 = 0x6D0;
-/// d3dcompiler_47's vtables, see `d3dreflect`.
+/// The shader compilers' vtables, in ole32.dll, see `d3dreflect`.
 pub const D3D_TABLES: u64 = 0x6D8;
 /// Until when a program that the Mac's Quit told to end has time for it, see quit.rt.
 pub const QUIT_TOLD: u64 = 0x6E0;

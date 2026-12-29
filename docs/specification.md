@@ -139,7 +139,7 @@ system's first registry.
 | --- | --- |
 | Windows' DLLs, the C runtimes, `vcruntime140` | Mast's own. A copy beside the program comes first |
 | The C++ libraries `msvcp…`, `d3dx9` and its kin | Microsoft's, by the game's own redistributables, which [run through](#redistributables) |
-| `d3dcompiler_47` | [Mast's own compiler](#shaders) of HLSL |
+| `d3dcompiler_47`, `d3dcompiler_33` to `_43` | [Mast's own compiler](#shaders) of HLSL |
 | .NET Framework | Mono with Windows Forms, WPF, FNA and System.Speech |
 | .NET 5 and later | Microsoft's runtime, from its installer: .NET 10 with Windows Forms and WPF runs in both widths. One that a program lacks isn't fetched: ○ |
 | Fonts | The Mac's, and free ones as wide as Segoe UI, Calibri, Cambria and Consolas |
@@ -1261,8 +1261,8 @@ through without a question, with exit code 0, in both widths where they have bot
 | `tools.rt`, `filetools.rt`, `regtools.rt` | `regsvr32`, `rundll32`, `reg`, `regedit`, `sc`, `net`, `netsh`, `timeout`, `choice`, `ping`, `tasklist`, `whoami`, `hostname`, `dxdiag /t`, `chcp`, `where`, `xcopy`, `attrib`, `find`, `findstr` |
 
 Mast's own DLLs stay in front of installed ones of the same name, so a setup can't put Microsoft's XInput or XAudio in their
-place. What Mast doesn't have, such as d3dx9, is the installed one. The Visual C++ runtimes are the exception: an installed one
-is the one that runs, with its own code. Every DLL that the setups of 2008 to 2022, DirectX, XNA and PhysX install was loaded in
+place. What Mast doesn't have, such as d3dx9, is the installed one. The Visual C++ runtimes and the [older shader compilers](#the-older-versions)
+are the exceptions: an installed one is the one that runs, with its own code. Every DLL that the setups of 2008 to 2022, DirectX, XNA and PhysX install was loaded in
 both widths, and starts.
 
 What the small programs say and end with was written from Microsoft's pages, and from memory where those are silent. `net` and
@@ -1498,6 +1498,7 @@ among the effects. Action maps (`actions.cpp`) match a genre's semantics to a pa
 | `dxbc.rt` | The container that shaders are in: its parts, its checksum, a writer |
 | `d3dreflect.rt` | `ID3D11ShaderReflection` and `ID3D12ShaderReflection`, with their buffers, variables and types |
 | `d3ddis.rt` | Disassembly of models 4 to 5.1, of the Direct3D 9 code in shaders of level 9, and of Direct3D 9's own bytecode 1.0 to 3.0, with all flags (colors, numbers, places, hexadecimal, default values) |
+| `d3dold.rt` | What the older versions have of their own, see [below](#the-older-versions) |
 | `d3dcompiler.rt` | The functions: blobs, parts, signatures, stripping, files, regions, and what is around compiling: arguments, macros, `#include` through the program's `ID3DInclude` or from files |
 
 The forms and texts were learned from outside: small shaders, and ones made token by token, were given to Microsoft's DLL, and
@@ -1565,6 +1566,31 @@ And without an error:
   sometimes gives the whole expression's.
 
 A copy of `d3dcompiler_47.dll` that a program has beside itself is used instead of this one, as on Windows.
+
+#### The older versions
+
+`D3DCompiler_33.dll` to `D3DCompiler_43.dll` aren't part of Windows: Microsoft's DirectX End-User Runtime brings them. Many games
+load one of them and don't install it, so Mast has all eleven, in both widths. They are the same compiler, with what each version has
+of its own:
+
+| Version | What is its own |
+| --- | --- |
+| 33 to 39 | Other names: `D3DCompileFromMemory`, `D3DPreprocessFromMemory`, `D3DReflectCode`, `D3DDisassembleCode`, `D3DDisassembleEffect`, `D3DGetCodeDebugInfo`. No shader model 5. The reflection is `ID3D10ShaderReflection` and `ID3D10ShaderReflection1`, whose structures are shorter |
+| 40 to 43 | Today's names. The reflection is `ID3D11ShaderReflection` with the identifiers it had then: one for 40 to 42 and one for 43. A parameter has no least precision, and in version 40 a variable has no textures and samplers |
+
+The ordinals are Microsoft's, which differ between the widths in two functions of versions 40 to 43. Which copy a program gets:
+
+1. one that it has beside itself;
+2. one that is installed, in its container or among the shared add-ons;
+3. Mast's own.
+
+So the installed ones come before Mast's, which is otherwise so for the Visual C++ runtimes only. The reason is effects (`fx_2_0` to
+`fx_5_0`): Microsoft's compile them, and Mast's doesn't. If a program asks Mast's for one, the log says to install the DirectX runtime,
+and the app offers a game's own DirectX installer to a program that loads one of these DLLs and names such a target.
+
+`tests/shaders/older.cpp` asks every version the same, and `older.txt` has what Microsoft's own answered. Some differences stay:
+Mast's tell a constant's value in every version, where Microsoft's do from 43 on; `D3DGetDebugInfo` fails without debug information, as
+in 43; and version 40's compiler counts what is no array as no elements, as in 41, where Microsoft's counts one.
 
 ### Bridges in 32-bit programs
 
