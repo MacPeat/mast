@@ -1,0 +1,237 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! snmpapi.dll: the utilities of SNMP for object identifiers, strings of bytes, values and lists of variables. Their structures have no more
+//! than 4 bytes between members in 64 bits too, as the metadata says it, so a pointer may be at a place that 8 doesn't divide.
+//! The memory that they hand out is the process heap's.
+
+use crate::comobj::{free, member, put_word, room, word};
+use crate::effects::*;
+use crate::k_base::fail;
+use crate::own::Buffer;
+use crate::state::*;
+
+const MEM_ALLOC_ERROR: u64 = 1;
+const BERAPI_OVERFLOW: u64 = 12;
+const MAX_OID: u64 = 128;
+const LESS: u64 = 0xFFFFFFFF;
+
+// Where the members are, in 64 and in 32 bits. AsnOctetString: stream, length, dynamic. AsnObjectIdentifier: idLength, ids. AsnAny: asnType and
+// the value. SnmpVarBind: name, value. SnmpVarBindList: list, len.
+fn stream_size<S: Sys>(s: &S, o: u64) -> u64 { member(s, o, 8, 4) }
+fn stream_dynamic<S: Sys>(s: &S, o: u64) -> u64 { member(s, o, 12, 8) }
+const IDS: u64 = 4;
+const VALUE: u64 = 4;
+fn bind_value<S: Sys>(s: &S, v: u64) -> u64 { member(s, v, 12, 8) }
+fn bind_size<S: Sys>(s: &S, v: u64) -> u64 { if crate::comobj::thin(s, v) { 24 } else { 32 } }
+fn list_count<S: Sys>(s: &S, l: u64) -> u64 { member(s, l, 8, 4) }
+
+/// A copy of bytes of the program's, which it gets: None without memory. No bytes are no memory.
+fn copied<S: Sys>(s: &S, from: u64, size: u64) -> Result<Option<u64>, Fault> {
+    if size == 0 || from == 0 { return Ok(Some(0)); }
+    let to = room(s, size);
+    if to == 0 { return Ok(None); }
+    let b = s.span(from, size, READ)?;
+    s.give(to, b, size)?;
+    Ok(Some(to))
+}
+
+pub fn SnmpUtilMemAlloc<S: Sys>(s: &S, size: u64) -> Answer {
+    let size = size & 0xFFFFFFFF;
+    let at = room(s, size);
+    if at != 0 { s.clear(at, size)?; }
+    Ok(at)
+}
+pub fn SnmpUtilMemReAlloc<S: Sys>(s: &S, at: u64, size: u64) -> Answer {
+    let size = size & 0xFFFFFFFF;
+    if at == 0 { return SnmpUtilMemAlloc(s, size); }
+    let heap = crate::k_base::GetProcessHeap(s)?;
+    crate::rtl::RtlReAllocateHeap(s, heap, 8, at, size)
+}
+pub fn SnmpUtilMemFree<S: Sys>(s: &S, at: u64) -> Answer { free(s, at); Ok(0) }
+
+// Object identifiers.
+
+pub fn SnmpUtilOidCpy<S: Sys>(s: &S, to: u64, from: u64) -> Answer {
+    if to == 0 { return fail(s, 87); }
+    s.w32(to, 0)?;
+    put_word(s, to + IDS, 0)?;
+    if from == 0 { return Ok(1); }
+    let n = s.r32(from)?;
+    let ids = word(s, from + IDS)?;
+    let Some(at) = copied(s, ids, 4 * n)? else { return fail(s, MEM_ALLOC_ERROR); };
+    s.w32(to, if at == 0 { 0 } else { n })?;
+    put_word(s, to + IDS, at)?;
+    Ok(1)
+}
+pub fn SnmpUtilOidAppend<S: Sys>(s: &S, to: u64, from: u64) -> Answer {
+    if to == 0 { return fail(s, 87); }
+    if from == 0 { return Ok(1); }
+    let (have, more) = (s.r32(to)?, s.r32(from)?);
+    if more == 0 { return Ok(1); }
+    if have + more > MAX_OID { return fail(s, BERAPI_OVERFLOW); }
+    let (old, source) = (word(s, to + IDS)?, word(s, from + IDS)?);
+    let at = room(s, 4 * (have + more));
+    if at == 0 { return fail(s, MEM_ALLOC_ERROR); }
+    if have != 0 { let b = s.span(old, 4 * have, READ)?; s.give(at, b, 4 * have)?; }
+    let b = s.span(source, 4 * more, READ)?;
+    s.give(at + 4 * have, b, 4 * more)?;
+    put_word(s, to + IDS, at)?;
+    s.w32(to, have + more)?;
+    free(s, old);
+    Ok(1)
+}
+pub fn SnmpUtilOidNCmp<S: Sys>(s: &S, a: u64, b: u64, most_ids: u64) -> Answer {
+    if a == 0 || b == 0 { return Ok(0); }
+    let limit = most_ids & 0xFFFFFFFF;
+    let (n, m) = (least(s.r32(a)?, limit), least(s.r32(b)?, limit));
+    let (p, q) = (word(s, a + IDS)?, word(s, b + IDS)?);
+    let mut i = 0u64;
+    while i < least(n, m) {
+        let (x, y) = (s.r32(p + 4 * i)?, s.r32(q + 4 * i)?);
+        if x != y { return Ok(if x > y { 1 } else { LESS }); }
+        i += 1;
+    }
+    Ok(if n == m { 0 } else if n > m { 1 } else { LESS })
+}
+pub fn SnmpUtilOidCmp<S: Sys>(s: &S, a: u64, b: u64) -> Answer { SnmpUtilOidNCmp(s, a, b, 0xFFFFFFFF) }
+pub fn SnmpUtilOidFree<S: Sys>(s: &S, o: u64) -> Answer {
+    if o == 0 { return Ok(0); }
+    free(s, word(s, o + IDS)?);
+    s.w32(o, 0)?;
+    put_word(s, o + IDS, 0)?;
+    Ok(0)
+}
+/// SnmpUtilIdsToA: the numbers with dots between, at most 256 characters, the last three dots if there would be more. The text stays until
+/// the next call.
+pub fn SnmpUtilIdsToA<S: Sys>(s: &S, ids: u64, count: u64) -> Answer {
+    let count = count & 0xFFFFFFFF;
+    let mut b = Buffer::new(s);
+    if ids == 0 || count == 0 { b.text(b"<null oid>"); }
+    else {
+        let mut i = 0u64;
+        while i < count && b.size <= 256 { if i != 0 { b.byte(46); } b.number(s.r32(ids + 4 * i)?, false); i += 1; }
+        if b.size > 256 { b.size = 253; b.text(b"..."); }
+    }
+    let size = b.size;
+    let at = b.ended();
+    let mut to = s.p(SNMP_TEXT);
+    if to == 0 { to = room(s, 264); if to == 0 { return Ok(0); } s.set_p(SNMP_TEXT, to); }
+    s.give(to, at, size + 1)?;
+    Ok(to)
+}
+pub fn SnmpUtilOidToA<S: Sys>(s: &S, o: u64) -> Answer { if o == 0 { return SnmpUtilIdsToA(s, 0, 0); } let (at, n) = (word(s, o + IDS)?, s.r32(o)?); SnmpUtilIdsToA(s, at, n) }
+
+// Strings of bytes. `dynamic` says that the bytes are SnmpUtilMemAlloc's.
+
+pub fn SnmpUtilOctetsCpy<S: Sys>(s: &S, to: u64, from: u64) -> Answer {
+    if to == 0 { return fail(s, 87); }
+    put_word(s, to, 0)?;
+    s.w32(stream_size(s, to), 0)?;
+    s.w32(stream_dynamic(s, to), 0)?;
+    if from == 0 { return Ok(1); }
+    let n = s.r32(stream_size(s, from))?;
+    let Some(at) = copied(s, word(s, from)?, n)? else { return fail(s, MEM_ALLOC_ERROR); };
+    if at == 0 { return Ok(1); }
+    put_word(s, to, at)?;
+    s.w32(stream_size(s, to), n)?;
+    s.w32(stream_dynamic(s, to), 1)?;
+    Ok(1)
+}
+pub fn SnmpUtilOctetsNCmp<S: Sys>(s: &S, a: u64, b: u64, count: u64) -> Answer {
+    if a == 0 || b == 0 { return Ok(0); }
+    let limit = count & 0xFFFFFFFF;
+    let (n, m) = (least(s.r32(stream_size(s, a))?, limit), least(s.r32(stream_size(s, b))?, limit));
+    let (p, q) = (word(s, a)?, word(s, b)?);
+    let mut i = 0u64;
+    while i < least(n, m) {
+        let (x, y) = (s.r8(p + i)?, s.r8(q + i)?);
+        if x != y { return Ok(if x > y { 1 } else { LESS }); }
+        i += 1;
+    }
+    Ok(if n == m { 0 } else if n > m { 1 } else { LESS })
+}
+pub fn SnmpUtilOctetsCmp<S: Sys>(s: &S, a: u64, b: u64) -> Answer { SnmpUtilOctetsNCmp(s, a, b, 0xFFFFFFFF) }
+pub fn SnmpUtilOctetsFree<S: Sys>(s: &S, o: u64) -> Answer {
+    if o == 0 { return Ok(0); }
+    if s.r32(stream_dynamic(s, o))? != 0 { free(s, word(s, o)?); }
+    put_word(s, o, 0)?;
+    s.w32(stream_size(s, o), 0)?;
+    s.w32(stream_dynamic(s, o), 0)?;
+    Ok(0)
+}
+
+// Values. ASN_BITS 3, ASN_OCTETSTRING 4, ASN_NULL 5, ASN_OBJECTIDENTIFIER 6, ASN_SEQUENCE 0x30, ASN_IPADDRESS 0x40, ASN_OPAQUE 0x44, ASN_COUNTER64 0x46;
+// the others are numbers of 32 bits.
+
+fn is_stream(kind: u64) -> bool { kind == 3 || kind == 4 || kind == 0x30 || kind == 0x40 || kind == 0x44 }
+pub fn SnmpUtilAsnAnyCpy<S: Sys>(s: &S, to: u64, from: u64) -> Answer {
+    if to == 0 || from == 0 { return fail(s, 87); }
+    let kind = s.r8(from)?;
+    s.w8(to, 5)?;
+    let answer = if is_stream(kind) { SnmpUtilOctetsCpy(s, to + VALUE, from + VALUE)? } else if kind == 6 { SnmpUtilOidCpy(s, to + VALUE, from + VALUE)? }
+        else if kind == 5 { 1 } else if kind == 0x46 { let v = s.r64(from + VALUE)?; s.w64(to + VALUE, v)?; 1 } else { let v = s.r32(from + VALUE)?; s.w32(to + VALUE, v)?; 1 };
+    if answer != 0 { s.w8(to, kind)?; }
+    Ok(answer)
+}
+pub fn SnmpUtilAsnAnyFree<S: Sys>(s: &S, any: u64) -> Answer {
+    if any == 0 { return Ok(0); }
+    let kind = s.r8(any)?;
+    if is_stream(kind) { SnmpUtilOctetsFree(s, any + VALUE)?; } else if kind == 6 { SnmpUtilOidFree(s, any + VALUE)?; }
+    s.w8(any, 5)?;
+    Ok(0)
+}
+pub fn SnmpUtilVarBindCpy<S: Sys>(s: &S, to: u64, from: u64) -> Answer {
+    if to == 0 { return fail(s, 87); }
+    s.w8(bind_value(s, to), 5)?;
+    if from == 0 { return SnmpUtilOidCpy(s, to, 0); }
+    if SnmpUtilOidCpy(s, to, from)? == 0 { return Ok(0); }
+    if SnmpUtilAsnAnyCpy(s, bind_value(s, to), bind_value(s, from))? != 0 { return Ok(1); }
+    SnmpUtilOidFree(s, to)?;
+    Ok(0)
+}
+pub fn SnmpUtilVarBindFree<S: Sys>(s: &S, v: u64) -> Answer {
+    if v == 0 { return Ok(0); }
+    SnmpUtilOidFree(s, v)?;
+    SnmpUtilAsnAnyFree(s, bind_value(s, v))
+}
+pub fn SnmpUtilVarBindListCpy<S: Sys>(s: &S, to: u64, from: u64) -> Answer {
+    if to == 0 { return fail(s, 87); }
+    put_word(s, to, 0)?;
+    s.w32(list_count(s, to), 0)?;
+    if from == 0 { return Ok(1); }
+    let (n, list) = (s.r32(list_count(s, from))?, word(s, from)?);
+    if n == 0 || list == 0 { return Ok(1); }
+    let each = bind_size(s, list);
+    let at = room(s, each * n);
+    if at == 0 { return fail(s, MEM_ALLOC_ERROR); }
+    s.clear(at, each * n)?;
+    put_word(s, to, at)?;
+    let mut i = 0u64;
+    while i < n {
+        if SnmpUtilVarBindCpy(s, at + each * i, list + each * i)? == 0 { SnmpUtilVarBindListFree(s, to)?; return fail(s, MEM_ALLOC_ERROR); }
+        i += 1;
+        s.w32(list_count(s, to), i)?;
+    }
+    Ok(1)
+}
+pub fn SnmpUtilVarBindListFree<S: Sys>(s: &S, l: u64) -> Answer {
+    if l == 0 { return Ok(0); }
+    let (n, list) = (s.r32(list_count(s, l))?, word(s, l)?);
+    let each = bind_size(s, list);
+    let mut i = 0u64;
+    while i < n && list != 0 { SnmpUtilVarBindFree(s, list + each * i)?; i += 1; }
+    free(s, list);
+    put_word(s, l, 0)?;
+    s.w32(list_count(s, l), 0)?;
+    Ok(0)
+}
+/// SnmpSvcGetUptime: in hundredths of a second. Partial: the service doesn't run, so it is since the start of the Mac.
+pub fn SnmpSvcGetUptime<S: Sys>(s: &S) -> Answer { Ok(s.ticks() / 100000 & 0xFFFFFFFF) }
+
+// The output for finding mistakes. Its level is SNMP_LOG_SILENT, which stays.
+pub fn SnmpSvcSetLogLevel<S: Sys>(_s: &S, _level: u64) -> Answer { Ok(0) }
+pub fn SnmpSvcSetLogType<S: Sys>(_s: &S, _kind: u64) -> Answer { Ok(0) }
+pub fn SnmpUtilDbgPrint<S: Sys>(_s: &S, _level: u64, _text: u64) -> Answer { Ok(0) }
+pub fn SnmpUtilPrintOid<S: Sys>(_s: &S, _oid: u64) -> Answer { Ok(0) }
+pub fn SnmpUtilPrintAsnAny<S: Sys>(_s: &S, _any: u64) -> Answer { Ok(0) }

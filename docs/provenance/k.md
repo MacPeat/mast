@@ -41,3 +41,11 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `KiUserApcDispatcher` | ntdll.dll | partial | `runtime/src/nt.rt` | no page of its own | – | Waits | Waits |
 | `KiUserCallbackDispatcher` | ntdll.dll | partial | `runtime/src/nt.rt` | no page of its own | – | Waits | Waits |
 | `KiUserExceptionDispatcher` | ntdll.dll | partial | `runtime/src/exception.rt` | no page of its own | – | Waits | Waits |
+| `KsCreateAllocator` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreateallocator) | – | Waits | Waits |
+| `KsCreateAllocator2` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreateallocator2) | – | Waits | Waits |
+| `KsCreateClock` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreateclock) | – | Waits | Waits |
+| `KsCreateClock2` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreateclock2) | – | Waits | Waits |
+| `KsCreatePin` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreatepin) | – | Waits | Waits |
+| `KsCreatePin2` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreatepin2) | – | Waits | Waits |
+| `KsCreateTopologyNode` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreatetopologynode) | – | Waits | Waits |
+| `KsCreateTopologyNode2` | ksuser.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ks/nf-ks-kscreatetopologynode2) | – | Waits | Waits |

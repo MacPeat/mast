@@ -330,6 +330,10 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `logb` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/logb-logbf-logbl-logb-logbf) | 1 fields | Waits | Waits |
 | `logbf` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/logb-logbf-logbl-logb-logbf) | – | Waits | Waits |
 | `logbl` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/logb-logbf-logbl-logb-logbf) | – | Waits | Waits |
+| `LogErrorA` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `LogErrorW` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `LogEventA` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
+| `LogEventW` | rtutils.dll | stub | `runtime/src/everyday.rt` | no page of its own | – | Waits | Waits |
 | `logf` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | partial | the Mac's C library | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/log-logf-log10-log10f) | – | Waits | Waits |
 | `LogicalToPhysicalPoint` | user32.dll | partial | `runtime/src/look.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-logicaltophysicalpoint) | – | Waits | Waits |
 | `LogicalToPhysicalPointForPerMonitorDPI` | user32.dll | implemented | `runtime/src/display.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-logicaltophysicalpointforpermonitordpi) | – | Waits | Waits |

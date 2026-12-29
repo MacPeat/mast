@@ -1,0 +1,1530 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! xmllite.dll's reader: it goes through a document one node after the other, as the stream gives it, and never has more of it
+//! than one node. What reads the text follows "Extensible Markup Language (XML) 1.0" and "Namespaces in XML 1.0". The writers are in
+//! `xmlwriter`.
+//!
+//! A node is read only when the text has all of it. If the stream has no more for now, which E_PENDING says, the reader stays behind
+//! the last whole node, and the next call goes on from there.
+//! Partial: the program's IMalloc and IMultiLanguage2 are kept but not used, the reader doesn't seek for XmlReaderProperty_RandomAccess,
+//! and whether an entity's text has whole elements isn't looked at.
+
+use crate::comobj::*;
+use crate::effects::*;
+use crate::k_memory::{free_guest, guest_wide};
+use crate::own::{Buffer, SCRATCH, Wide, copy, give_back, keep};
+use crate::state::*;
+use crate::xml::{blank, equal, in_name, is_text, letter, wide_at};
+
+pub const NOTHING: Wide = Wide { at: 0, count: 0 };
+pub const E_PENDING: u64 = 0x8000000A;
+
+// Interfaces.
+const XML_REST: u64 = 0x30900D4BFE693DB6;
+const IXMLREADER: (u64, u64) = (0x4095709D7279FC81, XML_REST);
+const IXMLWRITER: (u64, u64) = (0x4095709D7279FC88, XML_REST);
+const IXMLWRITERLITE: (u64, u64) = (0x4AAD1310862494C6, 0xD370F6EBBE2DCDB3);
+pub const ISEQUENTIALSTREAM: (u64, u64) = (0x11CE2A1C0C733A30, 0x3D774400AA00E5AD);
+
+// XmlNodeType.
+pub const NONE: u64 = 0;
+pub const ELEMENT: u64 = 1;
+pub const ATTRIBUTE: u64 = 2;
+pub const TEXT: u64 = 3;
+pub const CDATA: u64 = 4;
+pub const PROCESSING: u64 = 7;
+pub const COMMENT: u64 = 8;
+pub const DOCTYPE: u64 = 10;
+pub const SPACES: u64 = 13;
+pub const END: u64 = 15;
+pub const DECLARATION: u64 = 17;
+
+// The errors.
+const MX_INPUTEND: u64 = 0xC00CEE01;
+pub const MX_ENCODING: u64 = 0xC00CEE02;
+const MX_ENCODINGSWITCH: u64 = 0xC00CEE03;
+const WC_WHITESPACE: u64 = 0xC00CEE21;
+const WC_SEMICOLON: u64 = 0xC00CEE22;
+const WC_GREATERTHAN: u64 = 0xC00CEE23;
+const WC_QUOTE: u64 = 0xC00CEE24;
+const WC_EQUAL: u64 = 0xC00CEE25;
+const WC_LESSTHAN: u64 = 0xC00CEE26;
+const WC_HEXDIGIT: u64 = 0xC00CEE27;
+const WC_DIGIT: u64 = 0xC00CEE28;
+pub const WC_XMLCHARACTER: u64 = 0xC00CEE2B;
+pub const WC_NAMECHARACTER: u64 = 0xC00CEE2C;
+const WC_SYNTAX: u64 = 0xC00CEE2D;
+const WC_COMMENT: u64 = 0xC00CEE2F;
+const WC_DECLATTLIST: u64 = 0xC00CEE31;
+const WC_DECLDOCTYPE: u64 = 0xC00CEE32;
+const WC_DECLENTITY: u64 = 0xC00CEE34;
+const WC_NAME: u64 = 0xC00CEE39;
+const WC_ROOTELEMENT: u64 = 0xC00CEE3A;
+const WC_ELEMENTMATCH: u64 = 0xC00CEE3B;
+const WC_UNIQUEATTRIBUTE: u64 = 0xC00CEE3C;
+const WC_TEXTXMLDECL: u64 = 0xC00CEE3D;
+const WC_LEADINGXML: u64 = 0xC00CEE3E;
+const WC_XMLDECL: u64 = 0xC00CEE40;
+const WC_NORECURSION: u64 = 0xC00CEE45;
+const WC_UNDECLAREDENTITY: u64 = 0xC00CEE47;
+const WC_PARSEDENTITY: u64 = 0xC00CEE48;
+const WC_NOEXTERNALENTITYREF: u64 = 0xC00CEE49;
+const WC_CDSECTEND: u64 = 0xC00CEE4D;
+const WC_DTDPROHIBITED: u64 = 0xC00CEE4F;
+const WC_INVALIDXMLSPACE: u64 = 0xC00CEE50;
+const NC_QNAMECHARACTER: u64 = 0xC00CEE61;
+const NC_QNAMECOLON: u64 = 0xC00CEE62;
+const NC_NAMECOLON: u64 = 0xC00CEE63;
+const NC_UNDECLAREDPREFIX: u64 = 0xC00CEE65;
+const NC_EMPTYURI: u64 = 0xC00CEE66;
+const NC_XMLPREFIXRESERVED: u64 = 0xC00CEE67;
+const NC_XMLNSPREFIXRESERVED: u64 = 0xC00CEE68;
+const NC_XMLURIRESERVED: u64 = 0xC00CEE69;
+const NC_XMLNSURIRESERVED: u64 = 0xC00CEE6A;
+const SC_MAXELEMENTDEPTH: u64 = 0xC00CEE81;
+const SC_MAXENTITYEXPANSION: u64 = 0xC00CEE82;
+const XML_INVALID_UNICODE: u64 = 0xC00CE01F;
+
+// XmlReadState.
+const INITIAL: u64 = 0;
+const INTERACTIVE: u64 = 1;
+const FAILED: u64 = 2;
+const ENDED: u64 = 3;
+const CLOSED: u64 = 4;
+
+/// Of the reader's and the writers' objects: the runtime's own record.
+pub const RECORD: u64 = 16;
+pub const OBJECT_SIZE: u64 = 24;
+// An IXmlReaderInput or an IXmlWriterOutput: the stream, its code page or 0, whether that is only a hint, the address of the document,
+// and the encoding's name as the program gave it.
+pub const I_STREAM: u64 = 16;
+pub const I_PAGE: u64 = 24;
+const I_HINT: u64 = 32;
+const I_BASE: u64 = 40;
+pub const I_NAME: u64 = 56;
+const INPUT_SIZE: u64 = 72;
+
+// The reader's record. Its properties stay from one input to the next.
+const R_MULTI: u64 = 0;
+const R_RESOLVER: u64 = 8;
+const R_DTD: u64 = 16;
+const R_RANDOM: u64 = 24;
+const R_LEVEL: u64 = 32;
+const R_MAX_DEPTH: u64 = 40;
+const R_MAX_ENTITIES: u64 = 48;
+/// From here on all is of the input.
+const R_STREAM: u64 = 56;
+const R_PAGE: u64 = 64;
+const R_HINT: u64 = 72;
+const R_BASE: u64 = 80;
+/// Room of the guest's that the stream writes to, and how much.
+const R_ROOM: u64 = 96;
+const R_ROOM_SIZE: u64 = 104;
+/// Bytes that aren't text yet: where, how many, and room for how many.
+const R_RAW: u64 = 112;
+const R_RAW_SIZE: u64 = 120;
+const R_RAW_ROOM: u64 = 128;
+/// The text: where, how many units, room for how many, and where the reader is in it.
+const R_TEXT: u64 = 136;
+const R_COUNT: u64 = 144;
+const R_UNITS: u64 = 152;
+const R_AT: u64 = 160;
+/// How the bytes are text, one of the numbers below or a code page, and 0 before it is known.
+const R_ENCODING: u64 = 168;
+/// The stream has ended, the last unit was a CR, and what was wrong with the bytes, which counts once the text before it is read.
+const R_LAST: u64 = 176;
+const R_CR: u64 = 184;
+const R_BROKEN: u64 = 192;
+/// The line and the place in it, and up to where the text is counted in them.
+const R_LINE: u64 = 200;
+const R_COLUMN: u64 = 208;
+const R_COUNTED: u64 = 216;
+const R_STATE: u64 = 224;
+const R_ERROR: u64 = 232;
+/// The node, the first of its attributes, how many, and the attribute that the program is at, or 0.
+const R_KIND: u64 = 240;
+const R_NODE: u64 = 248;
+const R_FIRST: u64 = 256;
+const R_ATTRIBUTES: u64 = 264;
+const R_NOW: u64 = 272;
+const R_EMPTY: u64 = 280;
+/// The depth of the node, and how many elements are open.
+const R_DEPTH: u64 = 288;
+const R_OPEN_COUNT: u64 = 296;
+/// The open elements, the namespaces that are declared, the entities and the default values, all lists.
+const R_OPEN: u64 = 304;
+const R_NAMES: u64 = 312;
+const R_ENTITIES: u64 = 320;
+const R_DEFAULTS: u64 = 328;
+/// Whether an element, a document type, or anything was there, how many entities were looked up, and whether the node's element is to go
+/// from the open ones with the next node.
+const R_ROOT: u64 = 336;
+const R_TYPED: u64 = 344;
+const R_BEGUN: u64 = 352;
+const R_EXPANDED: u64 = 360;
+const R_CLOSES: u64 = 368;
+/// The document's address as the program has it.
+const R_BASE_GIVEN: u64 = 376;
+const R_SIZE: u64 = 384;
+
+// Values of R_ENCODING that aren't a code page's number.
+const LITTLE: u64 = 1200;
+const BIG: u64 = 1201;
+const LITTLE4: u64 = 12000;
+const BIG4: u64 = 12001;
+const UTF8: u64 = 65001;
+
+// A node or an attribute: the next one, its name, its value, its namespace, whether the document type gave it, how much of the value was
+// read in pieces, where it is, and the five texts as the program has them, made as it asks.
+const N_NEXT: u64 = 0;
+const N_NAME: u64 = 8;
+const N_VALUE: u64 = 24;
+const N_SPACE: u64 = 40;
+const N_DEFAULT: u64 = 56;
+const N_READ: u64 = 64;
+const N_LINE: u64 = 72;
+const N_COLUMN: u64 = 80;
+const N_GIVEN: u64 = 88;
+const N_SIZE: u64 = 128;
+// An open element, or a namespace: the next one, its name or its prefix, its address, and the depth.
+const L_NEXT: u64 = 0;
+const L_NAME: u64 = 8;
+const L_VALUE: u64 = 24;
+const L_DEPTH: u64 = 40;
+// Of an entity also what is in a file: its public and its system name, which kind it is, and whether it was looked at for loops.
+const L_OTHER: u64 = 40;
+const L_PUBLIC: u64 = 56;
+const L_KIND: u64 = 72;
+const L_CHECKED: u64 = 80;
+const L_SIZE: u64 = 88;
+// L_KIND's bits: a parameter entity, one in a file, one that isn't XML.
+const PARAMETER: u64 = 1;
+const OUTSIDE: u64 = 2;
+const NOT_XML: u64 = 4;
+
+pub fn offers(class: u64, iid: (u64, u64)) -> u64 {
+    let own = match class { LITE_READER => IXMLREADER, LITE_WRITER => IXMLWRITER, LITE_FAST => IXMLWRITERLITE, _ => return NO_CLASS };
+    if iid == own { class } else { NO_CLASS }
+}
+pub fn gone<S: Sys>(s: &S, class: u64, o: u64) -> Result<(), Fault> {
+    if class == LITE_READER {
+        let r = peek(o + RECORD);
+        closed(s, r)?;
+        release(s, peek(r + R_MULTI))?;
+        release(s, peek(r + R_RESOLVER))?;
+        give_back(r);
+    } else if class == LITE_INPUT {
+        release(s, peek(o + I_STREAM))?;
+        give_back(peek(o + I_BASE));
+        give_back(peek(o + I_NAME));
+    } else { crate::xmlwriter::gone(s, o)?; }
+    Ok(())
+}
+pub fn given<S: Sys>(s: &S, o: u64, iid: u64, to: u64) -> Answer {
+    if o == 0 { return Ok(E_OUTOFMEMORY); }
+    let r = room(s, 8);
+    if r == 0 { return Ok(E_OUTOFMEMORY); }
+    s.w64(r, 0)?;
+    let answer = MastObject_QueryInterface(s, o, iid, r)?;
+    let p = s.r64(r)?;
+    free(s, r);
+    MastObject_Release(s, o)?;
+    s.wp(to, p)?;
+    Ok(answer)
+}
+pub fn CreateXmlReader<S: Sys>(s: &S, iid: u64, to: u64, _memory: u64) -> Answer {
+    if iid == 0 || to == 0 { return Ok(E_INVALIDARG); }
+    s.wp(to, 0)?;
+    let o = new(s, LITE_READER, OBJECT_SIZE);
+    if o != 0 {
+        let r = keep(R_SIZE);
+        poke(r + R_LEVEL, 2);
+        poke(r + R_MAX_DEPTH, 256);
+        poke(r + R_MAX_ENTITIES, 100000);
+        poke(r + R_STATE, CLOSED);
+        poke(o + RECORD, r);
+    }
+    given(s, o, iid, to)
+}
+/// The stream of the reader's input or the writer's output with an address, a code page and its name.
+pub fn new_input<S: Sys>(s: &S, stream: u64, page: u64, name: Wide, hint: bool, base: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    s.wp(to, 0)?;
+    if stream == 0 { return Ok(E_INVALIDARG); }
+    let at = query(s, stream, ISEQUENTIALSTREAM)?;
+    if at == 0 { return Ok(E_NOINTERFACE); }
+    let o = new(s, LITE_INPUT, INPUT_SIZE);
+    if o == 0 { release(s, at)?; return Ok(E_OUTOFMEMORY); }
+    poke(o + I_STREAM, at);
+    poke(o + I_PAGE, page);
+    poke(o + I_HINT, if hint { 1 } else { 0 });
+    if base != 0 { crate::xml::set_wide(o + I_BASE, s.wide(base)?); }
+    crate::xml::set_wide(o + I_NAME, name);
+    s.wp(to, o)?;
+    Ok(S_OK)
+}
+/// The page of an encoding's name: 0 for one that isn't known or that Mast doesn't convert.
+pub fn page_of(name: Wide) -> u64 {
+    if name.is(b"utf-16be") || name.is(b"unicodefffe") { return BIG; }
+    if name.is(b"utf-16") || name.is(b"utf-16le") || name.is(b"ucs-2") || name.is(b"iso-10646-ucs-2") || name.is(b"unicode") { return LITTLE; }
+    if name.is(b"ucs-4") || name.is(b"iso-10646-ucs-4") || name.is(b"utf-32") || name.is(b"utf-32le") { return LITTLE4; }
+    if name.is(b"utf-32be") { return BIG4; }
+    crate::xml::page_of(name)
+}
+pub fn there_is(page: u64) -> bool { page == LITTLE || page == BIG || page == LITTLE4 || page == BIG4 || page > 3 && crate::text::known(page) }
+pub fn CreateXmlReaderInputWithEncodingCodePage<S: Sys>(s: &S, stream: u64, _memory: u64, page: u64, hint: u64, base: u64, to: u64) -> Answer {
+    let page = page & 0xFFFFFFFF;
+    if page != 0 && !there_is(page) { return Ok(MX_ENCODING); }
+    new_input(s, stream, page, NOTHING, hint & 0xFFFFFFFF != 0, base, to)
+}
+pub fn CreateXmlReaderInputWithEncodingName<S: Sys>(s: &S, stream: u64, _memory: u64, name: u64, hint: u64, base: u64, to: u64) -> Answer {
+    let page = if name == 0 { 0 } else { page_of(s.wide(name)?) };
+    if name != 0 && page == 0 { return Ok(MX_ENCODING); }
+    new_input(s, stream, page, NOTHING, hint & 0xFFFFFFFF != 0, base, to)
+}
+
+// The input.
+
+fn drop_items<S: Sys>(s: &S, at: u64) {
+    let mut n = peek(at);
+    poke(at, 0);
+    while n != 0 {
+        let next = peek(n + N_NEXT);
+        give_back(peek(n + N_NAME));
+        give_back(peek(n + N_VALUE));
+        give_back(peek(n + N_SPACE));
+        for i in 0..5 { free_guest(s, peek(n + N_GIVEN + 8 * i)); }
+        give_back(n);
+        n = next;
+    }
+}
+fn drop_one(at: u64) {
+    let n = peek(at);
+    poke(at, peek(n + L_NEXT));
+    give_back(peek(n + L_NAME));
+    give_back(peek(n + L_VALUE));
+    give_back(n);
+}
+fn drop_entities(at: u64) {
+    while peek(at) != 0 {
+        let n = peek(at);
+        give_back(peek(n + L_OTHER));
+        give_back(peek(n + L_PUBLIC));
+        drop_one(at);
+    }
+}
+/// Lets go of the input, and of all that was read from it.
+fn closed<S: Sys>(s: &S, r: u64) -> Result<(), Fault> {
+    let stream = peek(r + R_STREAM);
+    poke(r + R_STREAM, 0);
+    drop_items(s, r + R_NODE);
+    drop_items(s, r + R_FIRST);
+    while peek(r + R_OPEN) != 0 { drop_one(r + R_OPEN); }
+    while peek(r + R_NAMES) != 0 { drop_one(r + R_NAMES); }
+    drop_entities(r + R_ENTITIES);
+    drop_entities(r + R_DEFAULTS);
+    free_guest(s, peek(r + R_ROOM));
+    free_guest(s, peek(r + R_BASE_GIVEN));
+    give_back(peek(r + R_RAW));
+    give_back(peek(r + R_TEXT));
+    give_back(peek(r + R_BASE));
+    crate::own::fill(r + R_STREAM, 0, R_SIZE - R_STREAM);
+    poke(r + R_STATE, CLOSED);
+    release(s, stream)?;
+    Ok(())
+}
+/// Takes a stream or an IXmlReaderInput, which may be the program's or Mast's.
+fn opened<S: Sys>(s: &S, r: u64, input: u64) -> Answer {
+    if class_of(s, input)? == LITE_INPUT {
+        let stream = peek(input + I_STREAM);
+        add_ref(s, stream)?;
+        poke(r + R_STREAM, stream);
+        poke(r + R_PAGE, peek(input + I_PAGE));
+        poke(r + R_HINT, peek(input + I_HINT));
+        crate::xml::set_wide(r + R_BASE, wide_at(input + I_BASE));
+    } else {
+        let stream = query(s, input, ISEQUENTIALSTREAM)?;
+        if stream == 0 { return Ok(E_NOINTERFACE); }
+        poke(r + R_STREAM, stream);
+    }
+    poke(r + R_STATE, INITIAL);
+    poke(r + R_LINE, 1);
+    poke(r + R_COLUMN, 1);
+    Ok(S_OK)
+}
+pub fn MastXmlReader_SetInput<S: Sys>(s: &S, o: u64, input: u64) -> Answer {
+    let r = peek(o + RECORD);
+    // The new one may be in the old one's keeping.
+    add_ref(s, input)?;
+    closed(s, r)?;
+    let answer = if input == 0 { S_OK } else { opened(s, r, input)? };
+    release(s, input)?;
+    Ok(answer)
+}
+
+/// Makes room for so many units more behind the text. What was read goes first.
+fn text_room(r: u64, more: u64) {
+    let at = peek(r + R_AT);
+    let count = peek(r + R_COUNT);
+    if count + more <= peek(r + R_UNITS) { return; }
+    let left = count - at;
+    let have = peek(r + R_TEXT);
+    if left + more <= peek(r + R_UNITS) && at >= left { copy(have, have + 2 * at, 2 * left); }
+    else {
+        let units = most(2 * left, left + more) + 64;
+        let to = keep(2 * units);
+        copy(to, have + 2 * at, 2 * left);
+        give_back(have);
+        poke(r + R_TEXT, to);
+        poke(r + R_UNITS, units);
+    }
+    poke(r + R_AT, 0);
+    poke(r + R_COUNT, left);
+    poke(r + R_COUNTED, peek(r + R_COUNTED) - at);
+}
+/// Puts a character behind the text, for which there is room. A line's end is one LF however it was written.
+fn put(r: u64, c: u64) {
+    if c == 10 && peek(r + R_CR) != 0 { poke(r + R_CR, 0); return; }
+    poke(r + R_CR, if c == 13 { 1 } else { 0 });
+    let n = peek(r + R_COUNT);
+    let to = peek(r + R_TEXT) + 2 * n;
+    if c > 0xFFFF {
+        poke16(to, 0xD800 + ((c - 0x10000) >> 10));
+        poke16(to + 2, 0xDC00 + (c & 0x3FF));
+        poke(r + R_COUNT, n + 2);
+        return;
+    }
+    poke16(to, if c == 13 { 10 } else { c });
+    poke(r + R_COUNT, n + 1);
+}
+fn word_at(at: u64, big: bool) -> u64 { if big { peek8(at) << 8 | peek8(at + 1) } else { peek16(at) } }
+/// The name of the encoding in an XML declaration, which a text of units begins with, or nothing.
+fn named_encoding(w: Wide) -> Wide {
+    let end = w.find(62);
+    let mut i = 0u64;
+    while i < end {
+        if w.from(i).starts(b"encoding") && blank(w.get(i - 1)) {
+            let mut j = i + 8;
+            while blank(w.get(j)) || w.get(j) == 61 { j += 1; }
+            let quote = w.get(j);
+            if quote != 34 && quote != 39 { return NOTHING; }
+            let name = w.from(j + 1);
+            return name.first(name.find(quote));
+        }
+        i += 1;
+    }
+    NOTHING
+}
+fn sixteen(page: u64) -> bool { page == LITTLE || page == BIG }
+/// Finds out how the bytes are text, as the page says it: a mark at the start, what the program said, what the first characters are, and
+/// the declaration. S_FALSE if it needs more bytes for that.
+fn encoding<S: Sys>(s: &S, r: u64) -> u64 {
+    let at = peek(r + R_RAW);
+    let size = peek(r + R_RAW_SIZE);
+    let last = peek(r + R_LAST) != 0;
+    if size < 4 && !last { return S_FALSE; }
+    let byte = |i: u64| -> u64 { if i < size { peek8(at + i) } else { 0x100 } };
+    let (a, b, c, d) = (byte(0), byte(1), byte(2), byte(3));
+    let wanted = peek(r + R_PAGE);
+    let forced = wanted != 0 && peek(r + R_HINT) == 0;
+    let (mark, long) = if a == 0xFF && b == 0xFE && c == 0 && d == 0 { (LITTLE4, 4u64) } else if a == 0 && b == 0 && c == 0xFE && d == 0xFF { (BIG4, 4) }
+        else if a == 0xFF && b == 0xFE { (LITTLE, 2) } else if a == 0xFE && b == 0xFF { (BIG, 2) } else if a == 0xEF && b == 0xBB && c == 0xBF { (UTF8, 3) } else { (0, 0) };
+    if mark != 0 {
+        if forced && wanted != mark && !(sixteen(wanted) && sixteen(mark)) { return MX_ENCODINGSWITCH; }
+        copy(at, at + long, size - long);
+        poke(r + R_RAW_SIZE, size - long);
+        poke(r + R_ENCODING, mark);
+        return S_OK;
+    }
+    if forced { poke(r + R_ENCODING, wanted); return S_OK; }
+    let seen = if a == 0x3C && b == 0 && c == 0 && d == 0 { LITTLE4 } else if a == 0 && b == 0 && c == 0 && d == 0x3C { BIG4 }
+        else if a == 0x3C && b == 0 { LITTLE } else if a == 0 && b == 0x3C { BIG } else { 0 };
+    if seen != 0 { poke(r + R_ENCODING, seen); return S_OK; }
+    if wanted != 0 && !sixteen(wanted) && wanted != LITTLE4 && wanted != BIG4 { poke(r + R_ENCODING, wanted); return S_OK; }
+    poke(r + R_ENCODING, UTF8);
+    if a == 0x3C && b == 0x3F && c == 0x78 && d == 0x6D {
+        let mut text = Buffer::new(s);
+        let mut i = 0u64;
+        while i < size && peek8(at + i) != 62 { text.unit(peek8(at + i)); i += 1; }
+        if i == size && !last && size < 4096 { poke(r + R_ENCODING, 0); return S_FALSE; }
+        text.unit(62);
+        let name = named_encoding(text.done());
+        if name.count != 0 {
+            let page = page_of(name);
+            if page == 0 { return MX_ENCODING; }
+            if sixteen(page) || page == LITTLE4 || page == BIG4 { return MX_ENCODINGSWITCH; }
+            poke(r + R_ENCODING, page);
+        }
+    }
+    S_OK
+}
+/// Makes text of the bytes that are whole characters.
+fn converted<S: Sys>(s: &S, r: u64) -> u64 {
+    if peek(r + R_ENCODING) == 0 {
+        let e = encoding(s, r);
+        if e != S_OK { return if e == S_FALSE { S_OK } else { e }; }
+    }
+    let how = peek(r + R_ENCODING);
+    let size = peek(r + R_RAW_SIZE);
+    let at = peek(r + R_RAW);
+    let last = peek(r + R_LAST) != 0;
+    text_room(r, size + 1);
+    let mut i = 0u64;
+    if how == UTF8 {
+        while i < size {
+            let c = peek8(at + i);
+            if c < 0x80 { put(r, c); i += 1; continue; }
+            let long = if c < 0xE0 { 2 } else if c < 0xF0 { 3 } else { 4 };
+            if size - i < long && !last { break; }
+            let (c, n, good) = crate::text::decode(at + i, size - i);
+            if !good { poke(r + R_BROKEN, WC_XMLCHARACTER); poke(r + R_LAST, 1); i = size; break; }
+            put(r, c);
+            i += n;
+        }
+    } else if how == LITTLE || how == BIG {
+        while i + 1 < size { put(r, word_at(at + i, how == BIG)); i += 2; }
+        if i < size && last { poke(r + R_BROKEN, WC_XMLCHARACTER); i = size; }
+    } else if how == LITTLE4 || how == BIG4 {
+        while i + 3 < size {
+            let c = if how == BIG4 { word_at(at + i, true) << 16 | word_at(at + i + 2, true) } else { peek32(at + i) };
+            if c > 0x10FFFF { poke(r + R_BROKEN, WC_XMLCHARACTER); poke(r + R_LAST, 1); i = size; break; }
+            put(r, c);
+            i += 4;
+        }
+        if i < size && last { poke(r + R_BROKEN, WC_XMLCHARACTER); i = size; }
+    } else {
+        let (w, _) = crate::text::widen(s, how, at, size);
+        for k in 0..w.count { put(r, w.get(k)); }
+        i = size;
+    }
+    copy(at, at + i, size - i);
+    poke(r + R_RAW_SIZE, size - i);
+    S_OK
+}
+/// Reads on from the stream. S_OK if there is more text or it has ended now; else what the stream said, E_PENDING too.
+fn more<S: Sys>(s: &S, r: u64) -> Answer {
+    let before = peek(r + R_COUNT) - peek(r + R_AT);
+    loop {
+        if peek(r + R_LAST) != 0 { return Ok(S_OK); }
+        // Each time as much as is there already, so that a long node isn't gone through again and again.
+        let want = least(most(4096, 2 * before), 0x40000);
+        if peek(r + R_ROOM_SIZE) < want {
+            free_guest(s, peek(r + R_ROOM));
+            poke(r + R_ROOM_SIZE, 0);
+            let at = room(s, want + 16);
+            poke(r + R_ROOM, at);
+            if at == 0 { return Ok(E_OUTOFMEMORY); }
+            poke(r + R_ROOM_SIZE, want);
+        }
+        let at = peek(r + R_ROOM);
+        s.w32(at + want, 0)?;
+        let answer = invoke(s, peek(r + R_STREAM), 3, &[at, want, at + want])?;
+        // The program's stream may have closed the reader.
+        if peek(r + R_STREAM) == 0 { return Ok(E_UNEXPECTED); }
+        let got = least(s.r32(at + want)?, want);
+        if failed(answer) && got == 0 { return Ok(answer); }
+        if got == 0 { poke(r + R_LAST, 1); }
+        let have = peek(r + R_RAW_SIZE);
+        if have + got > peek(r + R_RAW_ROOM) {
+            let to = keep(have + got + 64);
+            copy(to, peek(r + R_RAW), have);
+            give_back(peek(r + R_RAW));
+            poke(r + R_RAW, to);
+            poke(r + R_RAW_ROOM, have + got + 64);
+        }
+        if got != 0 { copy(peek(r + R_RAW) + have, s.span(at, got, READ)?, got); }
+        poke(r + R_RAW_SIZE, have + got);
+        let e = converted(s, r);
+        if e != S_OK { return Ok(e); }
+        if peek(r + R_COUNT) - peek(r + R_AT) != before { return Ok(S_OK); }
+    }
+}
+
+// The text. What reads it gives how far it came or what is wrong; NEED asks for more of it.
+
+const NEED: u64 = 1;
+fn rest(r: u64) -> Wide { Wide { at: peek(r + R_TEXT) + 2 * peek(r + R_AT), count: peek(r + R_COUNT) - peek(r + R_AT) } }
+/// At the text's end: what is wrong if nothing more comes, and else that more is needed.
+fn ends(r: u64) -> u64 { if peek(r + R_LAST) == 0 { NEED } else if peek(r + R_BROKEN) != 0 { peek(r + R_BROKEN) } else { MX_INPUTEND } }
+/// Counts the lines up to a place of the rest.
+fn count_to(r: u64, i: u64) {
+    let to = peek(r + R_AT) + i;
+    let mut at = peek(r + R_COUNTED);
+    let text = peek(r + R_TEXT);
+    let (mut line, mut column) = (peek(r + R_LINE), peek(r + R_COLUMN));
+    while at < to { if peek16(text + 2 * at) == 10 { line += 1; column = 1; } else { column += 1; } at += 1; }
+    poke(r + R_LINE, line);
+    poke(r + R_COLUMN, column);
+    if to > peek(r + R_COUNTED) { poke(r + R_COUNTED, to); }
+}
+fn wrong(r: u64, i: u64, code: u64) -> u64 { if code != NEED { count_to(r, i); } code }
+fn has(w: Wide, i: u64, text: &[u8]) -> bool { let w = w.from(i); w.count >= text.len() as u64 && is_text(w.first(text.len() as u64), text) }
+/// Where a text is next, or none.
+fn seek(w: Wide, i: u64, text: &[u8]) -> Option<u64> {
+    let mut i = i;
+    while i < w.count { if w.get(i) == text[0] as u64 && has(w, i, text) { return Some(i); } i += 1; }
+    None
+}
+fn blanks(w: Wide, i: u64) -> u64 { let mut i = i; while i < w.count && blank(w.get(i)) { i += 1; } i }
+fn name_end(w: Wide, i: u64) -> u64 {
+    let part = |i: u64| -> bool { let c = w.get(i); in_name(c) || c & 0xFC00 == 0xD800 || c & 0xFC00 == 0xDC00 };
+    if !letter(w.get(i)) && w.get(i) & 0xFC00 != 0xD800 { return i; }
+    let mut i = i;
+    while i < w.count && part(i) { i += 1; }
+    i
+}
+/// Whether a character may be in a document. Halves of a pair must be with each other.
+pub fn legal(w: Wide, i: u64) -> bool {
+    let c = w.get(i);
+    if c < 32 { return c == 9 || c == 10 || c == 13; }
+    if c < 0xD800 { return true; }
+    if c & 0xFC00 == 0xD800 { return w.get(i + 1) & 0xFC00 == 0xDC00; }
+    if c & 0xFC00 == 0xDC00 { return i != 0 && w.get(i - 1) & 0xFC00 == 0xD800; }
+    c < 0xFFFE
+}
+fn illegal(w: Wide) -> Option<u64> { for i in 0..w.count { if !legal(w, i) { return Some(i); } } None }
+/// Whether a name is one that namespaces allow: at most one colon, with something on both sides.
+fn name_fault(w: Wide) -> u64 {
+    let i = w.find(58);
+    if i == w.count { return 0; }
+    if i == 0 || i + 1 == w.count { return NC_QNAMECHARACTER; }
+    if w.from(i + 1).find(58) != w.count - i - 1 { return NC_QNAMECOLON; }
+    if !letter(w.get(i + 1)) && w.get(i + 1) & 0xFC00 != 0xD800 { return NC_QNAMECHARACTER; }
+    0
+}
+fn new_item(name: Wide, value: Wide) -> u64 {
+    let n = keep(N_SIZE);
+    crate::xml::set_wide(n + N_NAME, name);
+    crate::xml::set_wide(n + N_VALUE, value);
+    n
+}
+fn new_entry(at: u64, name: Wide, value: Wide) -> u64 {
+    let n = keep(L_SIZE);
+    crate::xml::set_wide(n + L_NAME, name);
+    crate::xml::set_wide(n + L_VALUE, value);
+    poke(n + L_NEXT, peek(at));
+    poke(at, n);
+    n
+}
+fn find_entry(at: u64, name: Wide, kind: u64) -> u64 {
+    let mut n = peek(at);
+    while n != 0 { if peek(n + L_KIND) & PARAMETER == kind && equal(wide_at(n + L_NAME), name) { return n; } n = peek(n + L_NEXT); }
+    0
+}
+
+/// What an `&` stands for: a character, or an entity's name, and where it ends.
+enum Meaning { Character(u64, u64), Entity(Wide, u64), Wrong(u64) }
+fn meaning(w: Wide, i: u64) -> Meaning {
+    let mut j = i + 1;
+    if w.get(j) == 35 {
+        let hex = w.get(j + 1) == 120;
+        j += if hex { 2 } else { 1 };
+        let first = j;
+        let mut v = 0u64;
+        while j < w.count {
+            let c = w.get(j);
+            let d = if c >= 48 && c <= 57 { c - 48 } else if hex && (c | 32) >= 97 && (c | 32) <= 102 { (c | 32) - 87 } else { break; };
+            v = least(v * if hex { 16 } else { 10 } + d, 0x110000);
+            j += 1;
+        }
+        if j >= w.count { return Meaning::Wrong(NEED); }
+        if w.get(j) != 59 || j == first { return Meaning::Wrong(if j != first { WC_SEMICOLON } else if hex { WC_HEXDIGIT } else { WC_DIGIT }); }
+        if v > 0x10FFFF || v & 0x1FF800 == 0xD800 || v == 0xFFFE || v == 0xFFFF || v < 32 && v != 9 && v != 10 && v != 13 { return Meaning::Wrong(XML_INVALID_UNICODE); }
+        return Meaning::Character(v, j + 1);
+    }
+    j = name_end(w, j);
+    if j >= w.count { return Meaning::Wrong(NEED); }
+    if j == i + 1 { return Meaning::Wrong(WC_NAME); }
+    if w.get(j) != 59 { return Meaning::Wrong(WC_SEMICOLON); }
+    let name = w.from(i + 1).first(j - i - 1);
+    let c = if is_text(name, b"lt") { 60 } else if is_text(name, b"gt") { 62 } else if is_text(name, b"amp") { 38 } else if is_text(name, b"quot") { 34 }
+        else if is_text(name, b"apos") { 39 } else { return Meaning::Entity(name, j + 1); };
+    Meaning::Character(c, j + 1)
+}
+/// Whether an entity comes back to itself through those that it names.
+fn loops(r: u64, n: u64, deep: u64) -> bool {
+    if peek(n + L_CHECKED) == 1 { return false; }
+    if peek(n + L_CHECKED) == 2 || deep > 128 { return true; }
+    poke(n + L_CHECKED, 2);
+    let w = wide_at(n + L_VALUE);
+    let mut i = 0u64;
+    while i < w.count {
+        if w.get(i) == 38 {
+            if let Meaning::Entity(name, _) = meaning(w, i) {
+                let other = find_entry(r + R_ENTITIES, name, 0);
+                if other != 0 && loops(r, other, deep + 1) { return true; }
+            }
+        }
+        i += 1;
+    }
+    poke(n + L_CHECKED, 1);
+    false
+}
+/// Counts one more entity against the program's limit.
+fn expanded(r: u64, w: Wide) -> u64 {
+    if w.count < 3 { return 0; }
+    let n = peek(r + R_EXPANDED) + 1;
+    poke(r + R_EXPANDED, n);
+    let limit = peek(r + R_MAX_ENTITIES);
+    if limit != 0 && n > limit { SC_MAXENTITYEXPANSION } else { 0 }
+}
+/// The text that an entity stands for. What is in a file of its own comes from the program's resolver, and is empty without one.
+fn stands_for<S: Sys>(s: &S, r: u64, name: Wide, value: bool) -> Result<Result<Wide, u64>, Fault> {
+    let n = find_entry(r + R_ENTITIES, name, 0);
+    if n == 0 { return Ok(Err(WC_UNDECLAREDENTITY)); }
+    let kind = peek(n + L_KIND);
+    if kind & NOT_XML != 0 { return Ok(Err(WC_PARSEDENTITY)); }
+    if kind & OUTSIDE != 0 {
+        if value { return Ok(Err(WC_NOEXTERNALENTITYREF)); }
+        let answer = outside(s, r, n)?;
+        if answer != S_OK { return Ok(Err(answer)); }
+        poke(n + L_KIND, kind & !OUTSIDE);
+    }
+    if loops(r, n, 0) { return Ok(Err(WC_NORECURSION)); }
+    let w = wide_at(n + L_VALUE);
+    let e = expanded(r, w);
+    Ok(if e != 0 { Err(e) } else { Ok(w) })
+}
+/// Asks the program's IXmlResolver for what an entity or a document type names, and puts the text into its value.
+fn outside<S: Sys>(s: &S, r: u64, n: u64) -> Answer {
+    let resolver = peek(r + R_RESOLVER);
+    if resolver == 0 { return Ok(S_OK); }
+    let base = guest_wide(s, wide_at(r + R_BASE))?;
+    let public = if peek(n + L_PUBLIC) == 0 { 0 } else { guest_wide(s, wide_at(n + L_PUBLIC))? };
+    let system = guest_wide(s, wide_at(n + L_OTHER))?;
+    let to = room(s, 8);
+    let mut answer = E_OUTOFMEMORY;
+    let mut input = 0;
+    if to != 0 && base != 0 && system != 0 {
+        s.w64(to, 0)?;
+        answer = invoke(s, resolver, 3, &[base, public, system, to])?;
+        input = word(s, to)?;
+    }
+    free_guest(s, to);
+    free_guest(s, base);
+    free_guest(s, public);
+    free_guest(s, system);
+    if answer != S_OK { release(s, input)?; return Ok(if failed(answer) { answer } else { E_FAIL }); }
+    if input == 0 { return Ok(S_OK); }
+    // A record of its own reads all of it.
+    let other = keep(R_SIZE);
+    poke(other + R_STATE, CLOSED);
+    answer = opened(s, other, input)?;
+    while answer == S_OK && peek(other + R_LAST) == 0 { answer = more(s, other)?; }
+    if answer == S_OK { answer = peek(other + R_BROKEN); }
+    if answer == S_OK {
+        let mut w = rest(other);
+        // A file of its own may begin with a declaration too, which isn't part of the text.
+        if has(w, 0, b"<?xml") && blank(w.get(5)) { if let Some(end) = seek(w, 0, b"?>") { w = w.from(end + 2); } }
+        crate::xml::set_wide(n + L_VALUE, w);
+    }
+    closed(s, other)?;
+    give_back(other);
+    release(s, input)?;
+    Ok(answer)
+}
+/// An attribute's value: each blank is a space, and what is behind an `&` in its place.
+fn value_of<S: Sys>(s: &S, r: u64, w: Wide, b: &mut Buffer<S>, deep: u64) -> Result<Result<(), (u64, u64)>, Fault> {
+    let mut i = 0u64;
+    while i < w.count {
+        let c = w.get(i);
+        if c == 60 { return Ok(Err((WC_LESSTHAN, i))); }
+        if c != 38 {
+            if !legal(w, i) { return Ok(Err((WC_XMLCHARACTER, i))); }
+            b.unit(if c < 32 { 32 } else { c });
+            i += 1;
+            continue;
+        }
+        match meaning(w, i) {
+            Meaning::Wrong(e) => return Ok(Err((if e == NEED { WC_SEMICOLON } else { e }, i))),
+            Meaning::Character(c, end) => { crate::text::put_utf16(b, c); i = end; }
+            Meaning::Entity(name, end) => {
+                if deep > 128 || b.size > 1 << 28 { return Ok(Err((SC_MAXENTITYEXPANSION, i))); }
+                match stands_for(s, r, name, true)? {
+                    Err(e) => return Ok(Err((e, i))),
+                    Ok(inner) => if let Err((e, _)) = value_of(s, r, inner, b, deep + 1)? { return Ok(Err((e, i))); },
+                }
+                i = end;
+            }
+        }
+    }
+    Ok(Ok(()))
+}
+
+// Namespaces.
+
+const XML_SPACE: &[u8] = b"http://www.w3.org/XML/1998/namespace";
+const XMLNS_SPACE: &[u8] = b"http://www.w3.org/2000/xmlns/";
+fn space_of(r: u64, prefix: Wide) -> Option<Wide> {
+    let mut n = peek(r + R_NAMES);
+    while n != 0 { if equal(wide_at(n + L_NAME), prefix) { return Some(wide_at(n + L_VALUE)); } n = peek(n + L_NEXT); }
+    if prefix.count == 0 { Some(NOTHING) } else { None }
+}
+fn local_at(name: Wide) -> u64 { let i = name.find(58); if i == name.count { 0 } else { i + 1 } }
+fn prefix_of(name: Wide) -> Wide { let i = local_at(name); name.first(if i == 0 { 0 } else { i - 1 }) }
+/// Gives a name of the node its namespace.
+fn give_space<S: Sys>(s: &S, r: u64, n: u64, attribute: bool) -> u64 {
+    let name = wide_at(n + N_NAME);
+    let prefix = prefix_of(name);
+    if attribute && (is_text(prefix, b"xmlns") || is_text(name, b"xmlns")) { crate::xml::set_wide(n + N_SPACE, crate::own::ascii(s, XMLNS_SPACE)); return 0; }
+    if is_text(prefix, b"xml") { crate::xml::set_wide(n + N_SPACE, crate::own::ascii(s, XML_SPACE)); return 0; }
+    if !attribute && is_text(prefix, b"xmlns") { return NC_XMLNSPREFIXRESERVED; }
+    if attribute && prefix.count == 0 { return 0; }
+    match space_of(r, prefix) { Some(w) => { crate::xml::set_wide(n + N_SPACE, w); 0 } None => NC_UNDECLAREDPREFIX }
+}
+/// Takes a namespace that an attribute declares.
+fn declares(r: u64, a: u64, depth: u64) -> u64 {
+    let name = wide_at(a + N_NAME);
+    let value = wide_at(a + N_VALUE);
+    let prefix = if is_text(name, b"xmlns") { NOTHING } else if is_text(prefix_of(name), b"xmlns") { name.from(6) } else { return 0; };
+    let is_xml = is_text(value, XML_SPACE);
+    if is_text(prefix, b"xmlns") { return NC_XMLNSPREFIXRESERVED; }
+    if is_text(value, XMLNS_SPACE) { return NC_XMLNSURIRESERVED; }
+    if is_text(prefix, b"xml") { return if is_xml { 0 } else { NC_XMLPREFIXRESERVED }; }
+    if is_xml { return NC_XMLURIRESERVED; }
+    if prefix.count != 0 && value.count == 0 { return NC_EMPTYURI; }
+    poke(new_entry(r + R_NAMES, prefix, value) + L_DEPTH, depth);
+    0
+}
+
+// The nodes. Each gives 0 once the record has the node, or what is wrong, or NEED.
+
+fn took(r: u64, kind: u64, n: u64, end: u64) -> u64 {
+    poke(r + R_NODE, n);
+    poke(r + R_KIND, kind);
+    poke(r + R_DEPTH, peek(r + R_OPEN_COUNT));
+    poke(r + R_AT, peek(r + R_AT) + end);
+    0
+}
+fn put_place(r: u64, n: u64) { poke(n + N_LINE, peek(r + R_LINE)); poke(n + N_COLUMN, peek(r + R_COLUMN)); }
+fn comment(r: u64, w: Wide) -> u64 {
+    let Some(end) = seek(w, 4, b"--") else { return wrong(r, w.count, ends(r)); };
+    if end + 2 >= w.count { return wrong(r, w.count, ends(r)); }
+    if w.get(end + 2) != 62 { return wrong(r, end, WC_COMMENT); }
+    let value = w.from(4).first(end - 4);
+    if let Some(i) = illegal(value) { return wrong(r, 4 + i, WC_XMLCHARACTER); }
+    count_to(r, 0);
+    let n = new_item(NOTHING, value);
+    put_place(r, n);
+    took(r, COMMENT, n, end + 3)
+}
+fn cdata(r: u64, w: Wide) -> u64 {
+    if peek(r + R_OPEN_COUNT) == 0 { return wrong(r, 0, WC_SYNTAX); }
+    let Some(end) = seek(w, 9, b"]]>") else { return wrong(r, w.count, ends(r)); };
+    let value = w.from(9).first(end - 9);
+    if let Some(i) = illegal(value) { return wrong(r, 9 + i, WC_XMLCHARACTER); }
+    count_to(r, 0);
+    let n = new_item(NOTHING, value);
+    put_place(r, n);
+    took(r, CDATA, n, end + 3)
+}
+/// `<? … ?>`: an instruction, or the document's declaration, which has attributes.
+fn instruction<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    let Some(end) = seek(w, 2, b"?>") else { return Ok(wrong(r, w.count, ends(r))); };
+    let after = name_end(w, 2);
+    if after == 2 { return Ok(wrong(r, 2, WC_NAME)); }
+    let name = w.from(2).first(after - 2);
+    if name.find(58) != name.count { return Ok(wrong(r, 2, NC_NAMECOLON)); }
+    if after != end && !blank(w.get(after)) { return Ok(wrong(r, after, WC_WHITESPACE)); }
+    if is_text(name, b"xml") {
+        if peek(r + R_BEGUN) != 0 { return Ok(wrong(r, 0, WC_TEXTXMLDECL)); }
+        return declaration(s, r, w.first(end), after, end + 2);
+    }
+    if name.is(b"xml") { return Ok(wrong(r, 2, WC_LEADINGXML)); }
+    let from = least(blanks(w, after), end);
+    let value = w.from(from).first(end - from);
+    if let Some(i) = illegal(value) { return Ok(wrong(r, from + i, WC_XMLCHARACTER)); }
+    count_to(r, 0);
+    let n = new_item(name, value);
+    put_place(r, n);
+    Ok(took(r, PROCESSING, n, end + 2))
+}
+fn digits(w: Wide) -> bool { for i in 0..w.count { let c = w.get(i); if c < 48 || c > 57 { return false; } } true }
+fn declaration<S: Sys>(s: &S, r: u64, w: Wide, from: u64, end: u64) -> Answer {
+    let mut i = from;
+    let mut step = 0;
+    let mut last = r + R_FIRST;
+    count_to(r, 0);
+    let node = new_item(w.from(2).first(3), NOTHING);
+    put_place(r, node);
+    poke(r + R_NODE, node);
+    loop {
+        let at = blanks(w, i);
+        if at >= w.count { break; }
+        let after = name_end(w, at);
+        let name = w.from(at).first(after - at);
+        let turn = if is_text(name, b"version") { 1 } else if is_text(name, b"encoding") { 2 } else if is_text(name, b"standalone") { 3 } else { return Ok(wrong(r, at, WC_XMLDECL)); };
+        if at == i { return Ok(wrong(r, at, WC_WHITESPACE)); }
+        if turn <= step || step == 0 && turn != 1 { return Ok(wrong(r, at, WC_XMLDECL)); }
+        step = turn;
+        let sign = blanks(w, after);
+        if w.get(sign) != 61 { return Ok(wrong(r, sign, WC_EQUAL)); }
+        let open = blanks(w, sign + 1);
+        let quote = w.get(open);
+        if quote != 34 && quote != 39 { return Ok(wrong(r, open, WC_QUOTE)); }
+        let value = w.from(open + 1);
+        let value = value.first(value.find(quote));
+        if open + 1 + value.count >= w.count { return Ok(wrong(r, open, WC_XMLDECL)); }
+        if turn == 1 && !(value.count > 2 && has(value, 0, b"1.") && digits(value.from(2))) { return Ok(wrong(r, open + 1, WC_XMLDECL)); }
+        if turn == 3 && !is_text(value, b"yes") && !is_text(value, b"no") { return Ok(wrong(r, open + 1, WC_XMLDECL)); }
+        if turn == 2 {
+            if value.count == 0 { return Ok(wrong(r, open + 1, WC_XMLDECL)); }
+            // One that the program chose counts more than the declaration's.
+            let forced = peek(r + R_PAGE) != 0 && peek(r + R_HINT) == 0;
+            let page = page_of(value);
+            let how = peek(r + R_ENCODING);
+            if !forced && page == 0 { return Ok(wrong(r, open + 1, MX_ENCODING)); }
+            if !forced && page != how && !(sixteen(page) && sixteen(how)) && peek(r + R_PAGE) != how { return Ok(wrong(r, open + 1, MX_ENCODINGSWITCH)); }
+        }
+        count_to(r, at);
+        let a = new_item(name, value);
+        put_place(r, a);
+        poke(last, a);
+        last = a + N_NEXT;
+        poke(r + R_ATTRIBUTES, peek(r + R_ATTRIBUTES) + 1);
+        i = open + 2 + value.count;
+    }
+    if step == 0 { return Ok(wrong(r, w.count, WC_XMLDECL)); }
+    let _ = s;
+    Ok(took(r, DECLARATION, node, end))
+}
+fn end_tag(r: u64, w: Wide) -> u64 {
+    let after = name_end(w, 2);
+    let end = blanks(w, after);
+    if end >= w.count { return wrong(r, w.count, ends(r)); }
+    if after == 2 { return wrong(r, 2, WC_NAME); }
+    let open = peek(r + R_OPEN);
+    if open == 0 || !equal(w.from(2).first(after - 2), wide_at(open + L_NAME)) { return wrong(r, 2, WC_ELEMENTMATCH); }
+    if w.get(end) != 62 { return wrong(r, end, WC_GREATERTHAN); }
+    count_to(r, 0);
+    let n = new_item(wide_at(open + L_NAME), NOTHING);
+    if let Some(space) = space_of(r, prefix_of(wide_at(open + L_NAME))) { crate::xml::set_wide(n + N_SPACE, space); }
+    put_place(r, n);
+    poke(r + R_CLOSES, 1);
+    took(r, END, n, end + 1)
+}
+fn start_tag<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    // All of it is there once a `>` is outside of quotes.
+    let (mut end, mut quote) = (1u64, 0u64);
+    while end < w.count {
+        let c = w.get(end);
+        if quote != 0 { if c == quote { quote = 0; } } else if c == 62 { break; } else if c == 34 || c == 39 { quote = c; }
+        end += 1;
+    }
+    if end >= w.count && peek(r + R_LAST) == 0 { return Ok(NEED); }
+    let after = name_end(w, 1);
+    if after == 1 { return Ok(wrong(r, 1, if w.count == 1 { ends(r) } else { WC_NAME })); }
+    if peek(r + R_OPEN_COUNT) == 0 && peek(r + R_ROOT) != 0 { return Ok(wrong(r, 0, WC_ROOTELEMENT)); }
+    let depth = peek(r + R_OPEN_COUNT) + 1;
+    if peek(r + R_MAX_DEPTH) != 0 && depth > peek(r + R_MAX_DEPTH) { return Ok(wrong(r, 0, SC_MAXELEMENTDEPTH)); }
+    let name = w.from(1).first(after - 1);
+    let e = name_fault(name);
+    if e != 0 { return Ok(wrong(r, 1, e)); }
+    count_to(r, 0);
+    let node = new_item(name, NOTHING);
+    put_place(r, node);
+    poke(r + R_NODE, node);
+    let mut last = r + R_FIRST;
+    let mut i = after;
+    let empty;
+    loop {
+        let at = blanks(w, i);
+        let c = w.get(at);
+        if at >= w.count { return Ok(wrong(r, w.count, ends(r))); }
+        if c == 62 { empty = false; end = at + 1; break; }
+        if c == 47 { if w.get(at + 1) != 62 { return Ok(wrong(r, at + 1, WC_GREATERTHAN)); } empty = true; end = at + 2; break; }
+        let after = name_end(w, at);
+        if after == at { return Ok(wrong(r, at, WC_NAMECHARACTER)); }
+        if at == i { return Ok(wrong(r, at, WC_WHITESPACE)); }
+        let name = w.from(at).first(after - at);
+        let e = name_fault(name);
+        if e != 0 { return Ok(wrong(r, at, e)); }
+        let sign = blanks(w, after);
+        if w.get(sign) != 61 { return Ok(wrong(r, sign, if sign >= w.count { ends(r) } else { WC_EQUAL })); }
+        let open = blanks(w, sign + 1);
+        let quote = w.get(open);
+        if quote != 34 && quote != 39 { return Ok(wrong(r, open, if open >= w.count { ends(r) } else { WC_QUOTE })); }
+        let text = w.from(open + 1);
+        let long = text.find(quote);
+        if long == text.count { return Ok(wrong(r, w.count, ends(r))); }
+        let mut b = Buffer::new(s);
+        if let Err((e, k)) = value_of(s, r, text.first(long), &mut b, 0)? { return Ok(wrong(r, open + 1 + k, e)); }
+        if is_text(name, b"xml:space") {
+            let v = Wide { at: b.at, count: b.size / 2 };
+            if !is_text(v, b"default") && !is_text(v, b"preserve") { return Ok(wrong(r, open + 1, WC_INVALIDXMLSPACE)); }
+        }
+        count_to(r, at);
+        let a = new_item(name, Wide { at: b.at, count: b.size / 2 });
+        put_place(r, a);
+        poke(last, a);
+        last = a + N_NEXT;
+        poke(r + R_ATTRIBUTES, peek(r + R_ATTRIBUTES) + 1);
+        i = open + 2 + long;
+    }
+    // What the document type gives an element that doesn't say it itself.
+    let mut d = peek(r + R_DEFAULTS);
+    while d != 0 {
+        if equal(wide_at(d + L_NAME), name) && find_attribute(r, wide_at(d + L_OTHER)) == 0 {
+            let mut b = Buffer::new(s);
+            if let Err((e, _)) = value_of(s, r, wide_at(d + L_VALUE), &mut b, 0)? { return Ok(wrong(r, 1, e)); }
+            let a = new_item(wide_at(d + L_OTHER), Wide { at: b.at, count: b.size / 2 });
+            put_place(r, a);
+            poke(a + N_DEFAULT, 1);
+            poke(last, a);
+            last = a + N_NEXT;
+            poke(r + R_ATTRIBUTES, peek(r + R_ATTRIBUTES) + 1);
+        }
+        d = peek(d + L_NEXT);
+    }
+    // From here on the element is open, and the next node may close it.
+    poke(new_entry(r + R_OPEN, name, NOTHING) + L_DEPTH, depth);
+    poke(r + R_OPEN_COUNT, depth);
+    let mut a = peek(r + R_FIRST);
+    while a != 0 { let e = declares(r, a, depth); if e != 0 { return Ok(wrong(r, 1, e)); } a = peek(a + N_NEXT); }
+    let e = give_space(s, r, node, false);
+    if e != 0 { return Ok(wrong(r, 1, e)); }
+    a = peek(r + R_FIRST);
+    while a != 0 {
+        let e = give_space(s, r, a, true);
+        if e != 0 { return Ok(wrong(r, 1, e)); }
+        let name = wide_at(a + N_NAME);
+        let mut b = peek(r + R_FIRST);
+        while b != a {
+            let other = wide_at(b + N_NAME);
+            let same = equal(name, other) || local_at(name) != 0 && local_at(other) != 0 && equal(name.from(local_at(name)), other.from(local_at(other))) && equal(wide_at(a + N_SPACE), wide_at(b + N_SPACE));
+            if same { return Ok(wrong(r, 1, WC_UNIQUEATTRIBUTE)); }
+            b = peek(b + N_NEXT);
+        }
+        a = peek(a + N_NEXT);
+    }
+    poke(r + R_ROOT, 1);
+    poke(r + R_EMPTY, if empty { 1 } else { 0 });
+    poke(r + R_CLOSES, if empty { 1 } else { 0 });
+    took(r, ELEMENT, node, end);
+    // Its depth is what it was before it.
+    poke(r + R_DEPTH, depth - 1);
+    Ok(0)
+}
+fn find_attribute(r: u64, name: Wide) -> u64 {
+    let mut a = peek(r + R_FIRST);
+    while a != 0 { if equal(wide_at(a + N_NAME), name) { return a; } a = peek(a + N_NEXT); }
+    0
+}
+/// Text up to the next tag. An entity's text takes the place of its name, so its tags are read as the document's own.
+fn words<S: Sys>(s: &S, r: u64) -> Answer {
+    let mut b = Buffer::new(s);
+    let mut i = 0u64;
+    let mut full = false;
+    let mut first = NONE;
+    loop {
+        let w = rest(r);
+        if i >= w.count {
+            if peek(r + R_LAST) == 0 { return Ok(NEED); }
+            if peek(r + R_BROKEN) != 0 { return Ok(wrong(r, i, peek(r + R_BROKEN))); }
+            break;
+        }
+        let c = w.get(i);
+        if c == 60 { break; }
+        if peek(r + R_OPEN_COUNT) == 0 && !blank(c) { return Ok(wrong(r, i, WC_SYNTAX)); }
+        if c != 38 {
+            if !legal(w, i) {
+                if i + 1 == w.count && peek(r + R_LAST) == 0 { return Ok(NEED); }
+                return Ok(wrong(r, i, WC_XMLCHARACTER));
+            }
+            if c == 93 && has(w, i, b"]]>") { return Ok(wrong(r, i, WC_CDSECTEND)); }
+            if c == 93 && w.count - i < 3 && peek(r + R_LAST) == 0 { return Ok(NEED); }
+            if !full && !blank(c) { full = true; if first == NONE { count_to(r, i); first = TEXT; } }
+            b.unit(c);
+            i += 1;
+            continue;
+        }
+        match meaning(w, i) {
+            Meaning::Wrong(e) => return Ok(if e == NEED { wrong(r, w.count, ends(r)) } else { wrong(r, i, e) }),
+            Meaning::Character(c, end) => {
+                if !full { full = true; if first == NONE { count_to(r, i); first = TEXT; } }
+                crate::text::put_utf16(&mut b, c);
+                i = end;
+            }
+            Meaning::Entity(name, end) => {
+                let value = match stands_for(s, r, name, false)? { Ok(v) => v, Err(e) => return Ok(if e == E_PENDING { e } else { wrong(r, i, e) }) };
+                if first == NONE { count_to(r, i); first = TEXT; }
+                spliced(r, i, end - i, value);
+            }
+        }
+    }
+    count_to(r, 0);
+    let value = Wide { at: b.at, count: b.size / 2 };
+    // An entity without a text leaves nothing.
+    if value.count == 0 { poke(r + R_AT, peek(r + R_AT) + i); return Ok(S_FALSE + 1); }
+    let n = new_item(NOTHING, value);
+    put_place(r, n);
+    Ok(took(r, if full { TEXT } else { SPACES }, n, i))
+}
+/// Puts a text in the place of `n` units at `i` of the rest. The document's lines are counted by what was there.
+fn spliced(r: u64, i: u64, n: u64, w: Wide) {
+    text_room(r, w.count);
+    let at = peek(r + R_AT) + i;
+    let counted = peek(r + R_COUNTED);
+    if counted <= at { count_to(r, i); poke(r + R_COLUMN, peek(r + R_COLUMN) + n); poke(r + R_COUNTED, at + w.count); }
+    else { poke(r + R_COUNTED, counted + w.count - n); }
+    let text = peek(r + R_TEXT) + 2 * at;
+    let count = peek(r + R_COUNT);
+    copy(text + 2 * w.count, text + 2 * n, 2 * (count - at - n));
+    copy(text, w.at, 2 * w.count);
+    poke(r + R_COUNT, count + w.count - n);
+}
+/// `<!DOCTYPE …>`: its name, the names of its file as attributes, and what is between its brackets as its value.
+fn doctype<S: Sys>(s: &S, r: u64, w: Wide) -> Answer {
+    if peek(r + R_ROOT) != 0 || peek(r + R_TYPED) != 0 || peek(r + R_OPEN_COUNT) != 0 { return Ok(wrong(r, 0, WC_SYNTAX)); }
+    if peek(r + R_DTD) == 0 { return Ok(wrong(r, 0, WC_DTDPROHIBITED)); }
+    // To its end, over quotes, comments and the brackets.
+    let (mut end, mut deep, mut open, mut close) = (9u64, 0u64, 0u64, 0u64);
+    loop {
+        if end >= w.count { return Ok(wrong(r, w.count, ends(r))); }
+        let c = w.get(end);
+        if c == 34 || c == 39 { end += 1 + w.from(end + 1).find(c); }
+        else if has(w, end, b"<!--") { match seek(w, end + 4, b"-->") { Some(i) => end = i + 2, None => end = w.count } }
+        else if has(w, end, b"<?") { match seek(w, end + 2, b"?>") { Some(i) => end = i + 1, None => end = w.count } }
+        else if c == 91 { if deep == 0 { open = end + 1; } deep += 1; }
+        else if c == 93 && deep != 0 { deep -= 1; if deep == 0 { close = end; } }
+        else if c == 62 && deep == 0 { break; }
+        end += 1;
+    }
+    let at = blanks(w, 9);
+    let after = name_end(w, at);
+    if at == 9 { return Ok(wrong(r, 9, WC_WHITESPACE)); }
+    if after == at { return Ok(wrong(r, at, WC_NAME)); }
+    let e = name_fault(w.from(at).first(after - at));
+    if e != 0 { return Ok(wrong(r, at, e)); }
+    count_to(r, 0);
+    let inside = if open == 0 { NOTHING } else { w.from(open).first(close - open) };
+    let node = new_item(w.from(at).first(after - at), inside);
+    put_place(r, node);
+    poke(r + R_NODE, node);
+    let (public, system, i) = match names_of(w, blanks(w, after), true) { Ok(v) => v, Err((e, i)) => return Ok(wrong(r, i, e)) };
+    let i = blanks(w, i);
+    if i != end && i + 1 != open || open != 0 && blanks(w, close + 1) != end { return Ok(wrong(r, i, WC_DECLDOCTYPE)); }
+    let mut last = r + R_FIRST;
+    for (name, value) in [(crate::own::ascii(s, b"PUBLIC"), public), (crate::own::ascii(s, b"SYSTEM"), system)] {
+        if value.at == 0 { continue; }
+        let a = new_item(name, value);
+        put_place(r, a);
+        poke(last, a);
+        last = a + N_NEXT;
+        poke(r + R_ATTRIBUTES, peek(r + R_ATTRIBUTES) + 1);
+    }
+    // What the document says itself counts more than its file, so that comes after it.
+    if let Err((e, k)) = declared(s, r, inside, 0)? { return Ok(if e == E_PENDING { e } else { wrong(r, open + k, e) }); }
+    if system.at != 0 && peek(r + R_RESOLVER) != 0 {
+        let n = new_entry(r + R_ENTITIES, NOTHING, NOTHING);
+        poke(n + L_KIND, PARAMETER);
+        crate::xml::set_wide(n + L_OTHER, system);
+        if public.at != 0 { crate::xml::set_wide(n + L_PUBLIC, public); }
+        let answer = outside(s, r, n)?;
+        if answer != S_OK { return Ok(if answer == E_PENDING { answer } else { wrong(r, at, answer) }); }
+        if let Err((e, _)) = declared(s, r, wide_at(n + L_VALUE), 0)? { return Ok(if e == E_PENDING { e } else { wrong(r, at, e) }); }
+    }
+    // The entries were put before each other, and the first of a name counts: `declared` took no second one.
+    poke(r + R_TYPED, 1);
+    Ok(took(r, DOCTYPE, node, end + 1))
+}
+/// `PUBLIC "…" "…"` or `SYSTEM "…"` at a place, or neither: both names, each with a place if it is there, and where they end.
+fn names_of(w: Wide, i: u64, _whole: bool) -> Result<(Wide, Wide, u64), (u64, u64)> {
+    let quoted = |i: u64| -> Result<(Wide, u64), (u64, u64)> {
+        let at = blanks(w, i);
+        let quote = w.get(at);
+        if at == i { return Err((WC_WHITESPACE, i)); }
+        if quote != 34 && quote != 39 { return Err((WC_QUOTE, at)); }
+        let text = w.from(at + 1);
+        let long = text.find(quote);
+        if long == text.count { return Err((WC_QUOTE, at)); }
+        Ok((text.first(long), at + 2 + long))
+    };
+    if has(w, i, b"PUBLIC") {
+        let (public, i) = quoted(i + 6)?;
+        let (system, i) = quoted(i)?;
+        return Ok((public, system, i));
+    }
+    if has(w, i, b"SYSTEM") { let (system, i) = quoted(i + 6)?; return Ok((NOTHING, system, i)); }
+    Ok((NOTHING, NOTHING, i))
+}
+/// Reads the declarations of a document type: its entities and its attributes' default values. The others only have to end.
+fn declared<S: Sys>(s: &S, r: u64, w: Wide, deep: u64) -> Result<Result<(), (u64, u64)>, Fault> {
+    if deep > 32 { return Ok(Err((WC_NORECURSION, 0))); }
+    let mut i = 0u64;
+    loop {
+        i = blanks(w, i);
+        if i >= w.count { return Ok(Ok(())); }
+        if has(w, i, b"<!--") { match seek(w, i + 4, b"-->") { Some(e) => { i = e + 3; continue; } None => return Ok(Err((WC_COMMENT, i))) } }
+        if has(w, i, b"<?") { match seek(w, i + 2, b"?>") { Some(e) => { i = e + 2; continue; } None => return Ok(Err((WC_SYNTAX, i))) } }
+        if w.get(i) == 37 {
+            let end = name_end(w, i + 1);
+            if end == i + 1 || w.get(end) != 59 { return Ok(Err((WC_SEMICOLON, end))); }
+            let n = find_entry(r + R_ENTITIES, w.from(i + 1).first(end - i - 1), PARAMETER);
+            if n != 0 {
+                if peek(n + L_KIND) & OUTSIDE != 0 { let answer = outside(s, r, n)?; if answer != S_OK { return Ok(Err((answer, i))); } poke(n + L_KIND, PARAMETER); }
+                let value = wide_at(n + L_VALUE);
+                let e = expanded(r, value);
+                if e != 0 { return Ok(Err((e, i))); }
+                if let Err((e, _)) = declared(s, r, value, deep + 1)? { return Ok(Err((e, i))); }
+            }
+            i = end + 1;
+            continue;
+        }
+        if has(w, i, b"<![") {
+            // Only a file of its own has these: what is between them counts or doesn't.
+            let at = blanks(w, i + 3);
+            let after = name_end(w, at);
+            let open = blanks(w, after);
+            if w.get(open) != 91 { return Ok(Err((WC_SYNTAX, i))); }
+            let (mut end, mut inner) = (open + 1, 1u64);
+            while end < w.count && inner != 0 { if has(w, end, b"<![") { inner += 1; end += 3; } else if has(w, end, b"]]>") { inner -= 1; end += 3; } else { end += 1; } }
+            if inner != 0 { return Ok(Err((WC_SYNTAX, i))); }
+            if is_text(w.from(at).first(after - at), b"INCLUDE") { if let Err((e, k)) = declared(s, r, w.from(open + 1).first(end - open - 4), deep + 1)? { return Ok(Err((e, open + 1 + k))); } }
+            i = end;
+            continue;
+        }
+        if !has(w, i, b"<!") { return Ok(Err((WC_SYNTAX, i))); }
+        // To the `>` outside of quotes.
+        let mut end = i + 2;
+        while end < w.count && w.get(end) != 62 { let c = w.get(end); if c == 34 || c == 39 { end += 1 + w.from(end + 1).find(c); } end += 1; }
+        if end >= w.count { return Ok(Err((WC_GREATERTHAN, i))); }
+        let one = w.first(end);
+        let answer = if has(w, i, b"<!ENTITY") { entity(s, r, one, i + 8) } else if has(w, i, b"<!ATTLIST") { attributes(r, one, i + 9) }
+            else if has(w, i, b"<!ELEMENT") || has(w, i, b"<!NOTATION") { Ok(()) } else { Err((WC_SYNTAX, i)) };
+        if let Err(e) = answer { return Ok(Err(e)); }
+        i = end + 1;
+    }
+}
+fn entity<S: Sys>(s: &S, r: u64, w: Wide, i: u64) -> Result<(), (u64, u64)> {
+    let mut at = blanks(w, i);
+    if at == i { return Err((WC_WHITESPACE, i)); }
+    let mut kind = 0;
+    if w.get(at) == 37 { kind = PARAMETER; at = blanks(w, at + 1); }
+    let after = name_end(w, at);
+    if after == at { return Err((WC_NAME, at)); }
+    let name = w.from(at).first(after - at);
+    if name.find(58) != name.count { return Err((NC_NAMECOLON, at)); }
+    let from = blanks(w, after);
+    let quote = w.get(from);
+    if from == after { return Err((WC_WHITESPACE, after)); }
+    let known = find_entry(r + R_ENTITIES, name, kind) != 0;
+    if quote == 34 || quote == 39 {
+        let text = w.from(from + 1);
+        let text = text.first(text.find(quote));
+        if blanks(w, from + 2 + text.count) < w.count { return Err((WC_DECLENTITY, from)); }
+        // The characters that have a number are put in now, and the names later, when the entity is.
+        let mut b = Buffer::new(s);
+        let mut k = 0u64;
+        while k < text.count {
+            let c = text.get(k);
+            if c == 37 {
+                let end = name_end(text, k + 1);
+                if end != k + 1 && text.get(end) == 59 {
+                    let n = find_entry(r + R_ENTITIES, text.from(k + 1).first(end - k - 1), PARAMETER);
+                    if n == 0 { return Err((WC_UNDECLAREDENTITY, from + 1 + k)); }
+                    let e = expanded(r, wide_at(n + L_VALUE));
+                    if e != 0 { return Err((e, from + 1 + k)); }
+                    b.wide(wide_at(n + L_VALUE));
+                    k = end + 1;
+                    continue;
+                }
+            }
+            if c == 38 && text.get(k + 1) == 35 {
+                match meaning(text, k) { Meaning::Character(c, end) => { crate::text::put_utf16(&mut b, c); k = end; continue; } Meaning::Wrong(e) => return Err((if e == NEED { WC_SEMICOLON } else { e }, from + 1 + k)), _ => {} }
+            }
+            b.unit(c);
+            k += 1;
+        }
+        if !known { poke(new_entry(r + R_ENTITIES, name, Wide { at: b.at, count: b.size / 2 }) + L_KIND, kind); }
+        return Ok(());
+    }
+    let (public, system, end) = names_of(w, from, true)?;
+    if system.at == 0 { return Err((WC_DECLENTITY, from)); }
+    let more = blanks(w, end);
+    if more < w.count { if kind == 0 && has(w, more, b"NDATA") { kind |= NOT_XML; } else { return Err((WC_DECLENTITY, more)); } }
+    if known { return Ok(()); }
+    let n = new_entry(r + R_ENTITIES, name, NOTHING);
+    crate::xml::set_wide(n + L_OTHER, system);
+    if public.at != 0 { crate::xml::set_wide(n + L_PUBLIC, public); }
+    poke(n + L_KIND, kind | OUTSIDE);
+    Ok(())
+}
+fn attributes(r: u64, w: Wide, i: u64) -> Result<(), (u64, u64)> {
+    let at = blanks(w, i);
+    let after = name_end(w, at);
+    if at == i || after == at { return Err((WC_DECLATTLIST, at)); }
+    let element = w.from(at).first(after - at);
+    let mut i = blanks(w, after);
+    while i < w.count {
+        let after = name_end(w, i);
+        if after == i { return Err((WC_DECLATTLIST, i)); }
+        let name = w.from(i).first(after - i);
+        // Its type: a word, one of a list, or NOTATION and a list.
+        i = blanks(w, after);
+        let typed = name_end(w, i);
+        let word = w.from(i).first(typed - i);
+        let list = word.count == 0 || is_text(word, b"NOTATION");
+        let known: [&[u8]; 8] = [b"CDATA", b"ID", b"IDREF", b"IDREFS", b"ENTITY", b"ENTITIES", b"NMTOKEN", b"NMTOKENS"];
+        if i == after || !list && !known.iter().any(|k| is_text(word, k)) { return Err((WC_DECLATTLIST, i)); }
+        i = typed;
+        if list { i = blanks(w, i); if w.get(i) != 40 { return Err((WC_DECLATTLIST, i)); } i += w.from(i).find(41) + 1; }
+        // White space, which every type has after it.
+        if !blank(w.get(i)) { return Err((WC_DECLATTLIST, i)); }
+        i = blanks(w, i);
+        if has(w, i, b"#REQUIRED") { i = blanks(w, i + 9); continue; }
+        if has(w, i, b"#IMPLIED") { i = blanks(w, i + 8); continue; }
+        if has(w, i, b"#FIXED") { i = blanks(w, i + 6); }
+        let quote = w.get(i);
+        if quote != 34 && quote != 39 { return Err((WC_DECLATTLIST, i)); }
+        let text = w.from(i + 1);
+        let text = text.first(text.find(quote));
+        i = blanks(w, i + 2 + text.count);
+        let mut d = peek(r + R_DEFAULTS);
+        while d != 0 && !(equal(wide_at(d + L_NAME), element) && equal(wide_at(d + L_OTHER), name)) { d = peek(d + L_NEXT); }
+        if d == 0 { crate::xml::set_wide(new_entry(r + R_DEFAULTS, element, text) + L_OTHER, name); }
+    }
+    Ok(())
+}
+/// The next node from the text that is there: 0, NEED, what is wrong, or 2 if there was one of nothing.
+fn node<S: Sys>(s: &S, r: u64) -> Answer {
+    let w = rest(r);
+    if w.count == 0 {
+        if peek(r + R_LAST) == 0 { return Ok(NEED); }
+        if peek(r + R_BROKEN) != 0 { return Ok(wrong(r, 0, peek(r + R_BROKEN))); }
+        if peek(r + R_OPEN_COUNT) != 0 { return Ok(wrong(r, 0, MX_INPUTEND)); }
+        if peek(r + R_ROOT) == 0 { return Ok(wrong(r, 0, if peek(r + R_BEGUN) == 0 { MX_INPUTEND } else { WC_ROOTELEMENT })); }
+        poke(r + R_STATE, ENDED);
+        return Ok(0);
+    }
+    if w.get(0) != 60 { return words(s, r); }
+    let c = w.get(1);
+    if c == 63 { return instruction(s, r, w); }
+    if c == 47 { return Ok(end_tag(r, w)); }
+    if c != 33 { return start_tag(s, r, w); }
+    if has(w, 0, b"<!--") { return Ok(comment(r, w)); }
+    if has(w, 0, b"<![CDATA[") { return Ok(cdata(r, w)); }
+    if has(w, 0, b"<!DOCTYPE") { return doctype(s, r, w); }
+    Ok(if w.count < 9 { wrong(r, w.count, ends(r)) } else { wrong(r, 0, WC_SYNTAX) })
+}
+/// Leaves the node that the reader was at. The element that ended with it goes, with its namespaces.
+fn left<S: Sys>(s: &S, r: u64) {
+    drop_items(s, r + R_NODE);
+    drop_items(s, r + R_FIRST);
+    poke(r + R_ATTRIBUTES, 0);
+    poke(r + R_NOW, 0);
+    poke(r + R_EMPTY, 0);
+    poke(r + R_KIND, NONE);
+    if peek(r + R_CLOSES) != 0 {
+        poke(r + R_CLOSES, 0);
+        let depth = peek(r + R_OPEN_COUNT);
+        while peek(r + R_NAMES) != 0 && peek(peek(r + R_NAMES) + L_DEPTH) == depth { drop_one(r + R_NAMES); }
+        if peek(r + R_OPEN) != 0 { drop_one(r + R_OPEN); }
+        poke(r + R_OPEN_COUNT, depth - 1);
+    }
+    poke(r + R_DEPTH, peek(r + R_OPEN_COUNT));
+}
+pub fn MastXmlReader_Read<S: Sys>(s: &S, o: u64, to: u64) -> Answer {
+    let r = peek(o + RECORD);
+    if to != 0 { s.w32(to, NONE)?; }
+    let state = peek(r + R_STATE);
+    if state == FAILED { return Ok(peek(r + R_ERROR)); }
+    if state == CLOSED { return Ok(E_FAIL); }
+    left(s, r);
+    if state == ENDED { return Ok(S_FALSE); }
+    let mark = s.t(SCRATCH);
+    let mut answer;
+    loop {
+        s.set_t(SCRATCH, mark);
+        answer = node(s, r)?;
+        if answer == NEED {
+            answer = more(s, r)?;
+            if answer == S_OK { continue; }
+        } else if answer == 2 { continue; }
+        break;
+    }
+    if answer == E_PENDING { left(s, r); return Ok(E_PENDING); }
+    if answer != 0 {
+        drop_items(s, r + R_NODE);
+        drop_items(s, r + R_FIRST);
+        poke(r + R_ATTRIBUTES, 0);
+        poke(r + R_STATE, FAILED);
+        poke(r + R_ERROR, answer);
+        return Ok(answer);
+    }
+    if peek(r + R_STATE) == ENDED { return Ok(S_FALSE); }
+    poke(r + R_STATE, INTERACTIVE);
+    poke(r + R_BEGUN, 1);
+    if to != 0 { s.w32(to, peek(r + R_KIND))?; }
+    Ok(S_OK)
+}
+
+// What the program asks of the node.
+
+fn now(r: u64) -> u64 { if peek(r + R_NOW) != 0 { peek(r + R_NOW) } else { peek(r + R_NODE) } }
+fn kind(r: u64) -> u64 { if peek(r + R_NOW) != 0 { ATTRIBUTE } else { peek(r + R_KIND) } }
+/// Gives the program one of the node's texts, 0 to 4, which stays as long as the node.
+fn give_text<S: Sys>(s: &S, o: u64, which: u64, to: u64, count: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let n = now(r);
+    if n == 0 { return give_nothing(s, o, to, count); }
+    let name = wide_at(n + N_NAME);
+    let w = match which { 0 => name, 1 => wide_at(n + N_SPACE), 2 => name.from(local_at(name)), 3 => prefix_of(name), _ => wide_at(n + N_VALUE) };
+    let at = n + N_GIVEN + 8 * which;
+    if peek(at) == 0 {
+        let p = guest_wide(s, w)?;
+        if p == 0 { return Ok(E_OUTOFMEMORY); }
+        poke(at, p);
+    }
+    let read = if which == 4 { peek(n + N_READ) } else { 0 };
+    put_word(s, to, peek(at) + 2 * read)?;
+    if count != 0 { s.w32(count, w.count - read)?; }
+    Ok(S_OK)
+}
+/// An empty text, of the object's own memory.
+fn give_nothing<S: Sys>(s: &S, o: u64, to: u64, count: u64) -> Answer {
+    // The upper half of the count of references is 0.
+    put_word(s, to, o + 12)?;
+    if count != 0 { s.w32(count, 0)?; }
+    Ok(S_OK)
+}
+pub fn MastXmlReader_GetQualifiedName<S: Sys>(s: &S, o: u64, to: u64, count: u64) -> Answer { give_text(s, o, 0, to, count) }
+pub fn MastXmlReader_GetNamespaceUri<S: Sys>(s: &S, o: u64, to: u64, count: u64) -> Answer { give_text(s, o, 1, to, count) }
+pub fn MastXmlReader_GetLocalName<S: Sys>(s: &S, o: u64, to: u64, count: u64) -> Answer { give_text(s, o, 2, to, count) }
+pub fn MastXmlReader_GetPrefix<S: Sys>(s: &S, o: u64, to: u64, count: u64) -> Answer { give_text(s, o, 3, to, count) }
+pub fn MastXmlReader_GetValue<S: Sys>(s: &S, o: u64, to: u64, count: u64) -> Answer { give_text(s, o, 4, to, count) }
+pub fn MastXmlReader_GetBaseUri<S: Sys>(s: &S, o: u64, to: u64, count: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let w = wide_at(r + R_BASE);
+    if w.count == 0 { return give_nothing(s, o, to, count); }
+    if peek(r + R_BASE_GIVEN) == 0 {
+        let p = guest_wide(s, w)?;
+        if p == 0 { return Ok(E_OUTOFMEMORY); }
+        poke(r + R_BASE_GIVEN, p);
+    }
+    put_word(s, to, peek(r + R_BASE_GIVEN))?;
+    if count != 0 { s.w32(count, w.count)?; }
+    Ok(S_OK)
+}
+pub fn MastXmlReader_GetNodeType<S: Sys>(s: &S, o: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    s.w32(to, kind(peek(o + RECORD)))?;
+    Ok(S_OK)
+}
+pub fn MastXmlReader_ReadValueChunk<S: Sys>(s: &S, o: u64, to: u64, room: u64, count: u64) -> Answer {
+    let room = room & 0xFFFFFFFF;
+    if count == 0 || to == 0 && room != 0 { return Ok(E_INVALIDARG); }
+    s.w32(count, 0)?;
+    let n = now(peek(o + RECORD));
+    if n == 0 { return Ok(S_FALSE); }
+    let w = wide_at(n + N_VALUE).from(peek(n + N_READ));
+    if w.count == 0 { return Ok(S_FALSE); }
+    let mut take = least(room, w.count);
+    // Not half of a pair.
+    if take != 0 && take < w.count && w.get(take - 1) & 0xFC00 == 0xD800 { take -= 1; }
+    s.give(to, w.at, 2 * take)?;
+    s.w32(count, take)?;
+    poke(n + N_READ, peek(n + N_READ) + take);
+    Ok(S_OK)
+}
+fn go_to(r: u64, a: u64) -> u64 { if a == 0 { return S_FALSE; } poke(r + R_NOW, a); S_OK }
+pub fn MastXmlReader_MoveToFirstAttribute<S: Sys>(_s: &S, o: u64) -> Answer { let r = peek(o + RECORD); Ok(go_to(r, peek(r + R_FIRST))) }
+pub fn MastXmlReader_MoveToNextAttribute<S: Sys>(_s: &S, o: u64) -> Answer {
+    let r = peek(o + RECORD);
+    let a = peek(r + R_NOW);
+    Ok(go_to(r, if a == 0 { peek(r + R_FIRST) } else { peek(a + N_NEXT) }))
+}
+pub fn MastXmlReader_MoveToAttributeByName<S: Sys>(s: &S, o: u64, name: u64, space: u64) -> Answer {
+    if name == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let name = s.wide(name)?;
+    let space = if space == 0 { NOTHING } else { s.wide(space)? };
+    let mut a = peek(r + R_FIRST);
+    while a != 0 {
+        let whole = wide_at(a + N_NAME);
+        if equal(whole.from(local_at(whole)), name) && equal(wide_at(a + N_SPACE), space) { break; }
+        a = peek(a + N_NEXT);
+    }
+    Ok(go_to(r, a))
+}
+pub fn MastXmlReader_MoveToElement<S: Sys>(_s: &S, o: u64) -> Answer { poke(peek(o + RECORD) + R_NOW, 0); Ok(S_OK) }
+pub fn MastXmlReader_IsDefault<S: Sys>(_s: &S, o: u64) -> Answer { let a = peek(peek(o + RECORD) + R_NOW); Ok(if a == 0 { 0 } else { peek(a + N_DEFAULT) }) }
+pub fn MastXmlReader_IsEmptyElement<S: Sys>(_s: &S, o: u64) -> Answer { let r = peek(o + RECORD); Ok(if peek(r + R_NOW) == 0 { peek(r + R_EMPTY) } else { 0 }) }
+/// Where the node or the attribute begins, a text with its first character that isn't blank, or where what is wrong is.
+fn place<S: Sys>(s: &S, o: u64, to: u64, line: bool) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let n = now(r);
+    s.w32(to, if n != 0 { peek(n + if line { N_LINE } else { N_COLUMN }) } else { peek(r + if line { R_LINE } else { R_COLUMN }) })?;
+    Ok(S_OK)
+}
+pub fn MastXmlReader_GetLineNumber<S: Sys>(s: &S, o: u64, to: u64) -> Answer { place(s, o, to, true) }
+pub fn MastXmlReader_GetLinePosition<S: Sys>(s: &S, o: u64, to: u64) -> Answer { place(s, o, to, false) }
+pub fn MastXmlReader_GetAttributeCount<S: Sys>(s: &S, o: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    s.w32(to, peek(peek(o + RECORD) + R_ATTRIBUTES))?;
+    Ok(S_OK)
+}
+pub fn MastXmlReader_GetDepth<S: Sys>(s: &S, o: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    s.w32(to, peek(r + R_DEPTH) + if peek(r + R_NOW) != 0 { 1 } else { 0 })?;
+    Ok(S_OK)
+}
+pub fn MastXmlReader_IsEOF<S: Sys>(_s: &S, o: u64) -> Answer { Ok(if peek(peek(o + RECORD) + R_STATE) == ENDED { 1 } else { 0 }) }
+
+// The properties.
+
+/// Gives an object that is kept, with a reference for the caller.
+pub fn give_kept<S: Sys>(s: &S, at: u64, to: u64) -> Answer { let p = peek(at); add_ref(s, p)?; put_word(s, to, p)?; Ok(S_OK) }
+pub fn take_kept<S: Sys>(s: &S, at: u64, p: u64) -> Answer {
+    add_ref(s, p)?;
+    let old = peek(at);
+    poke(at, p);
+    release(s, old)?;
+    Ok(S_OK)
+}
+pub fn MastXmlReader_GetProperty<S: Sys>(s: &S, o: u64, which: u64, to: u64) -> Answer {
+    if to == 0 { return Ok(E_INVALIDARG); }
+    let r = peek(o + RECORD);
+    let v = match which & 0xFFFFFFFF {
+        0 => return give_kept(s, r + R_MULTI, to),
+        1 => peek(r + R_LEVEL),
+        2 => peek(r + R_RANDOM),
+        3 => return give_kept(s, r + R_RESOLVER, to),
+        4 => peek(r + R_DTD),
+        5 => peek(r + R_STATE),
+        6 => peek(r + R_MAX_DEPTH),
+        7 => peek(r + R_MAX_ENTITIES),
+        _ => return Ok(E_NOTIMPL),
+    };
+    put_word(s, to, v)?;
+    Ok(S_OK)
+}
+pub fn MastXmlReader_SetProperty<S: Sys>(s: &S, o: u64, which: u64, value: u64) -> Answer {
+    let r = peek(o + RECORD);
+    let small = value & 0xFFFFFFFF;
+    match which & 0xFFFFFFFF {
+        0 => return take_kept(s, r + R_MULTI, value),
+        // XmlConformanceLevel_Fragment is 1; the page says that the reader doesn't have it.
+        1 => { if small > 2 { return Ok(E_INVALIDARG); } if small == 1 { return Ok(E_NOTIMPL); } poke(r + R_LEVEL, small); }
+        2 => poke(r + R_RANDOM, if small != 0 { 1 } else { 0 }),
+        3 => return take_kept(s, r + R_RESOLVER, value),
+        4 => { if small > 1 { return Ok(E_INVALIDARG); } poke(r + R_DTD, small); }
+        5 => return Ok(E_INVALIDARG),
+        6 => poke(r + R_MAX_DEPTH, small),
+        7 => poke(r + R_MAX_ENTITIES, small),
+        _ => return Ok(E_NOTIMPL),
+    }
+    Ok(S_OK)
+}
+
+pub const METHODS: [&[u8]; 23] = [b"MastXmlReader_SetInput", b"MastXmlReader_GetProperty", b"MastXmlReader_SetProperty", b"MastXmlReader_Read",
+    b"MastXmlReader_GetNodeType", b"MastXmlReader_MoveToFirstAttribute", b"MastXmlReader_MoveToNextAttribute", b"MastXmlReader_MoveToAttributeByName",
+    b"MastXmlReader_MoveToElement", b"MastXmlReader_GetQualifiedName", b"MastXmlReader_GetNamespaceUri", b"MastXmlReader_GetLocalName",
+    b"MastXmlReader_GetPrefix", b"MastXmlReader_GetValue", b"MastXmlReader_ReadValueChunk", b"MastXmlReader_GetBaseUri", b"MastXmlReader_IsDefault",
+    b"MastXmlReader_IsEmptyElement", b"MastXmlReader_GetLineNumber", b"MastXmlReader_GetLinePosition", b"MastXmlReader_GetAttributeCount",
+    b"MastXmlReader_GetDepth", b"MastXmlReader_IsEOF"];

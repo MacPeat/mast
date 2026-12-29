@@ -15,7 +15,7 @@ runtime to install by hand, and no settings page that has to be visited.
 | --- | --- |
 | **Runs on** | Apple silicon, macOS 27 or later. Built and tested on an M6; people have run it on M1 to M5 |
 | **Runs** | 64-bit and 32-bit x86 programs, and ARM64 programs with some gaps |
-| **Windows API** | 10,873 functions in about 150 DLLs. 8,784 of them answer, 2,089 only fail as documented |
+| **Windows API** | 11,661 functions in 190 DLLs. 9,470 of them answer, 2,191 only fail as documented |
 | **Games** | [Those that were tried](games.md), with how far each came |
 | **State** | Early development. [The first release](#the-first-release) is 1.0.0: expect bugs |
 | **Licence** | AGPL-3.0 only |
@@ -1240,6 +1240,19 @@ Not there or open:
 `tests/msi/run.sh` writes small packages itself and checks functions, install, repair, upgrade, removal, rollback, custom
 actions, cabinets and dialogs, in both widths. In a script of `MAST_INPUT_SCRIPT`, `window ^TITLE` waits until the frontmost
 window has the title.
+
+### Small DLLs that programs name
+
+A program doesn't start when a DLL among its imports is missing, even if it would never call it. `tests/everyday/run.sh` checks these in both widths.
+
+| DLL | What it does |
+| --- | --- |
+| `xmllite.dll` | The XML reader and both writers, written for this (`xmllite.rt`, `xmlwriter.rt`): namespaces, entities with limits, UTF-8, UTF-16 and code pages, streams that have nothing yet (`E_PENDING`). Its nodes are compared with those of Expat. Parameter entities inside of a declaration and the content of `<!ELEMENT>` aren't looked at |
+| `snmpapi.dll` | Object identifiers, values and lists of SNMP (`snmp.rt`) |
+| `icmp.dll`, `security.dll`, `sechost.dll`, `olepro32.dll`, `coml2.dll` | Nothing of their own: they pass on to `iphlpapi`, `secur32`, `advapi32`, `oleaut32` and `ole32` |
+| `amsi.dll` | Says "not detected", as there is no scanner against malware |
+| `fltlib.dll`, `virtdisk.dll`, `wofutil.dll`, `ksuser.dll`, `newdev.dll` | Say that there is no such filter, disk, overlay or device. No driver of Windows runs in Mast. `FilterGetDosName` finds a volume's letter |
+| `rtutils.dll`, `davclnt.dll`, `dhcpcsvc6.dll` | Tracing that is off, a WebDAV client without connections, and DHCP options that the Mac doesn't tell (`everyday.rt`) |
 
 ### Redistributables
 

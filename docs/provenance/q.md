@@ -20,6 +20,7 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `QueryActCtxW` | kernelbase.dll, kernel32.dll | partial | `runtime/src/k_actctx.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryactctxw) | – | Waits | Waits |
 | `QueryAllTracesA` | advapi32.dll | stub | `runtime/src/odds.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-queryalltracesa) | – | Waits | Waits |
 | `QueryAllTracesW` | advapi32.dll | stub | `runtime/src/odds.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-queryalltracesw) | – | Waits | Waits |
+| `QueryChangesVirtualDisk` | virtdisk.dll | stub | `runtime/src/everyday.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/virtdisk/nf-virtdisk-querychangesvirtualdisk) | – | Waits | Waits |
 | `QueryContextAttributesA` | secur32.dll | partial | `runtime/src/sspi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/sspi/nf-sspi-querycontextattributesa) | – | Waits | Waits |
 | `QueryContextAttributesW` | secur32.dll | partial | `runtime/src/sspi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/sspi/nf-sspi-querycontextattributesw) | – | Waits | Waits |
 | `QueryCredentialsAttributesW` | secur32.dll | partial | `runtime/src/sspi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/sspi/nf-sspi-querycredentialsattributesw) | – | Waits | Waits |
