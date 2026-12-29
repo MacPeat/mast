@@ -7,7 +7,7 @@
 # ec/ is about ARM64EC, ARM64 code of x86-64 programs: a program and a DLL, each built as such code and as x86-64 code, in all four
 # pairs. Those C++ programs are built as such code too.
 # quick is about the functions of signatures/guest.s that have quick versions: ec/quick.c and ec/side.c, a program and a DLL of the two kinds
-# of code, each way round, which have to say the same. QUICK_PARTS names the parts of it to run: hooks answers shared faults stops callbacks rounding
+# of code, each way round, which have to say the same. QUICK_PARTS names the parts of it to run: hooks answers shared faults stops callbacks rounding code
 # hooked.
 # ARM_TOOLS names the bin folder of an llvm-mingw, whose clang makes ARM64 programs. Without it only the refusal of damaged ARM64EC files is tested.
 # With Mast's build for Rosetta 2, which runs none of all this, it is tested that it says so.

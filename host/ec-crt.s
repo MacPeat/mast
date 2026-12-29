@@ -11,6 +11,8 @@
 // A look at 16 bytes of text never takes a page that the text might not reach: it is one of 16 aligned bytes, or doesn't cross a page's end. A mask of
 // what was found has 4 bits for each of the 16.
 
+#include "host/state.h"
+#include "host/ec.h"
 #include "host/ec-quick.h"
 
 // Another name of the function that was just begun.
@@ -235,9 +237,37 @@ ECQ memchr
 3:  mov x0, #0
     ret
 
-// Goes the slow way if a refused access could come after a write that changed the source: if two places overlap and are on more than one page. x8 = how
-// far they are apart. x11, x15 and x16 are used.
+// Goes the slow way if there is x86-64 code that ran on a page of the `n` bytes at `to`: the runtime forgets its translation, as x86-64 has no need of
+// FlushInstructionCache. The page table is the one of _mast_span_quick in dispatch.s. x8, x11, x15, x16 and x17 are used.
+.macro NO_CODE to, n
+    cbz \n, 18f
+    // The Mac's own code called, and the thread is not to be found.
+    cbz x18, Lslow
+    add x15, \to, \n
+    sub x15, x15, #1
+    lsr x8, x15, #47
+    cbnz x8, Lslow
+    cmp x15, \to
+    b.lo Lslow
+    ldr x16, [x18, #EC_TEB_THREAD]
+    ldr x16, [x16, #CPU_PAGES]
+    lsr x8, \to, #12
+    lsr x15, x15, #12
+17: lsr x11, x8, #20
+    ldr x11, [x16, x11, lsl #3]
+    cbz x11, Lslow
+    and x17, x8, #0xFFFFF
+    ldrb w11, [x11, x17]
+    tbnz w11, #7, Lslow
+    add x8, x8, #1
+    cmp x8, x15
+    b.ls 17b
+18:
+.endm
+// Goes the slow way as NO_CODE does, and if a refused access could come after a write that changed the source: if two places overlap and are on more than one
+// page. x8 = how far they are apart. x11 and x15 to x17 are used.
 .macro ONCE to, from, n
+    NO_CODE \to, \n
     subs x8, \to, \from
     csneg x11, x8, x8, hs
     csel x15, \from, \to, hs
@@ -402,12 +432,15 @@ ECQ memcpy_s
     ret
 .endm
 ECQ memset
+    NO_CODE x0, x2
     dup v0.16b, w1
     FILL x0, x2
 ECQ RtlFillMemory
+    NO_CODE x0, x1
     dup v0.16b, w2
     FILL x0, x1
 ECQ RtlZeroMemory
+    NO_CODE x0, x1
     movi v0.2d, #0
     FILL x0, x1
 

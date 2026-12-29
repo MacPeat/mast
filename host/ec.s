@@ -164,7 +164,13 @@ _mast_ec_looks:
     ldp x16, x17, [x17, #8]
     cmp x9, x16
     b.ne Lplain
-    mov x9, x11
+    // A thread with breakpoints in its debug registers may have one there, which only translated code stops at. The Mac's own code has no TEB.
+    cbz x18, 4f
+    ldr x16, [x18, #EC_TEB_THREAD]
+    ldrh w16, [x16, #THREAD_DR7]
+    and w16, w16, #0xFF
+    cbnz w16, Lplain
+4:  mov x9, x11
     mov x11, x17
     ret
 3:  add x17, x17, #32

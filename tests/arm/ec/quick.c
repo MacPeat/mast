@@ -321,15 +321,57 @@ static void rounding(void) {
     for (int k = 0; k < 4; k++) { int line = 0; SAME("the way of rounding", sides[k & 1]->rounding(sides[k >> 1], &line), 0); if (line) printf("the last in side.c:%d, by the %s with the %s\n", line, k & 1 ? "library" : "program", k >> 1 ? "library" : "program"); }
 }
 
+// ---- x86-64 code that a program writes over some that ran, without FlushInstructionCache, and breakpoints in the debug registers. The functions are
+// called by their addresses, so that the compiler doesn't do their work itself.
+static int written(int how, unsigned char *at) {
+    static const unsigned char two[8] = { 0xB8, 2, 0, 0, 0, 0xC3, 0, 0 }; static unsigned char many[0x3000];
+    HMODULE crt = GetModuleHandleA("ucrtbase.dll"), nt = GetModuleHandleA("ntdll.dll");
+    static const char *const names[] = { "memcpy", "memmove", "memcpy_s", "strcpy", "strncpy", "memset", "RtlFillMemory", "RtlZeroMemory", "memcpy" };
+    void *f = (void *)GetProcAddress(how == 6 || how == 7 ? nt : crt, names[how]);
+    if (how < 2) ((void *(*)(void *, const void *, size_t))f)(at, two, 6);
+    else if (how == 2) ((int (*)(void *, size_t, const void *, size_t))f)(at, 6, two, 6);
+    // Only the number's lowest byte: a text ends at a zero.
+    else if (how == 3) ((char *(*)(char *, const char *))f)((char *)at + 1, "\2");
+    else if (how == 4) ((char *(*)(char *, const char *, size_t))f)((char *)at + 1, "\2", 4);
+    else if (how == 5) ((void *(*)(void *, int, size_t))f)(at + 1, 0, 4);
+    else if (how == 6) ((void (*)(void *, size_t, int))f)(at + 1, 4, 0);
+    else if (how == 7) ((void (*)(void *, size_t))f)(at + 1, 4);
+    // Among many bytes, where the code is on the middle page.
+    else { unsigned char *begins = at - 0x1800; for (int i = 0; i < 6; i++) many[0x1800 + i] = two[i]; ((void *(*)(void *, const void *, size_t))f)(begins, many, sizeof many); }
+    return how >= 5 && how <= 7 ? 0 : 2;
+}
+static volatile LONG broke, may_copy;
+static LONG CALLBACK breaks(EXCEPTION_POINTERS *e) {
+    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP) return EXCEPTION_CONTINUE_SEARCH;
+    broke++; e->ContextRecord->Dr7 = 0; e->ContextRecord->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+static DWORD WINAPI copies(void *f) { char from[16] = "a", to[16]; while (!may_copy) Sleep(1); ((void *(*)(void *, const void *, size_t))f)(to, from, 16); return 0; }
+static void code(void) {
+    for (int how = 0; how < 9; how++) {
+        unsigned char *page = VirtualAlloc(0, 0x3000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE), *at = page + 0x1800;
+        static const unsigned char one[6] = { 0xB8, 1, 0, 0, 0, 0xC3 }; for (int i = 0; i < 6; i++) ((volatile unsigned char *)at)[i] = one[i];
+        SAME("code that ran", ((int (*)(void))at)(), 1);
+        int wanted = written(how, at), is = ((int (*)(void))at)(); if (is != wanted) printf("the way %d of writing over code\n", how);
+        SAME("code that was written over it", is, wanted);
+        VirtualFree(page, 0, MEM_RELEASE);
+    }
+    void *copy = (void *)GetProcAddress(GetModuleHandleA("ucrtbase.dll"), "memcpy"), *handler = AddVectoredExceptionHandler(1, breaks);
+    HANDLE thread = CreateThread(0, 0, copies, copy, 0, 0); Sleep(20); SuspendThread(thread);
+    CONTEXT c = { .ContextFlags = CONTEXT_DEBUG_REGISTERS }; c.Dr0 = (DWORD64)copy; c.Dr7 = 1; SetThreadContext(thread, &c); ResumeThread(thread); may_copy = 1;
+    WaitForSingleObject(thread, 10000); CloseHandle(thread); RemoveVectoredExceptionHandler(handler);
+    SAME("a breakpoint of the debug registers", broke, 1);
+}
+
 int main(int argc, char **argv) {
-    static const struct { const char *name; void (*run)(void); } parts[] = { { "hooks", hooks_first }, { "answers", answers }, { "shared", shared }, { "faults", faults }, { "stops", stops }, { "callbacks", callbacks }, { "rounding", rounding }, { "hooked", hooks_later } };
+    static const struct { const char *name; void (*run)(void); } parts[] = { { "hooks", hooks_first }, { "answers", answers }, { "shared", shared }, { "faults", faults }, { "stops", stops }, { "callbacks", callbacks }, { "rounding", rounding }, { "code", code }, { "hooked", hooks_later } };
     setvbuf(stdout, 0, _IONBF, 0);
     sides[0] = &mine; sides[1] = side(); start(sides[1]);
     if (argc > 1 && !strcmp(argv[1], "names")) { for (int i = 0; mine.names[i]; i++) puts(mine.names[i]); return 0; }
     char how[16]; seconds = GetEnvironmentVariableA("QUICK_SECONDS", how, sizeof how) ? atof(how) : 3;
     CloseHandle(CreateThread(0, 0, watchdog, 0, 0, 0));
     for (int i = 0; i < HOOKED; i++) targets[i] = (void *)GetProcAddress(GetModuleHandleA(hooked[i].dll), hooked[i].name);
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 9; i++) {
         int wanted = argc < 2; for (int k = 1; k < argc; k++) wanted |= !strcmp(argv[k], parts[i].name);
         if (!wanted) continue;
         int before = failures; ULONGLONG t = GetTickCount64(); part = parts[i].name; parts[i].run();
