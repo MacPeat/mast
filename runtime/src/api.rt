@@ -2676,6 +2676,21 @@ pub fn oldcrt___crtTerminateProcess(t: u64, a0: u64) -> u64 { let s = Mac { thre
 pub fn oldcrt___crtUnhandledException(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::__crtUnhandledException(&s, a0); finish(&s, m, r) }
 pub fn oldcrt___crtCapturePreviousContext(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldcrt::__crtCapturePreviousContext(&s, a0); finish(&s, m, r) }
 pub fn cxxlib_MastCxxDropThrown(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::MastCxxDropThrown(&s, a0); finish(&s, m, r) }
+pub fn cxxlib_old_exception_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_exception_new(&s, a0); finish(&s, m, r) }
+pub fn cxxlib_old_exception_from(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_exception_from(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_exception_kept(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_exception_kept(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn cxxlib_old_exception_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_exception_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_bad_cast_from(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_bad_cast_from(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_bad_cast_from_ref(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_bad_cast_from_ref(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_bad_cast_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_bad_cast_new(&s, a0); finish(&s, m, r) }
+pub fn cxxlib_old_bad_cast_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_bad_cast_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_bad_typeid_from(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_bad_typeid_from(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_bad_typeid_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_bad_typeid_new(&s, a0); finish(&s, m, r) }
+pub fn cxxlib_old_bad_typeid_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_bad_typeid_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_non_rtti_from(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_non_rtti_from(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_non_rtti_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_non_rtti_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_logic_error_from(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_logic_error_from(&s, a0, a1); finish(&s, m, r) }
+pub fn cxxlib_old_logic_error_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::old_logic_error_copy(&s, a0, a1); finish(&s, m, r) }
 pub fn cxxlib_exception_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::exception_new(&s, a0); finish(&s, m, r) }
 pub fn cxxlib_exception_from(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::exception_from(&s, a0, a1); finish(&s, m, r) }
 pub fn cxxlib_exception_from_text(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::exception_from_text(&s, a0, a1); finish(&s, m, r) }
@@ -2717,6 +2732,28 @@ pub fn cxxlib_operator_delete_sized(t: u64, a0: u64, a1: u64) -> u64 { let s = M
 pub fn cxxlib___RTDynamicCast(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::__RTDynamicCast(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
 pub fn cxxlib___RTtypeid(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::__RTtypeid(&s, a0); finish(&s, m, r) }
 pub fn cxxlib___RTCastToVoid(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::cxxlib::__RTCastToVoid(&s, a0); finish(&s, m, r) }
+pub fn oldest__beep(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_beep(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__seterrormode(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_seterrormode(&s, a0); finish(&s, m, r) }
+pub fn oldest__loaddll(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_loaddll(&s, a0); finish(&s, m, r) }
+pub fn oldest__unloaddll(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_unloaddll(&s, a0); finish(&s, m, r) }
+pub fn oldest__getdllprocaddr(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_getdllprocaddr(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn oldest__getsystime(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_getsystime(&s, a0); finish(&s, m, r) }
+pub fn oldest__setsystime(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_setsystime(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__heapset(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_heapset(&s, a0); finish(&s, m, r) }
+pub fn oldest__heapadd(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_heapadd(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__heapused(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_heapused(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__fpieee_flt(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_fpieee_flt(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn oldest__atoldbl(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_atoldbl(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__matherr(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_matherr(&s, a0); finish(&s, m, r) }
+pub fn oldest__strdec(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_strdec(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__strinc(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_strinc(&s, a0); finish(&s, m, r) }
+pub fn oldest__strncnt(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_strncnt(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__strnextc(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_strnextc(&s, a0); finish(&s, m, r) }
+pub fn oldest__strninc(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_strninc(&s, a0, a1); finish(&s, m, r) }
+pub fn oldest__strspnp(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::oldest::_strspnp(&s, a0, a1); finish(&s, m, r) }
+pub fn crt_more___fpecode(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::__fpecode(&s); finish(&s, m, r) }
+pub fn crt_more__wtempnam(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::_wtempnam(&s, a0, a1); finish(&s, m, r) }
+pub fn crt_io__getws(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_io::_getws(&s, a0); finish(&s, m, r) }
 pub fn crt_more_sscanf(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::sscanf(&s, a0, a1); finish(&s, m, r) }
 pub fn crt_more_sscanf_s(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::sscanf_s(&s, a0, a1); finish(&s, m, r) }
 pub fn crt_more_swscanf(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::crt_more::swscanf(&s, a0, a1); finish(&s, m, r) }
@@ -9314,6 +9351,8 @@ pub fn own___CxxFrameHandler3(t: u64, at: u64) -> u64 { let s = Mac { thread: t 
 pub fn own___CxxLongjmpUnwind(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::__CxxLongjmpUnwind(&s, at); finish(&s, m, r) }
 pub fn own___DestructExceptionObject(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::__DestructExceptionObject(&s, at); finish(&s, m, r) }
 pub fn own___control87_2(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::__control87_2(&s, at); finish(&s, m, r) }
+pub fn own__abnormal_termination(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::_abnormal_termination(&s, at); finish(&s, m, r) }
+pub fn own__except_handler2(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::_except_handler2(&s, at); finish(&s, m, r) }
 pub fn own__except_handler3(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::_except_handler3(&s, at); finish(&s, m, r) }
 pub fn own__except_handler4_common(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::_except_handler4_common(&s, at); finish(&s, m, r) }
 pub fn own__global_unwind2(t: u64, at: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::narrow_cxx::_global_unwind2(&s, at); finish(&s, m, r) }

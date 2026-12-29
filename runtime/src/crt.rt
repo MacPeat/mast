@@ -991,7 +991,20 @@ pub fn file_mode<S: Sys>(s: &S) -> u64 {
 /// An old runtime's data that programs read themselves, such as its command line and its first environment, filled as
 /// the DLL starts.
 pub fn prepare<S: Sys>(s: &S, m: u64) {
-    if crate::module::own(s, m, b"_acmdln") == 0 { return; }
+    if crate::module::own(s, m, b"_acmdln") == 0 {
+        // crtdll.dll passes the rest on, and has these itself.
+        let at = crate::module::own(s, m, b"_osversion_dll");
+        if at != 0 {
+            let version = crate::options::minor(s) << 8 | crate::options::major(s);
+            poke32(at, version);
+            number(s, m, b"_baseversion_dll", version);
+            number(s, m, b"_osmode_dll", 1);
+            number(s, m, b"_cpumode_dll", 1);
+        }
+        return;
+    }
+    let leaves = crate::module::own(s, m, b"_exit");
+    point(s, m, b"_aexit_rtn", leaves);
     crate::crt_more::prepare(s, m);
     if let Ok(p) = __p__acmdln(s) { point(s, m, b"_acmdln", peek(p)); }
     if let Ok(p) = __p__wcmdln(s) { point(s, m, b"_wcmdln", peek(p)); }
@@ -1015,6 +1028,9 @@ pub fn prepare<S: Sys>(s: &S, m: u64) {
     if let Ok(list) = __sys_errlist(s) { let at = crate::module::own(s, m, b"_sys_errlist"); if at != 0 { copy(at, list, 44 * word(s)); } }
     number(s, m, b"_sys_nerr", 43);
     if let Ok(_) = crate::crt_time::__timezone(s) { zone_to(s, m); }
+    // Its FILEs show their streams from the start, also if none of these runtimes was there when a stream was first used.
+    if c(s, OLD_IOB) == 1 { set_c(s, OLD_IOB, 0); }
+    let _ = crate::crt_io::__iob_func(s);
     // What each character is: a pointer to character 0, and a table from -1 on.
     let kinds = shared(s) + KINDS;
     point(s, m, b"_pctype", kinds + 256);

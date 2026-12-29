@@ -266,6 +266,21 @@ __CppXcptFilter = msvcrt._XcptFilter
 # names the compiler gives are forwards to the DLL's own functions, which `cxxlib` has.
 module cxxlib -
 MastCxxDropThrown ptr(ptr) implemented -
+old_exception_new ptr(ptr) implemented -
+old_exception_from ptr(ptr,ptr) implemented -
+old_exception_kept ptr(ptr,ptr,i32) implemented -
+old_exception_copy ptr(ptr,ptr) implemented -
+old_bad_cast_from ptr(ptr,ptr) implemented -
+old_bad_cast_from_ref ptr(ptr,ptr) implemented -
+old_bad_cast_new ptr(ptr) implemented -
+old_bad_cast_copy ptr(ptr,ptr) implemented -
+old_bad_typeid_from ptr(ptr,ptr) implemented -
+old_bad_typeid_new ptr(ptr) implemented -
+old_bad_typeid_copy ptr(ptr,ptr) implemented -
+old_non_rtti_from ptr(ptr,ptr) implemented -
+old_non_rtti_copy ptr(ptr,ptr) implemented -
+old_logic_error_from ptr(ptr,ptr) implemented -
+old_logic_error_copy ptr(ptr,ptr) implemented -
 exception_new ptr(ptr) implemented -
 exception_from ptr(ptr,ptr) implemented -
 exception_from_text ptr(ptr,ptr) implemented -
@@ -320,6 +335,7 @@ data ??_7bad_typeid@std@@6B@ 16 8
 data ??_7__non_rtti_object@std@@6B@ 16 8
 data ??_7bad_alloc@std@@6B@ 16 8
 data MastCxxTypes 1664
+data MastCxxOldTypes 1280
 ??0exception@std@@QEAA@XZ = msvcrt.exception_new
 ??0exception@std@@QEAA@AEBQEBD@Z = msvcrt.exception_from
 ??0exception@std@@QEAA@AEBQEBDH@Z = msvcrt.exception_kept
@@ -367,8 +383,8 @@ data MastCxxTypes 1664
 ??8type_info@@QEBA_NAEBV0@@Z = msvcrt.type_info_equal
 ??9type_info@@QEBAHAEBV0@@Z = msvcrt.type_info_unequal
 ??9type_info@@QEBA_NAEBV0@@Z = msvcrt.type_info_unequal
-?before@type_info@@QEBAHAEBV0@@Z = msvcrt.type_info_before
-?before@type_info@@QEBA_NAEBV0@@Z = msvcrt.type_info_before
+?before@type_info@@QEBAHAEBV1@@Z = msvcrt.type_info_before
+?before@type_info@@QEBA_NAEBV1@@Z = msvcrt.type_info_before
 ?_type_info_dtor_internal_method@type_info@@QEAAXXZ = msvcrt.type_info_forget
 ?_Type_info_dtor@type_info@@CAXPEAV1@@Z = msvcrt.type_info_forget_static
 ??2@YAPEAX_K@Z = msvcrt.operator_new
@@ -379,6 +395,43 @@ data MastCxxTypes 1664
 ??_V@YAXPEAX@Z = msvcrt.operator_delete
 ??3@YAXPEAX_K@Z = msvcrt.operator_delete_sized
 ??_V@YAXPEAX_K@Z = msvcrt.operator_delete_sized
+
+# What programs of the nineties call, which the Universal runtime left out. The older runtimes, crtdll.dll, msvcrt20.dll and
+# msvcrt40.dll, pass their names on to these, see signatures/narrow-old.
+module oldest crt
+_beep void(u32,u32) implemented
+_seterrormode void(i32) implemented
+_loaddll ptr(str) implemented
+_unloaddll i32(handle) implemented
+_getdllprocaddr ptr(handle,str,ptr) implemented
+_getsystime u32(ptr) implemented
+_setsystime u32(ptr,u32) partial
+_heapset i32(u32) partial
+_heapadd i32(ptr,u64) implemented
+_heapused u64(ptr,ptr) partial -
+_fpieee_flt i32(u32,ptr,ptr) partial
+_atoldbl i32(ptr,str) partial
+_matherr i32(ptr) implemented
+_strdec ptr(str,str) implemented
+_strinc ptr(str) implemented
+_strncnt u64(str,u64) implemented
+_strnextc u32(str) implemented
+_strninc ptr(str,u64) implemented
+_strspnp ptr(str,str) implemented
+__STRINGTOLD i32(ptr,ptr,str,i32) stub 0 - -
+I10_OUTPUT i32(ptr,i32,i32,ptr) stub 0 - -
+$I10_OUTPUT = msvcrt.I10_OUTPUT
+module crt_more crt
+__fpecode ptr() implemented
+_wtempnam ptr(wstr,wstr) partial
+module crt_io crt
+_getws ptr(ptr) implemented
+_mbscat = ucrtbase.strcat
+_mbscpy = ucrtbase.strcpy
+_mbsdup = ucrtbase._strdup
+# Data that no page describes: the function that ends the process after a fatal error, and whether a new process is told of open files.
+data _aexit_rtn 8
+data _fileinfo 4
 
 same ucrtbase.dll
 
@@ -438,12 +491,50 @@ _wfindnexti64 = ucrtbase._wfindnext64
 _setjmp = ucrtbase.__intrinsic_setjmp
 _setjmpex = ucrtbase.__intrinsic_setjmpex
 ___mb_cur_max_l_func = ucrtbase.___mb_cur_max_func
-??0exception@@QEAA@XZ = msvcrt.exception_new
-??0exception@@QEAA@AEBQEBDH@Z = msvcrt.exception_kept
-??0exception@@QEAA@AEBQEBD@Z = msvcrt.exception_from
-??0exception@@QEAA@AEBV0@@Z = msvcrt.exception_copy
-??1exception@@UEAA@XZ = msvcrt.exception_end
+# The classes outside `std`, as programs of the compilers before Visual C++ 7 have them.
+data ??_7exception@@6B@ 16 8
+data ??_7bad_cast@@6B@ 16 8
+data ??_7bad_typeid@@6B@ 16 8
+data ??_7__non_rtti_object@@6B@ 16 8
+data ??_7logic_error@@6B@ 16 8
+??0exception@@QEAA@XZ = msvcrt.old_exception_new
+??0exception@@QEAA@AEBQEBDH@Z = msvcrt.old_exception_kept
+??0exception@@QEAA@AEBQEBD@Z = msvcrt.old_exception_from
 ?what@exception@@UEBAPEBDXZ = msvcrt.exception_what
+??0bad_cast@@QEAA@PEBD@Z = msvcrt.old_bad_cast_from
+??0bad_cast@@QEAA@AEBQEBD@Z = msvcrt.old_bad_cast_from_ref
+??0bad_cast@@AEAA@PEBQEBD@Z = msvcrt.old_bad_cast_from_ref
+??_Fbad_cast@@QEAAXXZ = msvcrt.old_bad_cast_new
+??0bad_typeid@@QEAA@PEBD@Z = msvcrt.old_bad_typeid_from
+??_Fbad_typeid@@QEAAXXZ = msvcrt.old_bad_typeid_new
+??0__non_rtti_object@@QEAA@PEBD@Z = msvcrt.old_non_rtti_from
+??0logic_error@@QEAA@AEBQEBD@Z = msvcrt.old_logic_error_from
+??0exception@@QEAA@AEBV0@@Z = msvcrt.old_exception_copy
+??1exception@@UEAA@XZ = msvcrt.exception_end
+??4exception@@QEAAAEAV0@AEBV0@@Z = msvcrt.exception_assign
+??_Gexception@@UEAAPEAXI@Z = msvcrt.exception_delete
+??_Eexception@@UEAAPEAXI@Z = msvcrt.exception_delete
+??0bad_cast@@QEAA@AEBV0@@Z = msvcrt.old_bad_cast_copy
+??1bad_cast@@UEAA@XZ = msvcrt.exception_end
+??4bad_cast@@QEAAAEAV0@AEBV0@@Z = msvcrt.exception_assign
+??_Gbad_cast@@UEAAPEAXI@Z = msvcrt.exception_delete
+??_Ebad_cast@@UEAAPEAXI@Z = msvcrt.exception_delete
+??0bad_typeid@@QEAA@AEBV0@@Z = msvcrt.old_bad_typeid_copy
+??1bad_typeid@@UEAA@XZ = msvcrt.exception_end
+??4bad_typeid@@QEAAAEAV0@AEBV0@@Z = msvcrt.exception_assign
+??_Gbad_typeid@@UEAAPEAXI@Z = msvcrt.exception_delete
+??_Ebad_typeid@@UEAAPEAXI@Z = msvcrt.exception_delete
+??0__non_rtti_object@@QEAA@AEBV0@@Z = msvcrt.old_non_rtti_copy
+??1__non_rtti_object@@UEAA@XZ = msvcrt.exception_end
+??4__non_rtti_object@@QEAAAEAV0@AEBV0@@Z = msvcrt.exception_assign
+??_G__non_rtti_object@@UEAAPEAXI@Z = msvcrt.exception_delete
+??_E__non_rtti_object@@UEAAPEAXI@Z = msvcrt.exception_delete
+??0logic_error@@QEAA@AEBV0@@Z = msvcrt.old_logic_error_copy
+??1logic_error@@UEAA@XZ = msvcrt.exception_end
+??4logic_error@@QEAAAEAV0@AEBV0@@Z = msvcrt.exception_assign
+??_Glogic_error@@UEAAPEAXI@Z = msvcrt.exception_delete
+??_Elogic_error@@UEAAPEAXI@Z = msvcrt.exception_delete
+?set_new_handler@@YAP6AXXZP6AXXZ@Z = msvcrt._set_new_handler
 data __badioinfo 96
 data __pioinfo 512
 data __mb_cur_max 4

@@ -61,6 +61,8 @@ class Library:
         self.lead = {}
         # The exports whose ordinal Windows fixes, which programs import by number.
         self.ordinals = {}
+        # Whether only 32-bit programs have the DLL.
+        self.only32 = False
 
 
 def page(header, name):
@@ -94,6 +96,8 @@ def read():
 
             if words[0] == 'dll':
                 library = libraries[words[1]] = Library(words[1], int(words[2], 16))
+            elif words == ['only32']:
+                library.only32 = True
             elif words[0] == 'module':
                 module, header = words[1], words[2] if len(words) > 2 else None
             elif words[0] == 'alias':
@@ -498,6 +502,7 @@ def narrowed(library, code):
         if name in library.narrow_without or (isinstance(row, Function) and row.guest and row.name not in code):
             continue
         to.exports[narrow.decorated(name)[0]] = row
+    to.exports.update(library.narrow_passes)
     if library.name == 'ntdll.dll':
         # The runtime's own, and what x86 code alone needs.
         for name in code:
@@ -734,16 +739,24 @@ def build(clang):
     messages = thin.messages()
     code32 = guest_code(clang, 'guest32', 'i686')
     code32.update(thin.code)
+    for library in libraries.values():
+        for name, row in library.narrow_passes.items():
+            where, other = row.split('.', 1)
+            there = narrowed(libraries[where + '.dll'], code32)
+            if other not in there.exports and other not in there.data:
+                sys.exit('%s: no %s for %s' % (library.name, row, name))
     for place, library in enumerate(libraries.values()):
         write(os.path.join(BUILD, 'resources/system/Windows/SysWOW64', library.name), image(library, code32, place, thin, libraries=libraries))
     # An ARM64 program's System32 has these in the place of the others, see runtime/src/path.rt.
     code_arm = guest_code(clang, 'guest-arm', 'aarch64')
     for library in libraries.values():
-        if not library.name.endswith('.exe'):
+        if not library.name.endswith('.exe') and not library.only32:
             write(os.path.join(BUILD, 'resources/system/Windows/SysArm64', library.name), image(library, code_arm, arm=True, libraries=libraries))
     # Its files are the Mac's fonts, see runtime/src/file.rt.
     os.makedirs(os.path.join(BUILD, 'resources/system/Windows/Fonts'), exist_ok=True)
     for library in libraries.values():
+        if library.only32:
+            continue
         # explorer.exe is the one that is beside System32.
         folder = 'resources/system/Windows' if library.name == 'explorer.exe' else 'resources/system/Windows/System32'
         write(os.path.join(BUILD, folder, library.name), image(library, code, libraries=libraries))
@@ -780,6 +793,16 @@ def build(clang):
         return names
     lines = []
     for library in libraries.values():
+        if library.only32:
+            # Under the name that says so alone. What it passes on has the status of what is there.
+            to = narrowed(library, code32)
+            for name, row in to.exports.items():
+                where, other = row.split('.', 1) if isinstance(row, str) else (None, None)
+                there = narrowed(libraries[where + '.dll'], code32).exports.get(other) if where else row
+                found = there.status if isinstance(there, Function) else status(libraries[where + '.dll'], other) if there else None
+                lines.append('x86/%s\t%s\t%s\n' % (library.name.lower(), name, found or 'implemented'))
+            lines += ['x86/%s\t%s\timplemented\n' % (library.name.lower(), name) for name in library.data]
+            continue
         exports = by_name(library)
         for name, found in exports.items():
             if found:

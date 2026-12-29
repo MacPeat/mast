@@ -304,6 +304,7 @@ pub mod vcrt;
 pub mod cxx;
 pub mod cxx_names;
 pub mod oldcrt;
+pub mod oldest;
 pub mod cxxlib;
 pub mod conio;
 pub mod grants;
