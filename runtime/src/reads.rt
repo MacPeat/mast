@@ -95,21 +95,23 @@ pub fn time<S: Sys>(s: &S) -> u64 {
     // Another thread that came for the same did it already.
     let t = s.ticks();
     if t < peek(at + UNTIL) { return most(t.wrapping_add(peek(at + AHEAD)), peek(at + LEAST)); }
+    // From here on nobody takes the time by themselves, so that no one gets a later one than what is reckoned with here. Both exchanges are
+    // full barriers. Only who has the lock writes here.
+    let turn = peek(at + TURN);
+    while !s.exchange(at + TURN, 8, turn, turn + 1) {}
     let (before, now) = (s.ticks(), s.now());
     let counter = s.ticks();
     let (ahead, least_now, until) = (peek(at + AHEAD), peek(at + LEAST), peek(at + UNTIL));
-    let given = if until == 0 { 0 } else { most(least(counter, until).wrapping_add(ahead), least_now) };
+    let given = if until == 0 { 0 } else { most(least(counter + 1, until).wrapping_add(ahead), least_now) };
     // This one is given now, so it is the least that anyone gets, also who read the counter a while ago: the Mac tells the time in steps,
     // and what the clock is ahead is a little less at times than it was.
     let floor = if given > now && given - now < 1000000 { given } else { now };
-    // Someone stopped this thread in between.
-    if counter < before || counter - before > 20 { return floor; }
-    let turn = peek(at + TURN);
-    // Both are full barriers. Only who has the lock writes here.
-    while !s.exchange(at + TURN, 8, turn, turn + 1) {}
-    poke(at + AHEAD, now.wrapping_sub(counter));
     poke(at + LEAST, floor);
-    poke(at + UNTIL, counter + 10000);
+    // Unless someone stopped this thread in between: then the two don't belong together, and the next one asks again.
+    if counter >= before && counter - before <= 20 {
+        poke(at + AHEAD, now.wrapping_sub(counter));
+        poke(at + UNTIL, counter + 10000);
+    }
     while !s.exchange(at + TURN, 8, turn + 1, turn + 2) {}
     floor
 }
