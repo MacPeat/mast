@@ -365,8 +365,6 @@
 "folders.title" = "Pastas";
 "folder.mast" = "Pasta do Mast";
 "folder.mast.text" = "Ajustes, motores, D3DMetal e tudo o que os programas do Windows salvaram.";
-"folder.logs" = "Registros";
-"folder.logs.text" = "O que o registro detalhado escreve.";
 "folder.open" = "Mostrar no Finder";
 "help.title" = "Se algo der errado";
 "report.title" = "Criar um relatório";

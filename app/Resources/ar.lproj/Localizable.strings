@@ -365,8 +365,6 @@
 "folders.title" = "المجلدات";
 "folder.mast" = "مجلد Mast";
 "folder.mast.text" = "الإعدادات والمحركات وD3DMetal وكل ما حفظته برامج Windows.";
-"folder.logs" = "السجلات";
-"folder.logs.text" = "ما يكتبه السجل المفصّل.";
 "folder.open" = "إظهار في Finder";
 "help.title" = "إذا حدث خطأ ما";
 "report.title" = "إنشاء تقرير";

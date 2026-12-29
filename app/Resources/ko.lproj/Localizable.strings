@@ -365,8 +365,6 @@
 "folders.title" = "폴더";
 "folder.mast" = "Mast 폴더";
 "folder.mast.text" = "설정, 엔진, D3DMetal, 그리고 Windows 프로그램이 저장한 모든 것입니다.";
-"folder.logs" = "로그";
-"folder.logs.text" = "자세한 로그가 기록하는 내용입니다.";
 "folder.open" = "Finder에서 보기";
 "help.title" = "문제가 생겼을 때";
 "report.title" = "보고서 만들기";

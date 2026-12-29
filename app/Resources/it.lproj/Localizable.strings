@@ -365,8 +365,6 @@
 "folders.title" = "Cartelle";
 "folder.mast" = "Cartella di Mast";
 "folder.mast.text" = "Impostazioni, motori, D3DMetal e tutto ciò che i programmi Windows hanno salvato.";
-"folder.logs" = "Registri";
-"folder.logs.text" = "Ciò che scrive il registro dettagliato.";
 "folder.open" = "Mostra nel Finder";
 "help.title" = "Se qualcosa non va";
 "report.title" = "Crea un resoconto";

@@ -365,8 +365,6 @@
 "folders.title" = "Dossiers";
 "folder.mast" = "Dossier de Mast";
 "folder.mast.text" = "Réglages, moteurs, D3DMetal et tout ce que les programmes Windows ont enregistré.";
-"folder.logs" = "Journaux";
-"folder.logs.text" = "Ce qu’écrit le journal détaillé.";
 "folder.open" = "Afficher dans le Finder";
 "help.title" = "En cas de problème";
 "report.title" = "Créer un rapport";

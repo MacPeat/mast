@@ -365,8 +365,6 @@
 "folders.title" = "檔案夾";
 "folder.mast" = "Mast 的檔案夾";
 "folder.mast.text" = "設定、引擎、D3DMetal，以及 Windows 程式儲存的所有內容。";
-"folder.logs" = "記錄";
-"folder.logs.text" = "詳細記錄寫入的內容。";
 "folder.open" = "在 Finder 中顯示";
 "help.title" = "如果出現問題";
 "report.title" = "製作報告";

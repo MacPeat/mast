@@ -365,8 +365,6 @@
 "folders.title" = "Ordner";
 "folder.mast" = "Masts Ordner";
 "folder.mast.text" = "Einstellungen, Engines, D3DMetal und alles, was Windows-Programme gesichert haben.";
-"folder.logs" = "Protokolle";
-"folder.logs.text" = "Was das ausführliche Protokoll schreibt.";
 "folder.open" = "Im Finder zeigen";
 "help.title" = "Wenn etwas nicht klappt";
 "report.title" = "Bericht erstellen";

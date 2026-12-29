@@ -365,8 +365,6 @@
 "folders.title" = "Папки";
 "folder.mast" = "Папка Mast";
 "folder.mast.text" = "Настройки, движки, D3DMetal и всё, что сохранили программы Windows.";
-"folder.logs" = "Журналы";
-"folder.logs.text" = "Что пишет подробный журнал.";
 "folder.open" = "Показать в Finder";
 "help.title" = "Если что-то не так";
 "report.title" = "Создать отчёт";

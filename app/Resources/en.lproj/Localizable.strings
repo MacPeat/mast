@@ -365,8 +365,6 @@
 "folders.title" = "Folders";
 "folder.mast" = "Mast’s folder";
 "folder.mast.text" = "Settings, engines, D3DMetal, and all that Windows programs have saved.";
-"folder.logs" = "Logs";
-"folder.logs.text" = "What the detailed log writes.";
 "folder.open" = "Show in Finder";
 "help.title" = "If something goes wrong";
 "report.title" = "Make a report";

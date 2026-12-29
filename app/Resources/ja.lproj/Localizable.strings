@@ -365,8 +365,6 @@
 "folders.title" = "フォルダ";
 "folder.mast" = "Mastのフォルダ";
 "folder.mast.text" = "設定、エンジン、D3DMetal、Windowsのプログラムが保存したすべてのもの。";
-"folder.logs" = "ログ";
-"folder.logs.text" = "詳しいログの書き込み先です。";
 "folder.open" = "Finderに表示";
 "help.title" = "問題が起きたとき";
 "report.title" = "レポートを作成";

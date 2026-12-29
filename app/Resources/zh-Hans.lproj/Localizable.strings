@@ -365,8 +365,6 @@
 "folders.title" = "文件夹";
 "folder.mast" = "Mast 的文件夹";
 "folder.mast.text" = "设置、引擎、D3DMetal，以及 Windows 程序保存的所有内容。";
-"folder.logs" = "日志";
-"folder.logs.text" = "详细日志写入的内容。";
 "folder.open" = "在访达中显示";
 "help.title" = "如果出现问题";
 "report.title" = "生成报告";
