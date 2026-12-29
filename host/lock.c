@@ -18,11 +18,12 @@
 // - If the holder keeps the lock for long, or the Mac took the processor from it, the first sleeps in the Mac's own lock. That lends the holder
 //   its priority. A place in the queue has such locks too, held by its owner, so that all behind lend theirs to the first, and by it to the holder.
 //
-// `mast_lock_word`, below, is for the locks of heaps.
+// On iOS it is another way, see the end of this file. `mast_lock_word` is for the locks of heaps.
 
 #include <errno.h>
 #include <mach/mach_time.h>
 #include <os/lock.h>
+#include <os/os_sync_wait_on_address.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -32,12 +33,19 @@
 enum { LOOKS = 128 };
 // OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN, whose name the headers keep from an app for iOS 17.
 enum { SPIN = 0x40000 };
+static void sleep_on(os_unfair_lock *l, uint32_t how);
+
 #if defined(__x86_64__)
 #define PAUSE() __builtin_ia32_pause()
+#else
+#define PAUSE() __asm__ volatile("isb")
+#endif
+
+#if !defined(MAST_IOS)
+#if defined(__x86_64__)
 static uint64_t clock_now(void) { return mach_absolute_time(); }
 static uint64_t second(void) { mach_timebase_info_data_t t; mach_timebase_info(&t); return 1000000000ull * t.denom / t.numer; }
 #else
-#define PAUSE() __asm__ volatile("isb")
 // The processor's counter is finer than the Mac's clock, which has steps of 42 ns.
 static uint64_t clock_now(void) { uint64_t count; __asm__ volatile("mrs %0, cntvct_el0" : "=r"(count)); return count; }
 static uint64_t second(void) { uint64_t rate; __asm__("mrs %0, cntfrq_el0" : "=r"(rate)); return rate; }
@@ -79,7 +87,6 @@ struct mast_place {
 static pthread_key_t spare;
 __attribute__((constructor)) static void places(void) { pthread_key_create(&spare, free); }
 
-static void sleep_on(os_unfair_lock *l, uint32_t how);
 static int is_held(struct mast_lock *l) { return __atomic_load_n((uint32_t *)&l->lock, __ATOMIC_RELAXED) != 0; }
 static uint32_t taken(struct mast_lock *l) { return __atomic_load_n(&l->taken, __ATOMIC_RELAXED); }
 static void took(struct mast_lock *l) { __atomic_store_n(&l->taken, l->taken + 1, __ATOMIC_RELAXED); }
@@ -220,7 +227,6 @@ void mast_lock_wait(struct mast_lock *l) {
     if (look(l)) return;
     int before = errno;
     struct mast_place *mine = pthread_getspecific(spare);
-    // A thread that ends in here, as iOS ends them, leaves its place to those behind.
     if (mine) pthread_setspecific(spare, NULL);
     else if (!(mine = aligned_alloc(_Alignof(struct mast_place), sizeof *mine))) { sleep_for(l); errno = before; return; }
     *mine = (struct mast_place){ OS_UNFAIR_LOCK_INIT, OS_UNFAIR_LOCK_INIT, 0, 0, 0 };
@@ -236,6 +242,7 @@ void mast_lock_wait(struct mast_lock *l) {
     pthread_setspecific(spare, ahead);
     errno = before;
 }
+#endif
 
 // A lock that is held for a moment only, as a heap's: one word of memory. 1 if another thread had it. To sleep takes far longer than the
 // others need, and so do all their looks at it, so each look is later than the one before.
@@ -263,3 +270,76 @@ static void sleep_on(os_unfair_lock *l, uint32_t how) {
     os_unfair_lock_lock_with_flags(l, how);
 #endif
 }
+
+#if defined(MAST_IOS)
+// The end of a program stops its threads wherever they wait there, see ios/threads.c, and one that is gone from a queue would hold up all behind
+// it. So on iOS nobody has a place: those who sleep are counted, with the time the first of them began. Once that is LATE ago, who comes new
+// waits until all of them had the lock.
+
+// Times are in 1024 ticks of the clock, about 43 microseconds on Apple silicon.
+static uint32_t late, given_up;
+// `sleepers`: how many in the low 12 bits, which round of them in the next 20, and since when in the high 32.
+static uint32_t count_of(uint64_t s) { return s & 0xFFF; }
+static uint32_t round_of(uint64_t s) { return s >> 12 & 0xFFFFF; }
+static uint64_t made(uint32_t since, uint32_t round, uint32_t count) { return (uint64_t)since << 32 | (uint64_t)(round & 0xFFFFF) << 12 | count; }
+static uint32_t now(void) { return (uint32_t)(mach_absolute_time() >> 10); }
+
+__attribute__((constructor)) static void units(void) {
+    mach_timebase_info_data_t t;
+    mach_timebase_info(&t);
+    uint64_t ticks = 1000000ull * t.denom / t.numer; // a millisecond
+    late = (uint32_t)(ticks >> 10) + 1;
+    given_up = (uint32_t)(ticks * 20 >> 10) + 1;
+}
+
+static void open_again(struct mast_lock *l) {
+    __atomic_add_fetch(&l->turn, 1, __ATOMIC_SEQ_CST);
+    os_sync_wake_by_address_all(&l->turn, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
+}
+
+// Waits until those who sleep too long already had the lock. A sleeper may never get it, as its thread can be stopped or ended
+// there, so nobody waits longer than for `given_up`: then another round begins without it.
+static void let_them_first(struct mast_lock *l) {
+    int before = errno;
+    for (;;) {
+        uint32_t turn = __atomic_load_n(&l->turn, __ATOMIC_SEQ_CST);
+        uint64_t s = __atomic_load_n(&l->sleepers, __ATOMIC_SEQ_CST);
+        if (!count_of(s)) break;
+        uint32_t age = now() - (uint32_t)(s >> 32);
+        if (age < late) break;
+        if (age >= given_up) {
+            if (__atomic_compare_exchange_n(&l->sleepers, &s, made(0, round_of(s) + 1, 0), 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) open_again(l);
+            continue;
+        }
+        os_sync_wait_on_address_with_timeout(&l->turn, turn, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, (uint64_t)(given_up - age) << 10);
+    }
+    errno = before;
+}
+
+static void sleep_for(struct mast_lock *l, uint32_t how);
+void mast_lock_wait(struct mast_lock *l) {
+    let_them_first(l);
+    if (!*(volatile uint32_t *)&l->lock) {
+        if (!os_unfair_lock_trylock(&l->lock)) sleep_for(l, 0);
+        return;
+    }
+    for (int i = 0; i < LOOKS; i++) {
+        if (!*(volatile uint32_t *)&l->lock && os_unfair_lock_trylock(&l->lock)) return;
+        PAUSE();
+    }
+    sleep_for(l, SPIN);
+}
+
+static void sleep_for(struct mast_lock *l, uint32_t how) {
+    uint64_t s = __atomic_load_n(&l->sleepers, __ATOMIC_RELAXED), mine;
+    do mine = count_of(s) ? s + 1 : made(now(), round_of(s), 1);
+    while (!__atomic_compare_exchange_n(&l->sleepers, &s, mine, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED));
+    sleep_on(&l->lock, how);
+    s = __atomic_load_n(&l->sleepers, __ATOMIC_RELAXED);
+    do if (round_of(s) != round_of(mine) || !count_of(s)) return;
+    while (!__atomic_compare_exchange_n(&l->sleepers, &s, count_of(s) == 1 ? made(0, round_of(s) + 1, 0) : s - 1, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED));
+    // The last of a round: who waits outside comes in. If nobody came to wait, this costs no system call that matters.
+    if (count_of(s) == 1 && now() - (uint32_t)(s >> 32) >= late) open_again(l);
+}
+void mast_lock_pass(uint64_t place) { (void)place; }
+#endif

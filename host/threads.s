@@ -21,6 +21,9 @@
     add x0, x0, Lruntime@PAGEOFF
     ldr w1, [x0]
     ldr w2, [x0, #WANTED]
+#ifdef MAST_IOS
+    and w2, w2, #0xfff // `sleepers`
+#endif
     orr w1, w1, w2
     cbnz w1, 1f
     stp x29, x30, [sp, #-16]!
