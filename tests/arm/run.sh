@@ -95,6 +95,8 @@ if wanted ec; then
         && "$tools/llvm-dlltool" -m i386:x86-64 -d "$out/bridge/mbiecho.def" -l "$out/ec/late/bridge.a" \
         && "$tools/x86_64-w64-mingw32-clang" -O1 -Wall tests/arm/ec/late.c "$out/ec/late/bridge.a" -o "$out/ec/late/late.exe" \
         && MAST_BRIDGE_FOLDER="$out/bridge/bridges" try "ARM64EC: a DLL that comes late" "$out/ec/late/late.exe" || failed=$((failed + 1))
+    mkdir -p "$out/ec/freed" && "$tools/arm64ec-w64-mingw32-clang" -O1 -Wall -shared -DDLL tests/arm/ec/freed.c -o "$out/ec/freed/freed.dll" \
+        && "$tools/x86_64-w64-mingw32-clang" -O1 -Wall tests/arm/ec/freed.c -o "$out/ec/freed/freed.exe" && try "ARM64EC: memory that was freed before such code came" "$out/ec/freed/freed.exe" || failed=$((failed + 1))
 fi
 
 library() { # name, then the functions

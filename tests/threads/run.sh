@@ -90,6 +90,10 @@ for compiler in x86_64 i686; do
   $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/blocks.c -o "$out/blocks-$compiler.exe" -lpsapi
   echo "blocks of all sizes from several threads, $compiler"
   (cd "$out" && "$mast" run "blocks-$compiler.exe" 20000) || failed=$((failed + 1))
+  $compiler-w64-mingw32-gcc -O2 -Wall -static tests/threads/memory.c -o "$out/memory-$compiler.exe"
+  echo "memory from many threads, $compiler"
+  (cd "$out" && "$mast" run "memory-$compiler.exe" 3000 times) || failed=$((failed + 1))
+  (cd "$out" && MAST_INTERPRET=1 "$mast" run "memory-$compiler.exe" 100) || failed=$((failed + 1))
   $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/traps.c -o "$out/traps-$compiler.exe"
   "$mast" run "$out/traps-$compiler.exe" $way || failed=$((failed + 1))
   $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/meet.c -o "$out/meet-$compiler.exe"

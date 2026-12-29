@@ -170,12 +170,19 @@ impl Vm for Fake {
     fn commit(&self, _at: u64, _size: u64) -> bool { false }
     fn decommit(&self, _at: u64, _size: u64) {}
     fn touched(&self, _at: u64, size: u64, to: u64) { fill(to, 1, size / 4096); }
-    fn renew(&self, _at: u64, _size: u64) {}
+    fn renew(&self, _at: u64, _size: u64) -> bool { false }
     fn map_file(&self, _at: u64, _size: u64, _file: u64, _offset: u64, _how: u64) -> bool { false }
     fn flush_view(&self, _at: u64, _size: u64) -> bool { false }
     fn forget_code(&self, _at: u64, _size: u64) {}
     fn rights(&self, _at: u64, _size: u64, _value: u64) -> bool { false }
     fn guard(&self, _at: u64, _size: u64, _value: u64) {}
+    fn table_changed(&self, _at: u64, _size: u64) {}
+    fn memory_lock(&self, _at: u64) {}
+    fn memory_unlock(&self, _at: u64) {}
+    fn pause(&self) {}
+    fn count_change(&self, word: u64) { poke(word, peek(word) + 1); }
+    fn seen(&self, word: u64) -> u64 { peek(word) }
+    fn still(&self, word: u64, before: u64) -> bool { peek(word) == before }
     fn make_code(&self, _at: u64, _size: u64) -> bool { false }
     fn ec_start(&self, _maps: u64) -> u64 { 0 }
     fn ec_helper(&self, _which: u64) -> u64 { 0 }
