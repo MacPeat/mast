@@ -428,7 +428,7 @@ pub fn NtAllocateVirtualMemory<S: Sys>(s: &S, handle: u64, base: u64, zero_bits:
     if zero_bits > 21 && zero_bits < 32 { return Ok(INVALID_PARAMETER_3); }
     // Either the number of high bits that have to be zero, or a mask for the address.
     let below = if zero_bits == 0 { 0 } else if zero_bits < 32 { 0x100000000u64 >> (zero_bits as u32) } else { zero_bits + 1 };
-    match if p == 0 { vm::allocate(s, at, length, kind, protect, below) } else { door::allocate(s, p, at, length, kind, protect, below) } {
+    match if p == 0 { crate::k_base::allocate(s, at, length, kind, protect, below) } else { door::allocate(s, p, at, length, kind, protect, below) } {
         Ok((at, length)) => { s.w64(base, at)?; s.w64(size, length)?; Ok(SUCCESS) }
         Err(e) => Ok(e),
     }
@@ -436,7 +436,7 @@ pub fn NtAllocateVirtualMemory<S: Sys>(s: &S, handle: u64, base: u64, zero_bits:
 pub fn NtFreeVirtualMemory<S: Sys>(s: &S, handle: u64, base: u64, size: u64, kind: u64) -> Answer {
     let p = match door::process(s, handle) { Ok(p) => p, Err(e) => return Ok(e) };
     let (at, length) = (s.r64(base)?, s.r64(size)?);
-    match if p == 0 { vm::release(s, at, length, kind) } else { door::release(s, p, at, length, kind) } {
+    match if p == 0 { crate::k_base::release(s, at, length, kind) } else { door::release(s, p, at, length, kind) } {
         Ok((at, length)) => { s.w64(base, at)?; s.w64(size, length)?; Ok(SUCCESS) }
         Err(e) => Ok(e),
     }
@@ -479,7 +479,12 @@ pub fn NtQueryVirtualMemory<S: Sys>(s: &S, handle: u64, at: u64, class: u64, to:
         s.wantp(got, 28)?;
         return Ok(SUCCESS);
     }
-    let p = s.span(to, 48, WRITE)?;
+    put_information(s.span(to, 48, WRITE)?, base, region, first, length, state, protect, kind);
+    s.wantp(got, 48)?;
+    Ok(SUCCESS)
+}
+/// A 64-bit MEMORY_BASIC_INFORMATION.
+pub fn put_information(p: u64, base: u64, region: u64, first: u64, length: u64, state: u64, protect: u64, kind: u64) {
     poke(p, base);
     poke(p + 8, region);
     poke(p + 16, first);
@@ -487,8 +492,6 @@ pub fn NtQueryVirtualMemory<S: Sys>(s: &S, handle: u64, at: u64, class: u64, to:
     poke32(p + 32, state);
     poke32(p + 36, protect);
     poke(p + 40, kind);
-    s.wantp(got, 48)?;
-    Ok(SUCCESS)
 }
 /// WIN32_MEMORY_REGION_INFORMATION: the whole region that an address is in. Its flags are Private 1, MappedDataFile 2, MappedImage 4
 /// and MappedPageFile 8. Partial: a view of a section of memory is told of as one of a file.

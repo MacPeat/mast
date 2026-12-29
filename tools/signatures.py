@@ -641,6 +641,8 @@ def real(f):
 # What Q_ALLOCATE and the numbers after it in runtime/src/heap.rt are.
 HEAP = {'rtl_RtlAllocateHeap': 4, 'rtl_RtlFreeHeap': 5, 'rtl_RtlReAllocateHeap': 6, 'rtl_RtlSizeHeap': 7,
         'crt_malloc': 8, 'crt_free': 9, 'crt_calloc': 10, 'crt_realloc': 11,
+        # And in runtime/src/k_base.rt.
+        'k_base_VirtualAlloc': 12, 'k_base_VirtualFree': 13, 'k_base_VirtualProtect': 14, 'k_base_VirtualQuery': 15,
         # And of `heap` in runtime/src/dispatch.rt, which need no lock at all.
         'k_base_Sleep': 20, 'k_base_GetCurrentProcessorNumber': 21}
 
@@ -659,7 +661,7 @@ def assembly(functions):
             out.append('    .quad _mast_thunk_missing, 0x%X, Ln%d, 0x%X\n' % (result, f.id, 1 << 63 if error is None else error))
         else:
             # Which of those go without the runtime's lock, see `Lfree` in host/dispatch.s: the Mac's functions of one or two
-            # real numbers, double or single, SwitchToThread, and those of the heaps, see `quick` in runtime/src/heap.rt. No error of a missing
+            # real numbers, double or single, SwitchToThread, and those of the heaps and of memory, see HEAP. No error of a missing
             # function looks like it.
             free = 1 if f.kinds in ('Hd_d', 'Hdd_d') else 2 if f.kinds in ('Hf_f', 'Hff_f') else 3 if f.name == 'SwitchToThread' else HEAP.get(f.key, 0)
             out.append('    .quad _mast_thunk_%s, _%s, Ln%d, 0x%X\n' % (f.kinds, f.host or 'mast_' + f.key, f.id, free and 1 << 62 | free))

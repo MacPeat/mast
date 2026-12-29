@@ -828,8 +828,60 @@ pub fn SizeofResource<S: Sys>(s: &S, _base: u64, resource: u64) -> Answer { if r
 
 // Memory.
 
+// The program's calls for memory of its own process. An x86-64 program's come to `quick` without the runtime's lock. Those of others, and by
+// way of NT's services, have it, and let it go meanwhile. The runtime's own calls go by `vm` itself and keep it.
+
+/// Whether this thread may let the runtime's lock go: a tape has all that happens in one order.
+fn may_go_alone<S: Sys>(s: &S) -> bool { s.t(LOCKS) != 0 && !s.taped() }
+pub fn allocate<S: Sys>(s: &S, at: u64, size: u64, kind: u64, protect: u64, below: u64) -> Result<(u64, u64), u64> {
+    if may_go_alone(s) {
+        s.let_lock_go();
+        let made = vm::allocate_alone(s, at, size, kind, protect, below);
+        s.take_lock();
+        if let Some(r) = made { return Ok(r); }
+    }
+    vm::allocate(s, at, size, kind, protect, below)
+}
+pub fn release<S: Sys>(s: &S, at: u64, size: u64, kind: u64) -> Result<(u64, u64), u64> {
+    if may_go_alone(s) {
+        s.let_lock_go();
+        let made = vm::release_alone(s, at, size, kind);
+        s.take_lock();
+        if let Some(r) = made { return Ok(r); }
+    }
+    vm::release(s, at, size, kind)
+}
+// The numbers in tools/signatures.py.
+const Q_ALLOCATE: u64 = 12;
+const Q_FREE: u64 = 13;
+const Q_PROTECT: u64 = 14;
+const Q_QUERY: u64 = 15;
+/// What no call of these has for a result.
+const NOT_DONE: u64 = 2;
+/// VirtualAlloc, VirtualFree, VirtualProtect and VirtualQuery of a 64-bit program without the runtime's lock, as `heap::quick` has the heap's
+/// functions: the result, or NOT_DONE if the lock is needed or it fails. Then nothing has changed, and it is called again with the lock.
+pub fn quick<S: Sys>(s: &S, which: u64) -> u64 {
+    let (a, b, c, d) = (s.t(R10), s.t(RDX), s.t(R8), s.t(R9));
+    if which == Q_ALLOCATE { return match vm::allocate_alone(s, a, b, c & 0xFFFFFFFF, d & 0xFFFFFFFF, 0) { Some((at, _)) => at, None => NOT_DONE }; }
+    if which == Q_FREE {
+        let kind = c & 0xFFFFFFFF;
+        if kind == vm::MEM_RELEASE && b != 0 { return NOT_DONE; }
+        return if vm::release_alone(s, a, b, kind).is_some() { 1 } else { NOT_DONE };
+    }
+    if which == Q_PROTECT {
+        if !vm::plain(s.t(PAGES), d, 4) { return NOT_DONE; }
+        return match vm::protect_alone(s, a, b, c & 0xFFFFFFFF) { Some((_, _, was)) => { poke32(d, was); 1 } None => NOT_DONE };
+    }
+    if which != Q_QUERY || c < 48 || !vm::plain(s.t(PAGES), b, 48) { return NOT_DONE; }
+    let Some((base, region, first, length, state, protect, kind)) = vm::query(s, a) else { return NOT_DONE; };
+    // It may be a bridge's, see `bridge::query`.
+    if state == vm::MEM_RESERVE && s.p(BRIDGED) != 0 { return NOT_DONE; }
+    nt::put_information(b, base, region, first, length, state, protect, kind);
+    48
+}
+
 pub fn VirtualAlloc<S: Sys>(s: &S, at: u64, size: u64, kind: u64, protect: u64) -> Answer {
-    match vm::allocate(s, at, size, kind, protect, 0) {
+    match allocate(s, at, size, kind, protect, 0) {
         Ok((at, _)) => Ok(at),
         Err(e) => refuse(s, e),
     }
@@ -843,7 +895,7 @@ pub fn VirtualAllocEx<S: Sys>(s: &S, h: u64, at: u64, size: u64, kind: u64, prot
 }
 pub fn VirtualFree<S: Sys>(s: &S, at: u64, size: u64, kind: u64) -> Answer {
     if kind == vm::MEM_RELEASE && size != 0 { return fail(s, ERROR_BAD_PARAMETER); }
-    match vm::release(s, at, size, kind) { Ok(_) => Ok(1), Err(e) => refuse(s, e) }
+    match release(s, at, size, kind) { Ok(_) => Ok(1), Err(e) => refuse(s, e) }
 }
 pub fn VirtualFreeEx<S: Sys>(s: &S, h: u64, at: u64, size: u64, kind: u64) -> Answer {
     match crate::door::process(s, h) {

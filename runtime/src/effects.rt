@@ -122,7 +122,7 @@ pub trait Vm: Place {
     /// Takes them back, with what they hold.
     fn decommit(&self, at: u64, size: u64);
     /// Gives back what pages hold that the program may read and write. They are zero, and usable as before, at every moment.
-    fn renew(&self, at: u64, size: u64);
+    fn renew(&self, at: u64, size: u64) -> bool;
     /// A byte at `to` for each of these pages: 0 if nobody used it since the program got it, so that it is still zero.
     fn touched(&self, at: u64, size: u64, to: u64);
     /// Drops what the translator made of code in these pages, which are about to change.
@@ -135,6 +135,17 @@ pub trait Vm: Place {
     /// The program may do with these pages what the table's byte says from now on. In an ARM64 program, whose code nothing
     /// translates, the Mac's protection is what it meets.
     fn guard(&self, at: u64, size: u64, value: u64);
+    /// The table changed for these pages, and the Mac allows what it says already.
+    fn table_changed(&self, at: u64, size: u64);
+    /// The lock of the regions, see `vm::enter`, and a moment for who holds one of them.
+    fn memory_lock(&self, at: u64);
+    fn memory_unlock(&self, at: u64);
+    fn pause(&self);
+    /// The word that counts changes. `count_change` when one begins and when it ends. Who looks without a lock takes `seen` before, and what
+    /// it saw belongs together if the word is `still` the same after.
+    fn count_change(&self, word: u64);
+    fn seen(&self, word: u64) -> u64;
+    fn still(&self, word: u64, before: u64) -> bool;
     /// Makes pages ones that the processor runs as they are, once they were looked through.
     fn make_code(&self, at: u64, size: u64) -> bool;
     /// The maps of pages with ARM64EC code, so many of them, or 0 if this build or this process can't run any.

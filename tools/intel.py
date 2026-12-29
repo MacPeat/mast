@@ -20,8 +20,9 @@ CHANGES = [
     ('runtime/src/vm.rt', 'const LIBRARIES_END: u64 = 0x7FF7DE000000;', 'const LIBRARIES_END: u64 = 0x7FF6E0000000;'),
     # Memory has the protection that the program gave it.
     ('runtime/src/vm.rt', 'if !s.arm() && !s.mixed() || may & WRITE != 0 { poke(at, value); return; }', 'if may & WRITE != 0 { poke(at, value); return; }'),
-    ('runtime/src/mac.rt', '        // Translated code looks at a table of its own first.\n        if !self.arm() { host::x86_plain(self.thread, at, size); }\n        // The Mac\'s own rights are for code that nothing translates.\n        if !self.arm() && !self.mixed() { return; }\n        // PROT_READ and PROT_WRITE. What may run is made to when it does.\n', '        // PROT_READ, PROT_WRITE and PROT_EXEC.\n'),
+    ('runtime/src/mac.rt', '        self.table_changed(at, size);\n        // The Mac\'s own rights are for code that nothing translates.\n        if !self.arm() && !self.mixed() { return; }\n        // PROT_READ and PROT_WRITE. What may run is made to when it does.\n', '        // PROT_READ, PROT_WRITE and PROT_EXEC.\n'),
     ('runtime/src/mac.rt', 'else if value & WRITE != 0 { READ_WRITE } else { 1 };', 'else { 1 | if value & WRITE != 0 { 2 } else { 0 } | if value & vm::EXECUTE != 0 { 4 } else { 0 } };'),
+    ('runtime/src/vm.rt', 'fn by_table<S: Place>(s: &S) -> bool { !s.arm() && !s.mixed() }', 'fn by_table<S: Place>(_s: &S) -> bool { false }'),
     # A bridge writes its stubs without asking.
     ('runtime/src/bridge.rt', 'if s.arm() || s.mixed() { 0x40 } else { 0x20 }', '0x40'),
     # The shared page is read as it is, and the runtime has a view of its own.

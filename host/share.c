@@ -115,3 +115,16 @@ uint64_t mast_sleep_on(uint64_t at, uint64_t end) {
     }
     return 0;
 }
+
+// The count of changes that lets threads read a table without a lock, see `query` in runtime/src/vm.rt: it is odd while somebody changes
+// something. Who reads begins with mast_seen and has read what belongs together if mast_still says so at the end.
+uint64_t mast_count_change(uint64_t *word) {
+    __atomic_store_n(word, *word + 1, __ATOMIC_RELEASE);
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    return 0;
+}
+uint64_t mast_seen(const uint64_t *word) { return __atomic_load_n(word, __ATOMIC_ACQUIRE); }
+uint64_t mast_still(const uint64_t *word, uint64_t before) {
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    return __atomic_load_n(word, __ATOMIC_RELAXED) == before;
+}
