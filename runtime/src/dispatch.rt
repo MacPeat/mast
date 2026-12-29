@@ -38,11 +38,14 @@ pub fn finish(s: &Mac, mark: u64, r: Answer) -> u64 {
 }
 
 /// Whether x86-64 code stands behind the `mov eax, number` and `syscall` of this very call, so that it can be made again. After a callback
-/// the number is another one, and the registers are too.
+/// the number is another one, and the registers are too. Rosetta's stubs have `lea r11, [the ret]` and `jmp [7FFE1000h]` between the two,
+/// 14 bytes, and get by the `syscall` only when it is to run again, see tools/intel.py.
 fn before_call(s: &Mac) -> bool {
     if s.arm() || s.narrow() { return false; }
-    let pc = s.t(RIP);
-    match (s.r32(pc - 6), s.r16(pc - 2), s.r8(pc - 7)) { (Ok(number), Ok(call), Ok(load)) => number == s.t(EXPORT) && call == 0x050F && load == 0xB8, _ => false }
+    let end = s.t(RIP) - 2;
+    if !matches!(s.r16(end), Ok(0x050F)) { return false; }
+    let loads = |at: u64| matches!((s.r8(at - 5), s.r32(at - 4)), (Ok(0xB8), Ok(number)) if number == s.t(EXPORT));
+    loads(end) || matches!(s.r32(end - 14), Ok(v) if v & 0xFFFFFF == 0x1D8D4C) && loads(end - 14)
 }
 /// The stub's call is made again.
 fn once_more(s: &Mac) { if s.arm() { crate::arm::again(s); } else { s.set_t(RIP, s.t(RIP) - 2); } }
