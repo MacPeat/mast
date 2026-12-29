@@ -428,10 +428,12 @@ ret
 
 A call such as `GetSystemMetrics` takes 21 ns in all, `SetEvent` 24.
 
-The lock goes to whoever asks first, which is fast, and a thread that has waited a millisecond for it goes before all who come later
-(`host/lock.c`). Without that a thread that calls without a pause keeps the others out: `SetEvent` and `WaitForSingleObject` took up to 5 seconds
-beside four threads that changed the protection of memory, and take a millisecond or two. What waits for a drive or a pipe, flushes, and reads and writes much
-gives the lock back meanwhile. `tests/threads/fair.c` checks both.
+The lock goes to whoever asks first, as long as it is taken less than all the time. When threads call without a pause, one goes on for up to
+50 microseconds while the others leave the lock's memory alone, and then the next has its turn: all but the first two of the queue sleep
+(`host/lock.c`). So 12 threads together make about as many calls as one, 28 million `VirtualQuery` a second, with two or three processors busy,
+where they made a quarter with all of them. A thread that calls now and then may go in between, and waits for a microsecond or two. One that waits
+long lends its priority to the holder. What waits for a drive or a pipe, flushes, and reads and writes much
+gives the lock back meanwhile. `tests/threads/fair.c` and `turns.c` check this.
 
 ### Thunks
 
