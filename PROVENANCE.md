@@ -28,7 +28,7 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | --- | --: | --: | --: | --: | --: | --: |
 | [**A**](docs/provenance/a.md) | 291 | 0 | 111 | 52 | 128 | 16 |
 | [**B**](docs/provenance/b.md) | 188 | 0 | 116 | 31 | 41 | 3 |
-| [**C**](docs/provenance/c.md) | 977 | 0 | 633 | 211 | 133 | 47 |
+| [**C**](docs/provenance/c.md) | 978 | 0 | 633 | 212 | 133 | 47 |
 | [**D**](docs/provenance/d.md) | 559 | 0 | 310 | 108 | 141 | 5 |
 | [**E**](docs/provenance/e.md) | 249 | 0 | 181 | 42 | 26 | 11 |
 | [**F**](docs/provenance/f.md) | 287 | 0 | 160 | 43 | 84 | 48 |
@@ -38,8 +38,8 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**J**](docs/provenance/j.md) | 12 | 0 | 3 | 4 | 5 | 0 |
 | [**K**](docs/provenance/k.md) | 41 | 0 | 15 | 11 | 15 | 0 |
 | [**L**](docs/provenance/l.md) | 421 | 0 | 108 | 61 | 252 | 27 |
-| [**M**](docs/provenance/m.md) | 2,169 | 0 | 1,762 | 339 | 68 | 18 |
-| [**N**](docs/provenance/n.md) | 393 | 2 | 151 | 78 | 162 | 16 |
+| [**M**](docs/provenance/m.md) | 2,170 | 0 | 1,762 | 339 | 69 | 18 |
+| [**N**](docs/provenance/n.md) | 396 | 2 | 152 | 80 | 162 | 16 |
 | [**O**](docs/provenance/o.md) | 246 | 0 | 182 | 37 | 27 | 3 |
 | [**P**](docs/provenance/p.md) | 567 | 0 | 316 | 67 | 184 | 4 |
 | [**Q**](docs/provenance/q.md) | 65 | 0 | 34 | 13 | 18 | 3 |
@@ -52,8 +52,8 @@ The functions by their first letter. `Other` has the names that begin with a sig
 | [**X**](docs/provenance/x.md) | 1 | 0 | 0 | 1 | 0 | 0 |
 | [**Y**](docs/provenance/y.md) | 1 | 0 | 1 | 0 | 0 | 0 |
 | [**Z**](docs/provenance/z.md) | 1 | 0 | 1 | 0 | 0 | 0 |
-| [**Other**](docs/provenance/other.md) | 878 | 1 | 520 | 356 | 1 | 103 |
-| **All** | **12,194** | **14** | **7,799** | **2,160** | **2,221** | **580** |
+| [**Other**](docs/provenance/other.md) | 879 | 1 | 521 | 356 | 1 | 103 |
+| **All** | **12,200** | **14** | **7,801** | **2,163** | **2,222** | **580** |
 
 <!-- rows end -->
 
@@ -93,6 +93,9 @@ What programs rely on and no page tells. All of it is part of the review.
   fact too: 7-Zip imports them by number. Microsoft Learn doesn't give them, so they were written by a language model,
   and are checked by what 7-Zip does with them: its command line in the corpus and its File Manager in the exit
   test. They are part of the review.
+- That 487 of shlwapi.dll is `SHLoadIndirectString` follows from Godot. Its editor 4.9.dev, of commit b729a56c, imports
+  `AssocQueryStringA`, 219 and 487 from there, and its public source at that commit calls three functions of the DLL: `AssocQueryString`,
+  `QISearch`, whose page gives the number 219, and `SHLoadIndirectString`.
 - The numbers of the network address control's messages, NCM_GETADDRESS to NCM_DISPLAYERRORTIP, and the order of NC_ADDRESS are in
   mingw-w64's header; Microsoft's pages name them. The page of NCM_GETADDRESS gives errors as Win32 codes for a result that is an
   HRESULT: Mast answers with the HRESULT of each, so that programs that ask FAILED and those that ask for S_OK both see them.

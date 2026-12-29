@@ -121,6 +121,12 @@ pub fn ReadFile<S: Sys>(s: &S, h: u64, to: u64, size: u64, got: u64, overlapped:
     s.want32(got, 0)?;
     let o = match file_of(s, h) { Ok(o) => o, Err(e) => return refuse(s, e) };
     let Ok(place) = s.span(to, size, WRITE) else { return fail(s, 998); };
+    object::hold(s, o, overlapped);
+    let r = read_from(s, h, o, to, place, size, got, overlapped);
+    object::unhold(s, o);
+    r
+}
+fn read_from<S: Sys>(s: &S, h: u64, o: u64, to: u64, place: u64, size: u64, got: u64, overlapped: u64) -> Answer {
     if peek(o + file::DEVICE) == path::PIPE_DEVICE { return crate::named_pipe::read_file(s, o, place, size, got, overlapped); }
     if peek(o + file::DEVICE) == path::SOCKET_DEVICE { return crate::winsock::read_file(s, h, to, size, got, overlapped); }
     let at = place_of(s, overlapped)?;
@@ -135,6 +141,12 @@ pub fn WriteFile<S: Sys>(s: &S, h: u64, from: u64, size: u64, got: u64, overlapp
     s.want32(got, 0)?;
     let o = match file_of(s, h) { Ok(o) => o, Err(e) => return refuse(s, e) };
     let Ok(place) = s.span(from, size, READ) else { return fail(s, 998); };
+    object::hold(s, o, overlapped);
+    let r = write_to(s, h, o, from, place, size, got, overlapped);
+    object::unhold(s, o);
+    r
+}
+fn write_to<S: Sys>(s: &S, h: u64, o: u64, from: u64, place: u64, size: u64, got: u64, overlapped: u64) -> Answer {
     if peek(o + file::DEVICE) == path::PIPE_DEVICE { return crate::named_pipe::write_file(s, o, place, size, got, overlapped); }
     if peek(o + file::DEVICE) == path::SOCKET_DEVICE { return crate::winsock::write_file(s, h, from, size, got, overlapped); }
     if crate::later::begin(s, o, place, size, overlapped)? { return fail(s, 997); }
@@ -213,7 +225,7 @@ pub fn CancelIoEx<S: Sys>(s: &S, h: u64, overlapped: u64) -> Answer { match canc
 /// Whether there was one to cancel.
 pub fn cancel_one<S: Sys>(s: &S, h: u64, overlapped: u64) -> Result<bool, u64> {
     let o = file_of(s, h)?;
-    Ok(if crate::winsock::is_socket(o) { crate::winsock::cancel(s, o, overlapped, true) } else if peek(o + file::DEVICE) == path::HTTP_DEVICE { crate::httpapi::cancel(s, o, overlapped, true) } else if is_pipe(o) { crate::named_pipe::cancel(s, o, overlapped, false) } else { crate::changes::cancel(s, o, overlapped, false) || crate::opens::cancel(s, o, overlapped, false) })
+    Ok(if crate::winsock::is_socket(o) { crate::winsock::cancel(s, o, overlapped, true) } else if peek(o + file::DEVICE) == path::HTTP_DEVICE { crate::httpapi::cancel(s, o, overlapped, true) } else if crate::named_pipe::can_wait(o) { crate::named_pipe::stop_all(s, o, overlapped, object::IO_CANCELLED) | (is_pipe(o) && crate::named_pipe::cancel(s, o, overlapped, false)) } else { crate::changes::cancel(s, o, overlapped, false) || crate::opens::cancel(s, o, overlapped, false) })
 }
 pub fn FlushFileBuffers<S: Sys>(s: &S, h: u64) -> Answer {
     let o = match file_of(s, h) { Ok(o) => o, Err(e) => return refuse(s, e) };
@@ -805,7 +817,10 @@ fn respelled<S: Sys>(s: &S, w: Wide, real: u64) -> Wide {
 
 fn full_path<S: Sys>(s: &S, name: Wide, room: u64, to: u64, part: u64, narrow: bool) -> Answer {
     if name.count == 0 { return fail(s, ERROR_INVALID_NAME); }
-    let full = path::full(s, name);
+    give_full(s, path::normalized(s, name), room, to, part, narrow)
+}
+/// Gives a full path, and at `part` where its last name is.
+fn give_full<S: Sys>(s: &S, full: Wide, room: u64, to: u64, part: u64, narrow: bool) -> Answer {
     let n = put(s, to, room, full, narrow)?;
     if part != 0 && n < room {
         let last = full.after_last(92);
@@ -918,7 +933,7 @@ fn search_path<S: Sys>(s: &S, places: Option<Wide>, name: Wide, extension: Wide,
     b.wide(name);
     if name.from(name.after_last(92)).after_last(46) == 0 { b.wide(extension); }
     let wanted = b.done();
-    if wanted.find(92) < wanted.count || wanted.get(1) == 58 { return match found(s, wanted) { Ok(_) => full_path(s, wanted, room, to, part, narrow), Err(e) => refuse(s, e) }; }
+    if wanted.find(92) < wanted.count || wanted.get(1) == 58 { return match found(s, wanted) { Ok(_) => give_full(s, path::full(s, wanted), room, to, part, narrow), Err(e) => refuse(s, e) }; }
     let mut all = Buffer::new(s);
     match places {
         Some(p) => all.wide(p),
@@ -938,7 +953,7 @@ fn search_path<S: Sys>(s: &S, places: Option<Wide>, name: Wide, extension: Wide,
         if n != 0 && rest.get(n - 1) != 92 { one.unit(92); }
         one.wide(wanted);
         let place = one.done();
-        if n != 0 && found(s, place).is_ok() { return full_path(s, place, room, to, part, narrow); }
+        if n != 0 && found(s, place).is_ok() { return give_full(s, path::full(s, place), room, to, part, narrow); }
         rest = rest.from(n + 1);
     }
     refuse(s, OBJECT_NAME_NOT_FOUND)

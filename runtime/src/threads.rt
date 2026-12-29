@@ -302,6 +302,7 @@ fn wind_up<S: Sys>(s: &S, code: u64) {
     crate::k_base::give_fls(s, values);
     while s.t(APCS) != 0 { let a = s.t(APCS); s.set_t(APCS, peek(a + sync::APC_NEXT)); give_back(a); }
     let o = s.t(OWN_OBJECT);
+    crate::named_pipe::thread_ended(s, o);
     let (user, system) = s.thread_times(s.t(HOST_THREAD));
     poke(o + object::ENDED, s.now());
     poke(o + object::USER_TIME, user);
@@ -467,7 +468,9 @@ pub fn terminate<S: Sys>(s: &S, o: u64, code: u64) {
     if t == 0 { if crate::far::is(o) { let _ = crate::far::terminate(s, o, code); } return; }
     if t == s.thread() { finish(s, code); }
     poke(t + TERMINATING, ENDING | (code & 0xFFFFFFFF));
+    crate::named_pipe::stop_waiting(s, o, object::IO_CANCELLED);
     ask(s, t);
+    crate::winsock::wake_all(s);
 }
 /// Has every other thread end when it next can, while the process ends.
 pub fn end_others<S: Sys>(s: &S) {

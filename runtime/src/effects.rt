@@ -216,6 +216,8 @@ pub trait Fs: Place {
     /// Opens a folder of the Mac's by its full path, which only a grant of the user's names, see `grants`.
     fn open_granted(&self, path: u64, flags: u64) -> Done;
     fn close(&self, file: u64);
+    /// Closes one of the host's three streams: its number leads nowhere from then on, so that no file gets it.
+    fn close_stream(&self, stream: u64);
     fn read(&self, file: u64, to: u64, size: u64, offset: Option<u64>) -> Done;
     fn write(&self, file: u64, from: u64, size: u64, offset: Option<u64>) -> Done;
     /// `write` at a place and `flush` for what takes long: other threads run meanwhile, so who calls keeps the file open.
@@ -457,6 +459,9 @@ pub trait Children: Place {
     fn readable(&self, file: u64, units: u64) -> bool;
     /// The same without a limit until either of two has.
     fn either_readable(&self, one: u64, other: u64);
+    /// Waits until a local socket takes a write of so many bytes, as the Mac's own waiting write does, or until another stream has something
+    /// to read, or for a second. Only with another stream can news of too little room make it longer.
+    fn room_for(&self, file: u64, size: u64, other: u64);
     /// The folder that the processes of this container share: one of the user's temporary folder, by a hash of
     /// the container's path, short enough for the names of sockets.
     fn session(&self) -> Done;

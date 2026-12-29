@@ -223,6 +223,7 @@ impl Fs for Fake {
         Ok(self.new_file(node, flags & O_APPEND != 0))
     }
     fn close(&self, file: u64) { poke(self.slot(file), 0); }
+    fn close_stream(&self, stream: u64) { self.close(stream); }
     fn read(&self, file: u64, to: u64, size: u64, offset: Option<u64>) -> Done {
         self.turn()?;
         let f = self.slot(file);
@@ -405,6 +406,7 @@ impl Children for Fake {
     fn peek_stream(&self, _file: u64, _to: u64, _size: u64) -> Done { Err(9) }
     fn readable(&self, _file: u64, _units: u64) -> bool { true }
     fn either_readable(&self, _one: u64, _other: u64) {}
+    fn room_for(&self, _file: u64, _size: u64, _other: u64) {}
     fn session(&self) -> Done { Err(2) }
     fn serve(&self, _name: u64, _message: bool) -> Result<(u64, u64), u64> { Err(2) }
     fn unserve(&self, _name: u64, _socket: u64, _lock: u64) {}
