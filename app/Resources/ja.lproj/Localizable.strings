@@ -595,6 +595,9 @@
 "around.failed" = "Mastは次の起動時にもう一度試します：{0}";
 
 "running.title" = "実行中";
+"running.stop" = "すべて停止";
+"running.stop.sure" = "実行中のプログラムをすべて終了";
+"running.stopping" = "停止中…";
 
 "section.logs" = "ログ";
 "logs.text" = "ゲームが何をしたかを確認し、次のゲームをより詳しく記録し、助けてくれる人に渡すレポートを作ります。";

@@ -595,6 +595,9 @@
 "around.failed" = "Mast lo intentará de nuevo la próxima vez que se abra: {0}";
 
 "running.title" = "En marcha";
+"running.stop" = "Detener todo";
+"running.stop.sure" = "Finalizar todos los programas en ejecución";
+"running.stopping" = "Deteniendo…";
 
 "section.logs" = "Registros";
 "logs.text" = "Mira qué hizo un juego, anota más del siguiente y crea un informe para alguien que pueda ayudar.";

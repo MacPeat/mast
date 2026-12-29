@@ -595,6 +595,9 @@
 "around.failed" = "Das versucht Mast beim nächsten Start noch einmal: {0}";
 
 "running.title" = "In Betrieb";
+"running.stop" = "Alle beenden";
+"running.stop.sure" = "Alle laufenden Programme beenden";
+"running.stopping" = "Wird beendet…";
 
 "section.logs" = "Protokolle";
 "logs.text" = "Sieh nach, was ein Spiel getan hat, lass vom nächsten mehr aufschreiben und erstelle einen Bericht für jemanden, der helfen kann.";

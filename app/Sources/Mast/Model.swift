@@ -69,6 +69,8 @@ final class Model {
     var fetched: Set<Launcher> = []
     /// The programs that the app started and that haven't ended.
     var runs: [Run] = []
+    /// Programs are being stopped.
+    var stopping = false
     /// The Steam game that starts when somebody is signed in to Steam.
     var waiting: Waiting?
     private(set) var launchers: [Launcher.Installed] = []
@@ -362,7 +364,7 @@ final class Model {
 
     /// `ended` hears of the end. A launcher's exit code says nothing to a person, but for those of a program that wasn't started.
     func run(_ process: Process, name: String, launcher: Launcher? = nil, game: Game? = nil, ended: (@MainActor () -> Void)? = nil) {
-        let run = Run(name: name, launcher: launcher), began = ContinuousClock.now
+        let run = Run(name: name, launcher: launcher, process: process), began = ContinuousClock.now
         process.terminationHandler = { [weak self] process in
             let code = process.terminationStatus
             Task { @MainActor in

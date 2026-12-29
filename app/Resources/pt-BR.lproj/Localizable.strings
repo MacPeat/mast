@@ -595,6 +595,9 @@
 "around.failed" = "O Mast tenta de novo na próxima abertura: {0}";
 
 "running.title" = "Em execução";
+"running.stop" = "Parar tudo";
+"running.stop.sure" = "Encerrar todos os programas em execução";
+"running.stopping" = "Parando…";
 
 "section.logs" = "Registros";
 "logs.text" = "Veja o que um jogo fez, anote mais do próximo e crie um relatório para alguém que possa ajudar.";

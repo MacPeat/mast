@@ -87,17 +87,36 @@ private struct PlayLook: ButtonStyle {
 struct Running: View {
     @Environment(\.paint) private var paint
     @Environment(Model.self) private var model
+    @Held private var asked = false
     var body: some View {
         let names = Set(model.runs.map(\.name)).subtracting([model.starting?.name].compactMap { $0 }).sorted()
-        if !names.isEmpty {
+        if !names.isEmpty || model.stopping {
             VStack(alignment: .leading, spacing: 7) {
-                Text(verbatim: L("running.title")).font(Face.small).foregroundStyle(paint.soft)
+                HStack {
+                    Text(verbatim: L(model.stopping ? "running.stopping" : "running.title")).font(Face.small).foregroundStyle(paint.soft)
+                    Spacer()
+                    if model.stopping {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button { asked = true } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .imageScale(.medium)
+                                .foregroundStyle(.red.opacity(0.8))
+                        }
+                        .buttonStyle(.plain)
+                        .help(L("running.stop"))
+                        .accessibilityLabel(L("running.stop"))
+                    }
+                }
                 ForEach(names.prefix(4), id: \.self) { name in
                     HStack(spacing: 9) { MarkView(.full); Text(verbatim: name).font(Face.text).foregroundStyle(paint.ink).lineLimit(1) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            .alert(L("running.stop"), isPresented: $asked) {
+                Button(L("running.stop.sure"), role: .destructive) { model.stopAll() }
+                Button(L("cancel"), role: .cancel) {}
+            }
         }
     }
 }

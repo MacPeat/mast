@@ -595,6 +595,9 @@
 "around.failed" = "Mast ci riproverà al prossimo avvio: {0}";
 
 "running.title" = "In esecuzione";
+"running.stop" = "Ferma tutto";
+"running.stop.sure" = "Termina tutti i programmi in esecuzione";
+"running.stopping" = "Arresto in corso…";
 
 "section.logs" = "Log";
 "logs.text" = "Guarda che cosa ha fatto un gioco, annota di più del prossimo e crea un resoconto per chi può aiutare.";
