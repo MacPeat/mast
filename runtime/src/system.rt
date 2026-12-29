@@ -1094,5 +1094,6 @@ pub fn SetThreadGroupAffinity<S: Sys>(s: &S, h: u64, from: u64, previous: u64) -
     if group != 0 || mask == 0 || mask & !all_processors(s) != 0 { return fail(s, ERROR_INVALID_PARAMETER); }
     if previous != 0 { s.clear(previous, 16)?; s.w64(previous, crate::k_base::bound(s, o))?; }
     poke(o + object::AFFINITY, mask);
+    s.set_p(BINDS, 1);
     Ok(1)
 }

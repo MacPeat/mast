@@ -180,7 +180,7 @@ pub fn invalid<S: Sys>(s: &S, code: u64, value: u64) -> Answer {
     set_errno(s, code);
     Ok(value)
 }
-pub fn _errno<S: Sys>(s: &S) -> Answer { Ok(mine(s) + ERRNO) }
+pub fn _errno<S: Sys>(s: &S) -> Answer { let at = mine(s) + ERRNO; if at != ERRNO { crate::reads::errno_at(s, at); } Ok(at) }
 pub fn __doserrno<S: Sys>(s: &S) -> Answer { Ok(mine(s) + DOS_ERROR) }
 pub fn _get_errno<S: Sys>(s: &S, to: u64) -> Answer { if to == 0 { return invalid(s, EINVAL, EINVAL); } s.w32(to, peek32(mine(s) + ERRNO))?; Ok(0) }
 pub fn _set_errno<S: Sys>(s: &S, v: u64) -> Answer { set_errno(s, v); Ok(0) }
@@ -607,6 +607,9 @@ fn find<S: Sys>(s: &S, name: u64, narrow: bool) -> Answer {
     let unit = word(s);
     while s.rp(i)? != 0 {
         let p = s.rp(i)?;
+        // Most begin with another letter.
+        let first = if narrow { s.r8(p)? } else { s.r16(p)? };
+        if first < 128 && wanted.count != 0 && wanted.get(0) < 128 && text::upper(first) != text::upper(wanted.get(0)) { i += unit; continue; }
         let w = if narrow { k_base::narrow_in(s, p)? } else { s.wide(p)? };
         let n = process::name_end(w);
         if text::same(w.first(n), wanted) { return Ok(if narrow { let mut k = p; while s.r8(k)? != 61 { k += 1; } k + 1 } else { p + 2 * (n + 1) }); }

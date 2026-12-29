@@ -445,6 +445,7 @@ pub fn SetProcessAffinityMask<S: Sys>(s: &S, h: u64, mask: u64) -> Answer {
     let o = match object::get(s, h, object::PROCESS_OBJECT) { Ok(o) => o, Err(e) => return refuse(s, e) };
     if mask == 0 || mask & !processors_mask(s) != 0 { return fail(s, ERROR_BAD_PARAMETER); }
     poke(o + object::AFFINITY, mask);
+    s.set_p(BINDS, 1);
     Ok(1)
 }
 pub fn SetThreadAffinityMask<S: Sys>(s: &S, h: u64, mask: u64) -> Answer {
@@ -453,6 +454,7 @@ pub fn SetThreadAffinityMask<S: Sys>(s: &S, h: u64, mask: u64) -> Answer {
     if mask == 0 || mask & !may != 0 { return fail(s, ERROR_BAD_PARAMETER); }
     let before = bound(s, o);
     poke(o + object::AFFINITY, mask);
+    s.set_p(BINDS, 1);
     // What another thread binds is told by GetCurrentProcessorNumber alone.
     if let Ok(own) = object::get(s, object::THIS_THREAD, object::THREAD_OBJECT) { if own == o { s.set_t(crate::state::BOUND, mask); } }
     Ok(before)
@@ -1154,16 +1156,23 @@ pub fn TlsSetValue<S: Sys>(s: &S, i: u64, value: u64) -> Answer { if i >= TLS_CO
 // fibers share their thread's values.
 const FLS_COUNT: u64 = 4080;
 fn fls<S: Sys>(s: &S) -> u64 { if s.p(FLS_TABLE) == 0 { s.set_p(FLS_TABLE, crate::own::keep(24 * FLS_COUNT)); } s.p(FLS_TABLE) }
-fn fls_values_of(t: u64) -> u64 { if peek(t + FLS_VALUES) == 0 { poke(t + FLS_VALUES, crate::own::keep(8 * FLS_COUNT)); } peek(t + FLS_VALUES) }
-fn fls_value<S: Sys>(s: &S, i: u64) -> u64 { fls_values_of(s.thread()) + 8 * i }
+/// The calling thread's values, or its fiber's. They are in the program's memory: it reads them by itself, see `reads`.
+fn fls_value<S: Sys>(s: &S, i: u64) -> Option<u64> {
+    if s.t(FLS_VALUES) == 0 { set_fls(s, process::guest_keep(s, 8 * FLS_COUNT)); }
+    if s.t(FLS_VALUES) == 0 { None } else { Some(s.t(FLS_VALUES) + 8 * i) }
+}
+/// The thread has another fiber's values from now on, or none.
+pub fn set_fls<S: Sys>(s: &S, values: u64) { s.set_t(FLS_VALUES, values); crate::reads::values_at(s, s.thread(), values); }
+pub fn give_fls<S: Sys>(s: &S, values: u64) { if values != 0 { heap::free(s, s.p(HEAP), values); } }
 /// At a thread's end: the callbacks of its values that aren't null.
 pub fn fls_end<S: Sys>(s: &S) -> Result<(), Fault> {
     if s.t(FLS_VALUES) == 0 { return Ok(()); }
     let t = fls(s);
     let mut i = 1u64;
     while i < FLS_COUNT {
-        let (value, callback) = (peek(fls_value(s, i)), peek(t + 24 * i + 8));
-        if peek(t + 24 * i) != 0 && value != 0 && callback != 0 { poke(fls_value(s, i), 0); s.call(callback, &[value])?; }
+        let Some(at) = fls_value(s, i) else { return Ok(()); };
+        let (value, callback) = (peek(at), peek(t + 24 * i + 8));
+        if peek(t + 24 * i) != 0 && value != 0 && callback != 0 { poke(at, 0); s.call(callback, &[value])?; }
         i += 1;
     }
     Ok(())
@@ -1179,7 +1188,7 @@ pub fn FlsAlloc<S: Sys>(s: &S, callback: u64) -> Answer {
             poke(e + 8, callback);
             let mut th = s.p(THREADS);
             while th != 0 { if peek(th + FLS_VALUES) != 0 { poke(peek(th + FLS_VALUES) + 8 * i, 0); } th = peek(th + NEXT_THREAD); }
-            if s.p(THREADS) == 0 { poke(fls_value(s, i), 0); }
+            if s.p(THREADS) == 0 { if let Some(at) = fls_value(s, i) { poke(at, 0); } }
             return Ok(i);
         }
         i += 1;
@@ -1206,8 +1215,8 @@ pub fn FlsFree<S: Sys>(s: &S, i: u64) -> Answer {
     }
     Ok(1)
 }
-pub fn FlsGetValue<S: Sys>(s: &S, i: u64) -> Answer { if i == 0 || i >= FLS_COUNT { return fail(s, ERROR_BAD_PARAMETER); } set_last_error(s, 0); Ok(peek(fls_value(s, i))) }
-pub fn FlsSetValue<S: Sys>(s: &S, i: u64, value: u64) -> Answer { if i == 0 || i >= FLS_COUNT || peek(fls(s) + 24 * i) == 0 { return fail(s, ERROR_BAD_PARAMETER); } poke(fls_value(s, i), value); Ok(1) }
+pub fn FlsGetValue<S: Sys>(s: &S, i: u64) -> Answer { if i == 0 || i >= FLS_COUNT { return fail(s, ERROR_BAD_PARAMETER); } set_last_error(s, 0); Ok(match fls_value(s, i) { Some(at) => peek(at), None => 0 }) }
+pub fn FlsSetValue<S: Sys>(s: &S, i: u64, value: u64) -> Answer { if i == 0 || i >= FLS_COUNT || peek(fls(s) + 24 * i) == 0 { return fail(s, ERROR_BAD_PARAMETER); } match fls_value(s, i) { Some(at) => { poke(at, value); Ok(1) } None => fail(s, ERROR_NOT_ENOUGH_MEMORY) } }
 
 // File mappings. A section is a file, or memory, and a size. Each view of it is a region of its own whose pages are
 // the file's through the Mac's mmap: shared with the file when the view may write, and the process's own copy when

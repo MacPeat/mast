@@ -571,7 +571,12 @@ pub const LANG_FONTS: u64 = 0x960;
 /// The vtables of atl.dll's classes, and the hosts of controls, see `atl`.
 pub const ATL_TABLES: u64 = 0x968;
 pub const AX_LIST: u64 = 0x970;
-pub const PROCESS_SIZE: u64 = 0x978;
+/// How many processors the Mac has, once it was asked, and the blocks of variables that a thread may still read, see `reads`.
+pub const PROCESSORS: u64 = 0x978;
+pub const OLD_BLOCKS: u64 = 0x980;
+/// Whether a thread or the process was bound to processors.
+pub const BINDS: u64 = 0x988;
+pub const PROCESS_SIZE: u64 = 0x990;
 
 /// Memory of the host's: plain loads and stores, at any alignment.
 pub fn peek8(at: u64) -> u64 { unsafe { load(at as usize as *const u8) as u64 } }

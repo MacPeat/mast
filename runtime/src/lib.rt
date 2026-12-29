@@ -292,6 +292,7 @@ pub mod tab;
 pub mod tray;
 pub mod treeview;
 pub mod toolbar;
+pub mod reads;
 pub mod rebar;
 pub mod comboex;
 pub mod pager;

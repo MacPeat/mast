@@ -627,7 +627,9 @@ def real(f):
 
 # What Q_ALLOCATE and the numbers after it in runtime/src/heap.rt are.
 HEAP = {'rtl_RtlAllocateHeap': 4, 'rtl_RtlFreeHeap': 5, 'rtl_RtlReAllocateHeap': 6, 'rtl_RtlSizeHeap': 7,
-        'crt_malloc': 8, 'crt_free': 9, 'crt_calloc': 10, 'crt_realloc': 11}
+        'crt_malloc': 8, 'crt_free': 9, 'crt_calloc': 10, 'crt_realloc': 11,
+        # And of `heap` in runtime/src/dispatch.rt, which need no lock at all.
+        'k_base_Sleep': 20, 'k_base_GetCurrentProcessorNumber': 21}
 
 
 def assembly(functions):
