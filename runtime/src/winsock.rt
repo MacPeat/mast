@@ -441,14 +441,17 @@ fn end<S: Sys>(s: &S, o: u64) {
     if fd(o) != 0xFFFFFFFFFFFFFFFF { let _ = s.net(NET_CLOSE, fd(o), 0, 0, 0, 0, 0); }
     poke(o + FD, 0xFFFFFFFFFFFFFFFF);
 }
+/// closesocket waits here, with the socket's object, until the calls that waited for it are out.
+const CLOSE_KEY: u64 = 14 << 56;
 /// A handle of a socket that somebody still refers to was closed. If only calls that wait for it are left, they end: programs stop
-/// the thread that receives or accepts this way. The socket itself ends at once, so that its port is free.
+/// the thread that receives or accepts this way. The last of them ends the socket before this returns, so that its port is free: the
+/// Mac's close of a descriptor that another thread polls may never return.
 pub fn handle_closed<S: Sys>(s: &S, o: u64) {
     let r = record(o);
     if r == 0 || peek(o + COUNT) != peek(r + SR_WAITING) { return; }
     set_flag(o, GONE);
-    end(s, o);
     wake_all(s);
+    sync::wait_key(s, CLOSE_KEY | o, sync::FOREVER);
 }
 
 // Waiting without the runtime's lock. The host's poll isn't woken when another thread closes the descriptor, so every wait also polls
@@ -490,7 +493,8 @@ fn wake_done<S: Sys>(s: &S, w: u64) {
 /// socket was closed that some thread waits for.
 fn poll_awake<S: Sys>(s: &S, fds: u64, count: u64, ms: u64) -> Done {
     let w = if ms == 0 { 0 } else { wake_queue(s) };
-    if w == 0 { return s.net(NET_POLL, fds, count, ms, 1, 0, 0); }
+    // Without a queue, which takes a descriptor, nothing wakes it: it looks again soon.
+    if w == 0 { return s.net(NET_POLL, fds, count, least(ms, 100), 1, 0, 0); }
     let mine = fds + 8 * count;
     poke32(mine, peek(w + WAKE_FD));
     poke32(mine + 4, POLLIN);
@@ -509,6 +513,10 @@ fn stay(o: u64) {
 fn leave<S: Sys>(s: &S, o: u64) -> bool {
     let gone = state_of(o) & GONE != 0;
     poke(record(o) + SR_WAITING, peek(record(o) + SR_WAITING) - 1);
+    if gone && peek(record(o) + SR_WAITING) == 0 {
+        end(s, o);
+        sync::wake_key(s, CLOSE_KEY | o, true);
+    }
     object::release(s, o);
     gone
 }
