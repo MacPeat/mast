@@ -801,7 +801,10 @@ fn respelled<S: Sys>(s: &S, w: Wide, real: u64) -> Wide {
 
 fn full_path<S: Sys>(s: &S, name: Wide, room: u64, to: u64, part: u64, narrow: bool) -> Answer {
     if name.count == 0 { return fail(s, ERROR_INVALID_NAME); }
-    let full = path::full(s, name);
+    give_full(s, path::normalized(s, name), room, to, part, narrow)
+}
+/// Gives a full path, and at `part` where its last name is.
+fn give_full<S: Sys>(s: &S, full: Wide, room: u64, to: u64, part: u64, narrow: bool) -> Answer {
     let n = put(s, to, room, full, narrow)?;
     if part != 0 && n < room {
         let last = full.after_last(92);
@@ -914,7 +917,7 @@ fn search_path<S: Sys>(s: &S, places: Option<Wide>, name: Wide, extension: Wide,
     b.wide(name);
     if name.from(name.after_last(92)).after_last(46) == 0 { b.wide(extension); }
     let wanted = b.done();
-    if wanted.find(92) < wanted.count || wanted.get(1) == 58 { return match found(s, wanted) { Ok(_) => full_path(s, wanted, room, to, part, narrow), Err(e) => refuse(s, e) }; }
+    if wanted.find(92) < wanted.count || wanted.get(1) == 58 { return match found(s, wanted) { Ok(_) => give_full(s, path::full(s, wanted), room, to, part, narrow), Err(e) => refuse(s, e) }; }
     let mut all = Buffer::new(s);
     match places {
         Some(p) => all.wide(p),
@@ -934,7 +937,7 @@ fn search_path<S: Sys>(s: &S, places: Option<Wide>, name: Wide, extension: Wide,
         if n != 0 && rest.get(n - 1) != 92 { one.unit(92); }
         one.wide(wanted);
         let place = one.done();
-        if n != 0 && found(s, place).is_ok() { return full_path(s, place, room, to, part, narrow); }
+        if n != 0 && found(s, place).is_ok() { return give_full(s, path::full(s, place), room, to, part, narrow); }
         rest = rest.from(n + 1);
     }
     refuse(s, OBJECT_NAME_NOT_FOUND)
