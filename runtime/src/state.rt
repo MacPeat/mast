@@ -561,7 +561,9 @@ pub const WORKING_WATCH: u64 = 0x930;
 pub const LITE_TABLES: u64 = 0x938;
 /// Where snmpapi puts the text of an object identifier.
 pub const SNMP_TEXT: u64 = 0x940;
-pub const PROCESS_SIZE: u64 = 0x948;
+/// What msvcirt.dll keeps, see `streams`.
+pub const STREAMS: u64 = 0x948;
+pub const PROCESS_SIZE: u64 = 0x950;
 
 /// Memory of the host's: plain loads and stores, at any alignment.
 pub fn peek8(at: u64) -> u64 { unsafe { load(at as usize as *const u8) as u64 } }

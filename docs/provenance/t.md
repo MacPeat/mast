@@ -31,6 +31,22 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `TerminateJobObject` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/job.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-terminatejobobject) | – | Waits | Waits |
 | `TerminateProcess` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/k_base.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess) | – | Waits | Waits |
 | `TerminateThread` | kernelbase.dll, kernel32.dll | implemented | `runtime/src/k_base.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminatethread) | – | Waits | Waits |
+| `text_assign` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244778(v=vs.60)) | – | Waits | Waits |
+| `text_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244665(v=vs.60)) | – | Waits | Waits |
+| `text_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `text_doallocate` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `text_end` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244770(v=vs.60)) | – | Waits | Waits |
+| `text_freeze` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244652(v=vs.60)) | – | Waits | Waits |
+| `text_given` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244665(v=vs.60)) | – | Waits | Waits |
+| `text_in` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244665(v=vs.60)) | – | Waits | Waits |
+| `text_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244665(v=vs.60)) | – | Waits | Waits |
+| `text_overflow` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `text_seekoff` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `text_setbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `text_sized` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244665(v=vs.60)) | – | Waits | Waits |
+| `text_str` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa244659(v=vs.60)) | – | Waits | Waits |
+| `text_sync` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `text_underflow` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
 | `TextOutA` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-textouta) | – | Waits | Waits |
 | `TextOutW` | gdi32.dll | implemented | `runtime/src/gdi.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-textoutw) | – | Waits | Waits |
 | `TF_CreateCategoryMgr` | msctf.dll | stub | `runtime/src/small.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/msctf/nf-msctf-tf_createcategorymgr) | – | Waits | Waits |

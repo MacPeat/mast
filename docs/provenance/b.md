@@ -119,6 +119,53 @@ Made by `tools/signatures.py provenance`. [PROVENANCE.md](../../PROVENANCE.md) s
 | `BSTR_UserUnmarshal` | oleaut32.dll | implemented | `runtime/src/proxy.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/oleauto/nf-oleauto-bstr_userunmarshal) | – | Waits | Waits |
 | `BstrFromVector` | oleaut32.dll | implemented | `runtime/src/safearray.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/oleauto/nf-oleauto-bstrfromvector) | – | Waits | Waits |
 | `btowc` | ucrtbase.dll, msvcrt.dll, msvcr100.dll, msvcr110.dll, msvcr120.dll, msvcr80.dll, msvcr90.dll | implemented | `runtime/src/crt_text.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/btowc) | 2 fields | Waits | Waits |
+| `buf_allocate` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277853(v=vs.60)) | – | Waits | Waits |
+| `buf_assign` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277891(v=vs.60)) | – | Waits | Waits |
+| `buf_base` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277854(v=vs.60)) | – | Waits | Waits |
+| `buf_blen` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277855(v=vs.60)) | – | Waits | Waits |
+| `buf_clrlock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `buf_copy` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277885(v=vs.60)) | – | Waits | Waits |
+| `buf_dbp` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277856(v=vs.60)) | – | Waits | Waits |
+| `buf_delete` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `buf_doallocate` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277857(v=vs.60)) | – | Waits | Waits |
+| `buf_eback` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277858(v=vs.60)) | – | Waits | Waits |
+| `buf_ebuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277859(v=vs.60)) | – | Waits | Waits |
+| `buf_egptr` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277860(v=vs.60)) | – | Waits | Waits |
+| `buf_end` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277890(v=vs.60)) | – | Waits | Waits |
+| `buf_epptr` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277861(v=vs.60)) | – | Waits | Waits |
+| `buf_gbump` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277862(v=vs.60)) | – | Waits | Waits |
+| `buf_gptr` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277863(v=vs.60)) | – | Waits | Waits |
+| `buf_in_avail` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277864(v=vs.60)) | – | Waits | Waits |
+| `buf_lock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `buf_lockptr` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `buf_new` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277885(v=vs.60)) | – | Waits | Waits |
+| `buf_out_waiting` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277865(v=vs.60)) | – | Waits | Waits |
+| `buf_pbackfail` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277867(v=vs.60)) | – | Waits | Waits |
+| `buf_pbase` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277868(v=vs.60)) | – | Waits | Waits |
+| `buf_pbump` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277869(v=vs.60)) | – | Waits | Waits |
+| `buf_pptr` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277870(v=vs.60)) | – | Waits | Waits |
+| `buf_sbumpc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277871(v=vs.60)) | – | Waits | Waits |
+| `buf_seekoff` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277872(v=vs.60)) | – | Waits | Waits |
+| `buf_seekpos` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277873(v=vs.60)) | – | Waits | Waits |
+| `buf_set_unbuffered` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277887(v=vs.60)) | – | Waits | Waits |
+| `buf_setb` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277874(v=vs.60)) | – | Waits | Waits |
+| `buf_setbuf` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277875(v=vs.60)) | – | Waits | Waits |
+| `buf_setg` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277876(v=vs.60)) | – | Waits | Waits |
+| `buf_setlock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `buf_setp` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277877(v=vs.60)) | – | Waits | Waits |
+| `buf_sgetc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277878(v=vs.60)) | – | Waits | Waits |
+| `buf_sgetn` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277879(v=vs.60)) | – | Waits | Waits |
+| `buf_snextc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277880(v=vs.60)) | – | Waits | Waits |
+| `buf_sputbackc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277881(v=vs.60)) | – | Waits | Waits |
+| `buf_sputc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277882(v=vs.60)) | – | Waits | Waits |
+| `buf_sputn` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277883(v=vs.60)) | – | Waits | Waits |
+| `buf_stossc` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277884(v=vs.60)) | – | Waits | Waits |
+| `buf_sync` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277886(v=vs.60)) | – | Waits | Waits |
+| `buf_unbuffered` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277887(v=vs.60)) | – | Waits | Waits |
+| `buf_unlock` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `buf_with` | msvcirt.dll | implemented | `runtime/src/streams.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-6.0/aa277885(v=vs.60)) | – | Waits | Waits |
+| `buf_xsgetn` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
+| `buf_xsputn` | msvcirt.dll | implemented | `runtime/src/streams.rt` | no page of its own | – | Waits | Waits |
 | `BufferedPaintClear` | uxtheme.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/uxtheme/nf-uxtheme-bufferedpaintclear) | – | Waits | Waits |
 | `BufferedPaintInit` | uxtheme.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/uxtheme/nf-uxtheme-bufferedpaintinit) | – | Waits | Waits |
 | `BufferedPaintRenderAnimation` | uxtheme.dll | implemented | `runtime/src/theme.rt` | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/uxtheme/nf-uxtheme-bufferedpaintrenderanimation) | – | Waits | Waits |

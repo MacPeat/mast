@@ -51,6 +51,8 @@ const ITS_RUNTIME: u64 = 0x1A0;
 const LOCKS: u64 = 0x1A8;
 /// Whether the time zone is the one that TZ says, see `crt_time`.
 pub const BY_TZ: u64 = 0x1B0;
+/// msvcrt.dll's table of descriptors, see `crt_io::show_fds`.
+pub const SHOWN_FILES: u64 = 0x1B8;
 
 // The guest's block.
 pub const ERRNO: u64 = 0x00;
@@ -154,14 +156,23 @@ pub fn from_windows<S: Sys>(s: &S, error: u64) {
 }
 pub fn last_failed<S: Sys>(s: &S, value: u64) -> Answer { from_windows(s, crate::rtl::last_error(s)); Ok(value) }
 
+/// Whether the process has a runtime that ends a program for an invalid argument: Visual C++ 2005's was the first. With msvcrt.dll
+/// alone, and what passes on to it, a function only says that it failed.
+fn checks<S: Sys>(s: &S) -> bool {
+    let newer: [&[u8]; 6] = [b"ucrtbase.dll", b"msvcr120.dll", b"msvcr110.dll", b"msvcr100.dll", b"msvcr90.dll", b"msvcr80.dll"];
+    let mut i = 0usize;
+    while i < newer.len() { if let Some(_) = crate::module::loaded(s, crate::own::ascii(s, newer[i])) { return true; } i += 1; }
+    false
+}
 /// What functions do with an argument that their page calls invalid: the program's handler decides, and without one
-/// the program ends as `__fastfail` ends one.
+/// the program ends as `__fastfail` ends one, see `checks`.
 pub fn invalid<S: Sys>(s: &S, code: u64, value: u64) -> Answer {
     set_errno(s, code);
     // A thread's own handler comes first. There is one thread.
     let own = s.t(OWN_INVALID);
     let handler = if own != 0 { own } else { c(s, INVALID) };
     if handler == 0 {
+        if !checks(s) { return Ok(value); }
         tell(s, b"the program gave the C runtime an invalid argument and has no handler for that");
         process::leave(s, 0xC0000409);
     }

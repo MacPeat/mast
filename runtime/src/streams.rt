@@ -1,0 +1,1810 @@
+// Copyright 2026 MetalSharp
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! msvcirt.dll: the C++ stream classes of the compilers before the C++ standard, those of <iostream.h>. msvcrt20.dll and msvcrt40.dll
+//! have them too.
+//!
+//! What the classes are for and what their functions do is in Microsoft's reference of Visual C++ 6. Programs have the objects in their own
+//! memory, derive classes from these and reach protected members through functions of the DLL, so the members' places, the order of the
+//! virtual functions and who calls which matter as well. These were measured from outside, with a program that uses Microsoft's
+//! msvcirt.dll 6.0 and looks at its own objects, tests/streams. There is no reference for x64: its layout is the same members in the same
+//! order, as the compiler would place them there.
+//!
+//! The names that the compiler gives are forwards to the functions here. A constant as `BASE` has a member's place in a 32-bit
+//! program's object in its upper byte, and the one in a 64-bit program's in its lower.
+
+use crate::effects::*;
+use crate::own::Buffer;
+use crate::state::*;
+use crate::{crt, crt_io, crt_text, module, sync};
+
+/// The end of the input, and what fails, as an int.
+const EOF: u64 = 0xFFFFFFFF;
+const END: u64 = 0xFFFFFFFFFFFFFFFF;
+
+// streambuf.
+const OWNS: u64 = 0x0408;
+const BARE: u64 = 0x080C;
+/// The character that an unbuffered one has read ahead, or EOF.
+const LAST: u64 = 0x0C10;
+const BASE: u64 = 0x1018;
+const EBUF: u64 = 0x1420;
+const PBASE: u64 = 0x1828;
+const PPTR: u64 = 0x1C30;
+const EPPTR: u64 = 0x2038;
+const EBACK: u64 = 0x2440;
+const GPTR: u64 = 0x2848;
+const EGPTR: u64 = 0x2C50;
+/// Negative if the lock is used.
+const LOCKING: u64 = 0x3058;
+const SECTION: u64 = 0x3460;
+// filebuf.
+const FD: u64 = 0x4C88;
+const OPENED: u64 = 0x508C;
+// strstreambuf.
+const DYNAMIC: u64 = 0x4C88;
+const STEP: u64 = 0x508C;
+const KEPT: u64 = 0x5894;
+const GIVES: u64 = 0x5C98;
+const TAKES: u64 = 0x60A0;
+// stdiobuf.
+const STREAM: u64 = 0x4C88;
+// ios.
+const BUFFER: u64 = 0x0408;
+const STATE: u64 = 0x0810;
+const DELETES: u64 = 0x1C24;
+const TIE: u64 = 0x2028;
+const FLAGS: u64 = 0x2430;
+const PRECISION: u64 = 0x2834;
+const FILL: u64 = 0x2C38;
+const WIDTH: u64 = 0x303C;
+const IOS_LOCKING: u64 = 0x3440;
+const IOS_SECTION: u64 = 0x3848;
+const IOS_SIZE: u64 = 0x5070;
+// istream.
+const COUNT: u64 = 0x080C;
+
+const EOFBIT: u64 = 1;
+const FAILBIT: u64 = 2;
+const BADBIT: u64 = 4;
+
+const IN: u64 = 1;
+const OUT: u64 = 2;
+const ATE: u64 = 4;
+const APP: u64 = 8;
+const TRUNC: u64 = 16;
+const NOCREATE: u64 = 32;
+const NOREPLACE: u64 = 64;
+const BINARY: u64 = 128;
+
+const SKIPWS: u64 = 1;
+const LEFT: u64 = 2;
+const INTERNAL: u64 = 8;
+const DEC: u64 = 0x10;
+const OCT: u64 = 0x20;
+const HEX: u64 = 0x40;
+const SHOWBASE: u64 = 0x80;
+const SHOWPOINT: u64 = 0x100;
+const UPPERCASE: u64 = 0x200;
+const SHOWPOS: u64 = 0x400;
+const SCIENTIFIC: u64 = 0x800;
+const FIXED: u64 = 0x1000;
+const UNITBUF: u64 = 0x2000;
+const STDIO: u64 = 0x4000;
+
+const BEG: u64 = 0;
+const CUR: u64 = 1;
+const LAST_ONE: u64 = 2;
+
+// The classes, the number of each its place in the lists below.
+const C_STREAMBUF: u64 = 0;
+const C_FILEBUF: u64 = 1;
+const C_STRSTREAMBUF: u64 = 2;
+const C_STDIOBUF: u64 = 3;
+const C_IOS: u64 = 4;
+const C_ISTREAM: u64 = 5;
+const C_OSTREAM: u64 = 6;
+const C_IOSTREAM: u64 = 7;
+const C_ISTREAM_WITHASSIGN: u64 = 8;
+const C_OSTREAM_WITHASSIGN: u64 = 9;
+const C_IFSTREAM: u64 = 10;
+const C_OFSTREAM: u64 = 11;
+const C_FSTREAM: u64 = 12;
+const C_ISTRSTREAM: u64 = 13;
+const C_OSTRSTREAM: u64 = 14;
+const C_STRSTREAM: u64 = 15;
+const C_STDIOSTREAM: u64 = 16;
+const CLASSES: usize = 17;
+const TABLES: [&[u8]; 17] = [b"??_7streambuf@@6B@", b"??_7filebuf@@6B@", b"??_7strstreambuf@@6B@", b"??_7stdiobuf@@6B@", b"??_7ios@@6B@", b"??_7istream@@6B@", b"??_7ostream@@6B@", b"??_7iostream@@6B@", b"??_7istream_withassign@@6B@", b"??_7ostream_withassign@@6B@", b"??_7ifstream@@6B@", b"??_7ofstream@@6B@", b"??_7fstream@@6B@", b"??_7istrstream@@6B@", b"??_7ostrstream@@6B@", b"??_7strstream@@6B@", b"??_7stdiostream@@6B@"];
+/// Where each has its virtual base ios: the vbtable of its part istream, or of all of it, and that of its part ostream.
+const PLACES: [&[u8]; 17] = [b"", b"", b"", b"", b"", b"??_8istream@@7B@", b"??_8ostream@@7B@", b"??_8iostream@@7Bistream@@@", b"??_8istream_withassign@@7B@", b"??_8ostream_withassign@@7B@", b"??_8ifstream@@7B@", b"??_8ofstream@@7B@", b"??_8fstream@@7Bistream@@@", b"??_8istrstream@@7B@", b"??_8ostrstream@@7B@", b"??_8strstream@@7Bistream@@@", b"??_8stdiostream@@7Bistream@@@"];
+const OUT_PLACES: [&[u8]; 17] = [b"", b"", b"", b"", b"", b"", b"", b"??_8iostream@@7Bostream@@@", b"", b"", b"", b"", b"??_8fstream@@7Bostream@@@", b"", b"", b"??_8strstream@@7Bostream@@@", b"??_8stdiostream@@7Bostream@@@"];
+const DELETERS: [&[u8]; 17] = [b"??_Estreambuf@@UEAAPEAXI@Z", b"??_Efilebuf@@UEAAPEAXI@Z", b"??_Estrstreambuf@@UEAAPEAXI@Z", b"??_Estdiobuf@@UEAAPEAXI@Z", b"??_Eios@@UEAAPEAXI@Z", b"??_Eistream@@UEAAPEAXI@Z", b"??_Eostream@@UEAAPEAXI@Z", b"??_Eiostream@@UEAAPEAXI@Z", b"??_Eistream_withassign@@UEAAPEAXI@Z", b"??_Eostream_withassign@@UEAAPEAXI@Z", b"??_Eifstream@@UEAAPEAXI@Z", b"??_Eofstream@@UEAAPEAXI@Z", b"??_Efstream@@UEAAPEAXI@Z", b"??_Eistrstream@@UEAAPEAXI@Z", b"??_Eostrstream@@UEAAPEAXI@Z", b"??_Estrstream@@UEAAPEAXI@Z", b"??_Estdiostream@@UEAAPEAXI@Z"];
+const NARROW_DELETERS: [&[u8]; 17] = [b"??_Estreambuf@@UAEPAXI@Z", b"??_Efilebuf@@UAEPAXI@Z", b"??_Estrstreambuf@@UAEPAXI@Z", b"??_Estdiobuf@@UAEPAXI@Z", b"??_Eios@@UAEPAXI@Z", b"??_Eistream@@UAEPAXI@Z", b"??_Eostream@@UAEPAXI@Z", b"??_Eiostream@@UAEPAXI@Z", b"??_Eistream_withassign@@UAEPAXI@Z", b"??_Eostream_withassign@@UAEPAXI@Z", b"??_Eifstream@@UAEPAXI@Z", b"??_Eofstream@@UAEPAXI@Z", b"??_Efstream@@UAEPAXI@Z", b"??_Eistrstream@@UAEPAXI@Z", b"??_Eostrstream@@UAEPAXI@Z", b"??_Estrstream@@UAEPAXI@Z", b"??_Estdiostream@@UAEPAXI@Z"];
+
+// The virtual functions of a buffer, after the destructor.
+const V_DELETE: u64 = 0;
+const V_SYNC: u64 = 1;
+const V_SETBUF: u64 = 2;
+const V_SEEKOFF: u64 = 3;
+const V_SEEKPOS: u64 = 4;
+const V_XSPUTN: u64 = 5;
+const V_XSGETN: u64 = 6;
+const V_OVERFLOW: u64 = 7;
+const V_UNDERFLOW: u64 = 8;
+const V_PBACKFAIL: u64 = 9;
+const V_DOALLOCATE: u64 = 10;
+const VIRTUALS: u64 = 11;
+/// The functions that each class of buffers has of its own, and those of streambuf.
+const METHODS: [&[u8]; 44] = [
+    b"", b"?sync@streambuf@@UEAAHXZ", b"?setbuf@streambuf@@UEAAPEAV1@PEADH@Z", b"?seekoff@streambuf@@UEAAJJW4seek_dir@ios@@H@Z", b"?seekpos@streambuf@@UEAAJJH@Z", b"?xsputn@streambuf@@UEAAHPEBDH@Z", b"?xsgetn@streambuf@@UEAAHPEADH@Z", b"", b"", b"?pbackfail@streambuf@@UEAAHH@Z", b"?doallocate@streambuf@@MEAAHXZ",
+    b"", b"?sync@filebuf@@UEAAHXZ", b"?setbuf@filebuf@@UEAAPEAVstreambuf@@PEADH@Z", b"?seekoff@filebuf@@UEAAJJW4seek_dir@ios@@H@Z", b"", b"", b"", b"?overflow@filebuf@@UEAAHH@Z", b"?underflow@filebuf@@UEAAHXZ", b"", b"",
+    b"", b"?sync@strstreambuf@@UEAAHXZ", b"?setbuf@strstreambuf@@UEAAPEAVstreambuf@@PEADH@Z", b"?seekoff@strstreambuf@@UEAAJJW4seek_dir@ios@@H@Z", b"", b"", b"", b"?overflow@strstreambuf@@UEAAHH@Z", b"?underflow@strstreambuf@@UEAAHXZ", b"", b"?doallocate@strstreambuf@@MEAAHXZ",
+    b"", b"?sync@stdiobuf@@UEAAHXZ", b"", b"?seekoff@stdiobuf@@UEAAJJW4seek_dir@ios@@H@Z", b"", b"", b"", b"?overflow@stdiobuf@@UEAAHH@Z", b"?underflow@stdiobuf@@UEAAHXZ", b"?pbackfail@stdiobuf@@UEAAHH@Z", b"",
+];
+const NARROW_METHODS: [&[u8]; 44] = [
+    b"", b"?sync@streambuf@@UAEHXZ", b"?setbuf@streambuf@@UAEPAV1@PADH@Z", b"?seekoff@streambuf@@UAEJJW4seek_dir@ios@@H@Z", b"?seekpos@streambuf@@UAEJJH@Z", b"?xsputn@streambuf@@UAEHPBDH@Z", b"?xsgetn@streambuf@@UAEHPADH@Z", b"", b"", b"?pbackfail@streambuf@@UAEHH@Z", b"?doallocate@streambuf@@MAEHXZ",
+    b"", b"?sync@filebuf@@UAEHXZ", b"?setbuf@filebuf@@UAEPAVstreambuf@@PADH@Z", b"?seekoff@filebuf@@UAEJJW4seek_dir@ios@@H@Z", b"", b"", b"", b"?overflow@filebuf@@UAEHH@Z", b"?underflow@filebuf@@UAEHXZ", b"", b"",
+    b"", b"?sync@strstreambuf@@UAEHXZ", b"?setbuf@strstreambuf@@UAEPAVstreambuf@@PADH@Z", b"?seekoff@strstreambuf@@UAEJJW4seek_dir@ios@@H@Z", b"", b"", b"", b"?overflow@strstreambuf@@UAEHH@Z", b"?underflow@strstreambuf@@UAEHXZ", b"", b"?doallocate@strstreambuf@@MAEHXZ",
+    b"", b"?sync@stdiobuf@@UAEHXZ", b"", b"?seekoff@stdiobuf@@UAEJJW4seek_dir@ios@@H@Z", b"", b"", b"", b"?overflow@stdiobuf@@UAEHH@Z", b"?underflow@stdiobuf@@UAEHXZ", b"?pbackfail@stdiobuf@@UAEHH@Z", b"",
+];
+
+/// The process's record: the addresses of the vftables, of the vbtables, of the variables and of the memory of the four streams' buffers.
+const R_TABLES: u64 = 0;
+const R_PLACES: u64 = 0x100;
+const R_OUT_PLACES: u64 = 0x200;
+const R_CIN: u64 = 0x300;
+const R_COUT: u64 = 0x308;
+const R_CERR: u64 = 0x310;
+const R_CLOG: u64 = 0x318;
+const R_BUFFERS: u64 = 0x320;
+const R_SYNCED: u64 = 0x328;
+const R_NEXT_BIT: u64 = 0x330;
+const R_INDEX: u64 = 0x338;
+const R_WORDS: u64 = 0x340;
+const R_LOCK: u64 = 0x348;
+const R_SIZE: u64 = 0x350;
+const BUFFER_ROOM: u64 = 0xC0;
+
+fn record<S: Sys>(s: &S, at: u64) -> u64 { let r = s.p(STREAMS); if r == 0 { 0 } else { peek(r + at) } }
+fn table<S: Sys>(s: &S, class: u64) -> u64 { record(s, R_TABLES + 8 * class) }
+
+/// A member's place.
+fn of<S: Sys>(s: &S, member: u64) -> u64 { if s.narrow() { member >> 8 } else { member & 0xFF } }
+fn p<S: Sys>(s: &S, this: u64, member: u64) -> Answer { s.rp(this + of(s, member)) }
+fn set<S: Sys>(s: &S, this: u64, member: u64, value: u64) -> Result<(), Fault> { s.wp(this + of(s, member), value) }
+fn n<S: Sys>(s: &S, this: u64, member: u64) -> Answer { s.r32(this + of(s, member)) }
+fn put_n<S: Sys>(s: &S, this: u64, member: u64, value: u64) -> Result<(), Fault> { s.w32(this + of(s, member), value & 0xFFFFFFFF) }
+fn int(v: u64) -> u64 { signed32(v & 0xFFFFFFFF) }
+/// A char given to an int, with its sign.
+fn char_of(v: u64) -> u64 { if v & 0x80 != 0 { 0xFFFFFF00 | (v & 0xFF) } else { v & 0xFF } }
+fn room<S: Sys>(s: &S, size: u64) -> Answer { crt::given(s, size) }
+
+/// Fills the DLL's tables and makes its four streams as it starts; any other module is left as it is.
+pub fn prepare<S: Sys>(s: &S, m: u64) {
+    if module::own(s, m, b"?x_statebuf@ios@@0PAJA") == 0 || s.p(STREAMS) != 0 { return; }
+    let r = crate::own::keep(R_SIZE);
+    let word = crt::word(s);
+    let small = s.narrow();
+    let pure = match module::loaded(s, crate::own::ascii(s, b"msvcrt.dll")) { Some(c) => module::own(s, c, b"_purecall"), None => 0 };
+    let mut k = 0usize;
+    while k < CLASSES {
+        let at = module::own(s, m, TABLES[k]);
+        poke(r + R_TABLES + 8 * k as u64, at);
+        crt::poke_word(s, at, module::own(s, m, if small { NARROW_DELETERS[k] } else { DELETERS[k] }));
+        if k < 4 {
+            let mut i = 1usize;
+            while i < VIRTUALS as usize {
+                let name = |j: usize| if small { NARROW_METHODS[j] } else { METHODS[j] };
+                let its = name(11 * k + i);
+                let its = if its.len() == 0 { name(i) } else { its };
+                crt::poke_word(s, at + word * i as u64, if its.len() == 0 { pure } else { module::own(s, m, its) });
+                i += 1;
+            }
+        }
+        if k > 4 {
+            let (at, other) = (module::own(s, m, PLACES[k]), if OUT_PLACES[k].len() == 0 { 0 } else { module::own(s, m, OUT_PLACES[k]) });
+            poke(r + R_PLACES + 8 * k as u64, at);
+            poke(r + R_OUT_PLACES + 8 * k as u64, other);
+            let (whole, second) = (ios_place(s, k as u64), out_place(s, k as u64));
+            poke32(at, 0); poke32(at + 4, whole);
+            if other != 0 { poke32(other, 0); poke32(other + 4, whole - second); }
+        }
+        k += 1;
+    }
+    // The classes of exceptions are msvcrt.dll's, whose functions are the names here.
+    if let Some(c) = module::loaded(s, crate::own::ascii(s, b"msvcrt.dll")) {
+        for name in [&b"??_7exception@@6B@"[..], &b"??_7logic_error@@6B@"[..]].iter() {
+            let (to, from) = (module::own(s, m, name), module::own(s, c, name));
+            let mut i = 0u64;
+            while i < 2 * word && to != 0 && from != 0 { poke32(to + i, peek32(from + i)); i += 4; }
+        }
+    }
+    let number = |name: &[u8], v: u64| poke32(module::own(s, m, name), v);
+    number(b"?adjustfield@ios@@2JB", 0xE); number(b"?basefield@ios@@2JB", 0x70); number(b"?floatfield@ios@@2JB", 0x1800);
+    number(b"?binary@filebuf@@2HB", 0x8000); number(b"?text@filebuf@@2HB", 0x4000); number(b"?openprot@filebuf@@2HB", 0o644);
+    number(b"?sh_none@filebuf@@2HB", 0x800); number(b"?sh_read@filebuf@@2HB", 0xA00); number(b"?sh_write@filebuf@@2HB", 0xC00);
+    number(b"?x_maxbit@ios@@0JA", 0x8000); number(b"?x_curindex@ios@@0HA", END); number(b"?fLockcInit@ios@@0HA", 4); number(b"?sunk_with_stdio@ios@@0HA", 0);
+    poke(r + R_NEXT_BIT, module::own(s, m, b"?x_maxbit@ios@@0JA"));
+    poke(r + R_INDEX, module::own(s, m, b"?x_curindex@ios@@0HA"));
+    poke(r + R_SYNCED, module::own(s, m, b"?sunk_with_stdio@ios@@0HA"));
+    poke(r + R_WORDS, module::own(s, m, b"?x_statebuf@ios@@0PAJA"));
+    poke(r + R_LOCK, module::own(s, m, b"?x_lockc@ios@@0U_CRT_CRITICAL_SECTION@@A"));
+    poke(r + R_CIN, module::own(s, m, b"?cin@@3Vistream_withassign@@A"));
+    poke(r + R_COUT, module::own(s, m, b"?cout@@3Vostream_withassign@@A"));
+    poke(r + R_CERR, module::own(s, m, b"?cerr@@3Vostream_withassign@@A"));
+    poke(r + R_CLOG, module::own(s, m, b"?clog@@3Vostream_withassign@@A"));
+    poke(r + R_BUFFERS, module::own(s, m, b"MastStreamBuffers"));
+    s.set_p(STREAMS, r);
+    let _ = predefine(s);
+}
+/// cin, cout, cerr and clog, on the descriptors 0, 1, 2 and 2.
+fn predefine<S: Sys>(s: &S) -> Answer {
+    sync::section_new(s, record(s, R_LOCK), 2000)?;
+    let cout = record(s, R_COUT);
+    let mut i = 0u64;
+    while i < 4 {
+        let (this, buffer) = (record(s, R_CIN + 8 * i), record(s, R_BUFFERS) + BUFFER_ROOM * i);
+        file_on(s, buffer, if i == 3 { 2 } else { i })?;
+        make(s, this, if i == 0 { C_ISTREAM_WITHASSIGN } else { C_OSTREAM_WITHASSIGN }, buffer, 1)?;
+        let ios = ios_of(s, this)?;
+        put_n(s, ios, DELETES, 1)?;
+        if i != 1 { set(s, ios, TIE, cout)?; }
+        if i == 2 { put_n(s, ios, FLAGS, UNITBUF)?; }
+        i += 1;
+    }
+    Ok(0)
+}
+/// What the DLL's destructors do as the process ends: what waits in the buffers of cout, cerr and clog is written. Buffers of the program's own
+/// classes aren't asked, whose code is over.
+pub fn finish<S: Sys>(s: &S) -> Result<(), Fault> {
+    if s.p(STREAMS) == 0 { return Ok(()); }
+    let mut i = 1u64;
+    while i < 4 {
+        let ios = ios_of(s, record(s, R_CIN + 8 * i))?;
+        let b = p(s, ios, BUFFER)?;
+        if b != 0 && n(s, ios, DELETES)? != 0 {
+            match class_of(s, b)? {
+                C_FILEBUF => { file_sync(s, b)?; }
+                C_STDIOBUF => { stdio_sync(s, b)?; let f = p(s, b, STREAM)?; crt_io::fflush(s, f)?; }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+// Calls of virtual functions.
+
+/// Which class of the DLL's an object is of, and no other: 99 for the program's own.
+fn class_of<S: Sys>(s: &S, this: u64) -> Answer {
+    let t = s.rp(this)?;
+    let mut k = C_FILEBUF;
+    while k <= C_STDIOBUF { if t == table(s, k) { return Ok(k); } k += 1; }
+    Ok(99)
+}
+/// Calls a function of the program's as a member of this object.
+fn member<S: Sys>(s: &S, this: u64, f: u64, args: &[u64]) -> Answer {
+    if s.narrow() { s.set_t(RCX, this); return s.call(f, args); }
+    match args.len() { 0 => s.call(f, &[this]), 1 => s.call(f, &[this, args[0]]), 2 => s.call(f, &[this, args[0], args[1]]), _ => s.call(f, &[this, args[0], args[1], args[2]]) }
+}
+fn call<S: Sys>(s: &S, this: u64, which: u64, args: &[u64]) -> Answer { let f = s.rp(s.rp(this)? + which * crt::word(s))?; member(s, this, f, args) }
+fn call_int<S: Sys>(s: &S, this: u64, which: u64, args: &[u64]) -> Answer { Ok(call(s, this, which, args)? & 0xFFFFFFFF) }
+
+fn v_underflow<S: Sys>(s: &S, b: u64) -> Answer {
+    match class_of(s, b)? { C_FILEBUF => file_underflow(s, b), C_STRSTREAMBUF => text_underflow(s, b), C_STDIOBUF => stdio_underflow(s, b), _ => call_int(s, b, V_UNDERFLOW, &[]) }
+}
+fn v_overflow<S: Sys>(s: &S, b: u64, c: u64) -> Answer {
+    match class_of(s, b)? { C_FILEBUF => file_overflow(s, b, c), C_STRSTREAMBUF => text_overflow(s, b, c), C_STDIOBUF => stdio_overflow(s, b, c), _ => call_int(s, b, V_OVERFLOW, &[c]) }
+}
+fn v_sync<S: Sys>(s: &S, b: u64) -> Answer {
+    match class_of(s, b)? { C_FILEBUF => file_sync(s, b), C_STRSTREAMBUF => Ok(0), C_STDIOBUF => stdio_sync(s, b), _ => call_int(s, b, V_SYNC, &[]) }
+}
+fn v_seekoff<S: Sys>(s: &S, b: u64, by: u64, from: u64, mode: u64) -> Answer {
+    match class_of(s, b)? { C_FILEBUF => file_seekoff(s, b, by, from, mode), C_STRSTREAMBUF => text_seekoff(s, b, by, from, mode), C_STDIOBUF => stdio_seekoff(s, b, by, from, mode), _ => call_int(s, b, V_SEEKOFF, &[by, from, mode]) }
+}
+fn v_seekpos<S: Sys>(s: &S, b: u64, at: u64, mode: u64) -> Answer { if class_of(s, b)? == 99 { call_int(s, b, V_SEEKPOS, &[at, mode]) } else { buf_seekpos(s, b, at, mode) } }
+fn v_xsputn<S: Sys>(s: &S, b: u64, from: u64, count: u64) -> Answer { if class_of(s, b)? == 99 { call_int(s, b, V_XSPUTN, &[from, count]) } else { buf_xsputn(s, b, from, count) } }
+fn v_xsgetn<S: Sys>(s: &S, b: u64, to: u64, count: u64) -> Answer { if class_of(s, b)? == 99 { call_int(s, b, V_XSGETN, &[to, count]) } else { buf_xsgetn(s, b, to, count) } }
+fn v_pbackfail<S: Sys>(s: &S, b: u64, c: u64) -> Answer {
+    match class_of(s, b)? { C_FILEBUF | C_STRSTREAMBUF => buf_pbackfail(s, b, c), C_STDIOBUF => stdio_pbackfail(s, b, c), _ => call_int(s, b, V_PBACKFAIL, &[int(c)]) }
+}
+fn v_doallocate<S: Sys>(s: &S, b: u64) -> Answer {
+    match class_of(s, b)? { C_FILEBUF | C_STDIOBUF => buf_doallocate(s, b), C_STRSTREAMBUF => text_doallocate(s, b), _ => call_int(s, b, V_DOALLOCATE, &[]) }
+}
+
+// streambuf.
+
+fn begin<S: Sys>(s: &S, this: u64, class: u64) -> Result<(), Fault> {
+    s.wp(this, table(s, class))?;
+    for member in [OWNS, BARE] { put_n(s, this, member, 0)?; }
+    put_n(s, this, LAST, EOF)?;
+    for member in [BASE, EBUF, PBASE, PPTR, EPPTR, EBACK, GPTR, EGPTR] { set(s, this, member, 0)?; }
+    put_n(s, this, LOCKING, EOF)?;
+    sync::section_new(s, this + of(s, SECTION), 2000)
+}
+pub fn buf_new<S: Sys>(s: &S, this: u64) -> Answer { begin(s, this, C_STREAMBUF)?; Ok(this) }
+pub fn buf_with<S: Sys>(s: &S, this: u64, at: u64, size: u64) -> Answer { begin(s, this, C_STREAMBUF)?; buf_setbuf(s, this, at, size)?; Ok(this) }
+const MEMBERS: [u64; 8] = [BASE, EBUF, PBASE, PPTR, EPPTR, EBACK, GPTR, EGPTR];
+fn same<S: Sys>(s: &S, this: u64, other: u64) -> Result<(), Fault> {
+    for member in [OWNS, BARE, LAST] { put_n(s, this, member, n(s, other, member)?)?; }
+    for member in MEMBERS { set(s, this, member, p(s, other, member)?)?; }
+    Ok(())
+}
+pub fn buf_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { begin(s, this, C_STREAMBUF)?; same(s, this, other)?; Ok(this) }
+pub fn buf_assign<S: Sys>(s: &S, this: u64, other: u64) -> Answer { same(s, this, other)?; Ok(this) }
+pub fn buf_end<S: Sys>(s: &S, this: u64) -> Answer {
+    s.wp(this, table(s, C_STREAMBUF))?;
+    sync::section_end(s, this + of(s, SECTION))?;
+    if n(s, this, OWNS)? != 0 { let at = p(s, this, BASE)?; crt::taken(s, at)?; }
+    Ok(0)
+}
+/// The deleting destructors: with bit 2 of an array, whose count is before it, and with bit 1 the memory is given back.
+fn delete<S: Sys>(s: &S, this: u64, flags: u64, class: u64, size: u64) -> Answer {
+    let size = of(s, size);
+    let one = |at: u64| match class { C_FILEBUF => file_end(s, at), C_STRSTREAMBUF => text_end(s, at), C_STDIOBUF => stdio_end(s, at), _ => buf_end(s, at) };
+    let mut start = this;
+    if flags & 2 != 0 {
+        start = this - crt::word(s);
+        let mut i = s.r32(start)?;
+        while i > 0 { i -= 1; one(this + size * i)?; }
+    } else { one(this)?; }
+    // The buffers of cin, cout, cerr and clog are in the DLL's own data.
+    if flags & 1 != 0 && start.wrapping_sub(record(s, R_BUFFERS)) >= 4 * BUFFER_ROOM { crt::taken(s, start)?; }
+    Ok(start)
+}
+pub fn buf_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer { delete(s, this, flags, C_STREAMBUF, 0x4C88) }
+
+pub fn buf_base<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, BASE) }
+pub fn buf_ebuf<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, EBUF) }
+pub fn buf_pbase<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, PBASE) }
+pub fn buf_pptr<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, PPTR) }
+pub fn buf_epptr<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, EPPTR) }
+pub fn buf_eback<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, EBACK) }
+pub fn buf_gptr<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, GPTR) }
+pub fn buf_egptr<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, EGPTR) }
+pub fn buf_blen<S: Sys>(s: &S, this: u64) -> Answer { let (at, end) = (p(s, this, BASE)?, p(s, this, EBUF)?); Ok(if end > at { end - at } else { 0 }) }
+fn waits<S: Sys>(s: &S, this: u64) -> Answer { let (a, b) = (p(s, this, PPTR)?, p(s, this, PBASE)?); Ok(if a > b { a - b } else { 0 }) }
+fn unread<S: Sys>(s: &S, this: u64) -> Answer { let (a, b) = (p(s, this, EGPTR)?, p(s, this, GPTR)?); Ok(if a > b { a - b } else { 0 }) }
+pub fn buf_in_avail<S: Sys>(s: &S, this: u64) -> Answer { unread(s, this) }
+pub fn buf_out_waiting<S: Sys>(s: &S, this: u64) -> Answer { waits(s, this) }
+pub fn buf_unbuffered<S: Sys>(s: &S, this: u64) -> Answer { n(s, this, BARE) }
+pub fn buf_set_unbuffered<S: Sys>(s: &S, this: u64, on: u64) -> Answer { put_n(s, this, BARE, on)?; Ok(0) }
+pub fn buf_setp<S: Sys>(s: &S, this: u64, at: u64, end: u64) -> Answer { set(s, this, PBASE, at)?; set(s, this, PPTR, at)?; set(s, this, EPPTR, end)?; Ok(0) }
+pub fn buf_setg<S: Sys>(s: &S, this: u64, back: u64, at: u64, end: u64) -> Answer { set(s, this, EBACK, back)?; set(s, this, GPTR, at)?; set(s, this, EGPTR, end)?; Ok(0) }
+pub fn buf_pbump<S: Sys>(s: &S, this: u64, by: u64) -> Answer { let at = p(s, this, PPTR)?; set(s, this, PPTR, at.wrapping_add(int(by)))?; Ok(0) }
+pub fn buf_gbump<S: Sys>(s: &S, this: u64, by: u64) -> Answer { let at = p(s, this, GPTR)?; set(s, this, GPTR, at.wrapping_add(int(by)))?; Ok(0) }
+pub fn buf_setb<S: Sys>(s: &S, this: u64, at: u64, end: u64, owned: u64) -> Answer {
+    let old = p(s, this, BASE)?;
+    if n(s, this, OWNS)? != 0 && old != 0 { crt::taken(s, old)?; }
+    set(s, this, BASE, at)?;
+    set(s, this, EBUF, end)?;
+    put_n(s, this, OWNS, owned)?;
+    Ok(0)
+}
+pub fn buf_setbuf<S: Sys>(s: &S, this: u64, at: u64, size: u64) -> Answer {
+    if p(s, this, BASE)? != 0 { return Ok(0); }
+    let size = int(size);
+    if at == 0 || size == 0 || negative(size) { put_n(s, this, BARE, 1)?; } else { buf_setb(s, this, at, at + size, 0)?; }
+    Ok(this)
+}
+pub fn buf_allocate<S: Sys>(s: &S, this: u64) -> Answer {
+    if n(s, this, BARE)? != 0 || p(s, this, BASE)? != 0 { return Ok(0); }
+    Ok(if v_doallocate(s, this)? == EOF { EOF } else { 1 })
+}
+pub fn buf_doallocate<S: Sys>(s: &S, this: u64) -> Answer {
+    let at = room(s, 512)?;
+    if at == 0 { return Ok(EOF); }
+    buf_setb(s, this, at, at + 512, 1)?;
+    Ok(1)
+}
+pub fn buf_lockptr<S: Sys>(s: &S, this: u64) -> Answer { Ok(this + of(s, SECTION)) }
+pub fn buf_lock<S: Sys>(s: &S, this: u64) -> Answer { if negative(int(n(s, this, LOCKING)?)) { sync::section_enter(s, this + of(s, SECTION), false)?; } Ok(0) }
+pub fn buf_unlock<S: Sys>(s: &S, this: u64) -> Answer { if negative(int(n(s, this, LOCKING)?)) { sync::section_leave(s, this + of(s, SECTION))?; } Ok(0) }
+fn uses<S: Sys>(s: &S, this: u64, member: u64, more: bool) -> Answer {
+    let v = int(n(s, this, member)?);
+    if more { put_n(s, this, member, v.wrapping_sub(1))?; } else if v == 0 || negative(v) { put_n(s, this, member, v.wrapping_add(1))?; }
+    Ok(0)
+}
+pub fn buf_setlock<S: Sys>(s: &S, this: u64) -> Answer { uses(s, this, LOCKING, true) }
+pub fn buf_clrlock<S: Sys>(s: &S, this: u64) -> Answer { uses(s, this, LOCKING, false) }
+
+/// The next character, which stays. The virtual function is asked even if there is one in the buffer.
+pub fn buf_sgetc<S: Sys>(s: &S, this: u64) -> Answer {
+    if n(s, this, BARE)? == 0 { return v_underflow(s, this); }
+    if n(s, this, LAST)? == EOF { let c = v_underflow(s, this)?; put_n(s, this, LAST, c)?; }
+    n(s, this, LAST)
+}
+fn here<S: Sys>(s: &S, this: u64) -> Answer { let at = p(s, this, GPTR)?; if at < p(s, this, EGPTR)? { s.r8(at) } else { v_underflow(s, this) } }
+fn step<S: Sys>(s: &S, this: u64) -> Result<(), Fault> { let at = p(s, this, GPTR)?; set(s, this, GPTR, at + 1) }
+pub fn buf_sbumpc<S: Sys>(s: &S, this: u64) -> Answer {
+    if n(s, this, BARE)? != 0 {
+        let c = n(s, this, LAST)?;
+        if c == EOF { return v_underflow(s, this); }
+        put_n(s, this, LAST, EOF)?;
+        return Ok(c);
+    }
+    let c = here(s, this)?;
+    step(s, this)?;
+    Ok(c)
+}
+pub fn buf_snextc<S: Sys>(s: &S, this: u64) -> Answer {
+    if n(s, this, BARE)? != 0 {
+        if n(s, this, LAST)? == EOF { v_underflow(s, this)?; }
+        let c = v_underflow(s, this)?;
+        put_n(s, this, LAST, c)?;
+        return Ok(c);
+    }
+    if unread(s, this)? == 0 { v_underflow(s, this)?; }
+    step(s, this)?;
+    here(s, this)
+}
+pub fn buf_stossc<S: Sys>(s: &S, this: u64) -> Answer {
+    if n(s, this, BARE)? != 0 { if n(s, this, LAST)? == EOF { v_underflow(s, this)?; } else { put_n(s, this, LAST, EOF)?; } return Ok(0); }
+    if unread(s, this)? == 0 && v_underflow(s, this)? == EOF { return Ok(0); }
+    step(s, this)?;
+    Ok(0)
+}
+pub fn buf_sputbackc<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    let at = p(s, this, GPTR)?;
+    if at > p(s, this, EBACK)? { s.w8(at - 1, c & 0xFF)?; set(s, this, GPTR, at - 1)?; return Ok(char_of(c)); }
+    v_pbackfail(s, this, char_of(c))
+}
+pub fn buf_sputc<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    let at = p(s, this, PPTR)?;
+    if at < p(s, this, EPPTR)? { s.w8(at, c & 0xFF)?; set(s, this, PPTR, at + 1)?; return Ok(c & 0xFF); }
+    v_overflow(s, this, c & 0xFF)
+}
+pub fn buf_sputn<S: Sys>(s: &S, this: u64, from: u64, count: u64) -> Answer { v_xsputn(s, this, from, count) }
+pub fn buf_sgetn<S: Sys>(s: &S, this: u64, to: u64, count: u64) -> Answer { v_xsgetn(s, this, to, count) }
+pub fn buf_xsputn<S: Sys>(s: &S, this: u64, from: u64, count: u64) -> Answer {
+    let count = int(count);
+    if negative(count) { return Ok(0); }
+    let mut i = 0u64;
+    while i < count {
+        let (at, end) = (p(s, this, PPTR)?, p(s, this, EPPTR)?);
+        if at < end {
+            let k = least(count - i, end - at);
+            let b = s.span(from + i, k, READ)?;
+            s.give(at, b, k)?;
+            set(s, this, PPTR, at + k)?;
+            i += k;
+        } else {
+            let c = s.r8(from + i)?;
+            if v_overflow(s, this, c)? == EOF { break; }
+            i += 1;
+        }
+    }
+    Ok(i)
+}
+pub fn buf_xsgetn<S: Sys>(s: &S, this: u64, to: u64, count: u64) -> Answer {
+    let count = int(count);
+    if negative(count) { return Ok(0); }
+    let mut i = 0u64;
+    if n(s, this, BARE)? != 0 {
+        if n(s, this, LAST)? == EOF && count != 0 { let c = v_underflow(s, this)?; put_n(s, this, LAST, c)?; }
+        while i < count {
+            let c = n(s, this, LAST)?;
+            if c == EOF { break; }
+            s.w8(to + i, c & 0xFF)?;
+            i += 1;
+            let c = v_underflow(s, this)?;
+            put_n(s, this, LAST, c)?;
+        }
+        return Ok(i);
+    }
+    while i < count {
+        // Asked each time, also while there are characters.
+        if v_underflow(s, this)? == EOF { break; }
+        let k = least(unread(s, this)?, count - i);
+        if k == 0 { break; }
+        let at = p(s, this, GPTR)?;
+        let b = s.span(at, k, READ)?;
+        s.give(to + i, b, k)?;
+        set(s, this, GPTR, at + k)?;
+        i += k;
+    }
+    Ok(i)
+}
+pub fn buf_sync<S: Sys>(s: &S, this: u64) -> Answer { Ok(if waits(s, this)? != 0 || unread(s, this)? != 0 { EOF } else { 0 }) }
+pub fn buf_seekoff<S: Sys>(_s: &S, _this: u64, _by: u64, _from: u64, _mode: u64) -> Answer { Ok(EOF) }
+pub fn buf_seekpos<S: Sys>(s: &S, this: u64, at: u64, mode: u64) -> Answer { v_seekoff(s, this, at, BEG, mode) }
+/// Puts back a character that isn't in the buffer any more: goes back by one where the characters are from, and has it before the others.
+pub fn buf_pbackfail<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    let at = p(s, this, GPTR)?;
+    if at > p(s, this, EBACK)? { s.w8(at - 1, c & 0xFF)?; set(s, this, GPTR, at - 1)?; return Ok(c & 0xFFFFFFFF); }
+    if v_seekoff(s, this, END, CUR, IN)? == EOF { return Ok(EOF); }
+    let (at, k) = (p(s, this, GPTR)?, unread(s, this)?);
+    if n(s, this, BARE)? == 0 && k != 0 { crt_text::memmove(s, at + 1, at, k - 1)?; s.w8(at, c & 0xFF)?; }
+    Ok(c & 0xFFFFFFFF)
+}
+/// Prints what is in the buffer, for its programmer.
+pub fn buf_dbp<S: Sys>(s: &S, this: u64) -> Answer {
+    let mut b = Buffer::new(s);
+    let hex = |b: &mut Buffer<S>, v: u64| { let mut i = 2 * crt::word(s); while i > 0 { i -= 1; let d = (v >> (4 * i) as u32) & 15; b.byte(if d < 10 { 48 + d } else { 55 + d }); } };
+    b.text(b"\nSTREAMBUF DEBUG INFO: this="); hex(&mut b, this);
+    b.text(b", _fAlloc="); b.number(n(s, this, OWNS)?, false);
+    b.text(b"\n  base()="); hex(&mut b, p(s, this, BASE)?);
+    b.text(b", ebuf()="); hex(&mut b, p(s, this, EBUF)?);
+    b.text(b",  blen()="); b.number(buf_blen(s, this)?, false);
+    b.text(b"\n pbase()="); hex(&mut b, p(s, this, PBASE)?);
+    b.text(b", pptr()="); hex(&mut b, p(s, this, PPTR)?);
+    b.text(b", epptr()="); hex(&mut b, p(s, this, EPPTR)?);
+    b.text(b"\n eback()="); hex(&mut b, p(s, this, EBACK)?);
+    b.text(b", gptr()="); hex(&mut b, p(s, this, GPTR)?);
+    b.text(b", egptr()="); hex(&mut b, p(s, this, EGPTR)?);
+    b.text(b"\n");
+    let out = standard(s, 1);
+    if out == 0 { return Ok(0); }
+    let mut i = 0u64;
+    while i < b.size { crt_io::fputc(s, peek8(b.at + i), out)?; i += 1; }
+    Ok(0)
+}
+/// msvcrt.dll's stdin, stdout or stderr.
+fn standard<S: Sys>(s: &S, which: u64) -> u64 {
+    match module::loaded(s, crate::own::ascii(s, b"msvcrt.dll")) { Some(m) => { let at = module::own(s, m, b"_iob"); if at == 0 { 0 } else { at + which * if s.narrow() { 0x20 } else { 0x30 } } } None => 0 }
+}
+
+// filebuf: a file's descriptor of the C runtime, with one buffer for reading and writing in turn.
+
+fn file_begin<S: Sys>(s: &S, this: u64, fd: u64) -> Result<(), Fault> { s.wp(this, table(s, C_FILEBUF))?; put_n(s, this, FD, fd)?; put_n(s, this, OPENED, 0) }
+/// One on a descriptor that is open already.
+fn file_on<S: Sys>(s: &S, this: u64, fd: u64) -> Answer { begin(s, this, C_FILEBUF)?; file_begin(s, this, fd)?; Ok(this) }
+pub fn file_new<S: Sys>(s: &S, this: u64) -> Answer { file_on(s, this, EOF) }
+pub fn file_of<S: Sys>(s: &S, this: u64, fd: u64) -> Answer { file_on(s, this, fd) }
+pub fn file_with<S: Sys>(s: &S, this: u64, fd: u64, at: u64, size: u64) -> Answer { begin(s, this, C_FILEBUF)?; buf_setbuf(s, this, at, size)?; file_begin(s, this, fd)?; Ok(this) }
+pub fn file_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { begin(s, this, C_FILEBUF)?; put_n(s, this, FD, n(s, other, FD)?)?; put_n(s, this, OPENED, n(s, other, OPENED)?)?; Ok(this) }
+pub fn file_assign<S: Sys>(s: &S, this: u64, other: u64) -> Answer { same(s, this, other)?; put_n(s, this, FD, n(s, other, FD)?)?; put_n(s, this, OPENED, n(s, other, OPENED)?)?; Ok(this) }
+pub fn file_end<S: Sys>(s: &S, this: u64) -> Answer {
+    s.wp(this, table(s, C_FILEBUF))?;
+    buf_lock(s, this)?;
+    if n(s, this, OPENED)? != 0 { file_close(s, this)?; } else { file_sync(s, this)?; }
+    buf_unlock(s, this)?;
+    buf_end(s, this)
+}
+pub fn file_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer { delete(s, this, flags, C_FILEBUF, 0x5490) }
+pub fn file_fd<S: Sys>(s: &S, this: u64) -> Answer { n(s, this, FD) }
+pub fn file_is_open<S: Sys>(s: &S, this: u64) -> Answer { Ok(if n(s, this, FD)? == EOF { 0 } else { 1 }) }
+pub fn file_attach<S: Sys>(s: &S, this: u64, fd: u64) -> Answer {
+    if n(s, this, FD)? != EOF { return Ok(0); }
+    buf_lock(s, this)?;
+    put_n(s, this, FD, fd)?;
+    buf_allocate(s, this)?;
+    buf_unlock(s, this)?;
+    Ok(this)
+}
+/// Opens a file. What the modes make of it is on the page of ofstream's constructor.
+pub fn file_open<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64) -> Answer {
+    if n(s, this, FD)? != EOF { return Ok(0); }
+    let mut mode = mode;
+    if mode & (OUT | APP | TRUNC) != 0 { mode |= OUT; }
+    let mut flags = if mode & BINARY != 0 { 0x8000u64 } else { 0x4000 };
+    match mode & (IN | OUT) { 0 => return Ok(0), 1 => {} 2 => flags |= 1, _ => flags |= 2 }
+    if mode & TRUNC != 0 || (mode & OUT != 0 && mode & (IN | ATE | APP | NOREPLACE) == 0) { flags |= 0x200; }
+    if mode & APP != 0 { flags |= 8; }
+    if mode & NOCREATE == 0 { flags |= 0x100; if mode & NOREPLACE != 0 { flags |= 0x400; } }
+    let share = match sharing & 0xE00 { 0x800 => 0x10u64, 0xA00 => 0x20, 0xC00 => 0x30, _ => 0x40 };
+    let fd = crt_io::_sopen(s, name, flags, share, 0x180)? & 0xFFFFFFFF;
+    if fd == EOF { return Ok(0); }
+    buf_lock(s, this)?;
+    put_n(s, this, FD, fd)?;
+    put_n(s, this, OPENED, 1)?;
+    let mut done = buf_allocate(s, this)? != EOF;
+    if done && mode & ATE != 0 && v_seekoff(s, this, 0, LAST_ONE, 0)? == EOF { done = false; }
+    if !done { crt_io::_close(s, fd)?; put_n(s, this, FD, EOF)?; put_n(s, this, OPENED, 0)?; }
+    buf_unlock(s, this)?;
+    Ok(if done { this } else { 0 })
+}
+pub fn file_close<S: Sys>(s: &S, this: u64) -> Answer {
+    let fd = n(s, this, FD)?;
+    if fd == EOF { return Ok(0); }
+    buf_lock(s, this)?;
+    let written = v_sync(s, this)? != EOF;
+    let closed = crt_io::_close(s, fd)? & 0xFFFFFFFF != EOF;
+    if closed { put_n(s, this, FD, EOF)?; put_n(s, this, OPENED, 0)?; }
+    buf_unlock(s, this)?;
+    Ok(if written && closed { this } else { 0 })
+}
+pub fn file_setmode<S: Sys>(s: &S, this: u64, mode: u64) -> Answer {
+    let (mode, fd) = (mode & 0xFFFFFFFF, n(s, this, FD)?);
+    if mode != 0x4000 && mode != 0x8000 { return Ok(EOF); }
+    buf_lock(s, this)?;
+    let old = if fd == EOF || v_sync(s, this)? == EOF { EOF } else { crt_io::_setmode(s, fd, mode)? & 0xFFFFFFFF };
+    buf_unlock(s, this)?;
+    Ok(old)
+}
+pub fn file_setbuf<S: Sys>(s: &S, this: u64, at: u64, size: u64) -> Answer {
+    if n(s, this, FD)? != EOF && p(s, this, BASE)? != 0 { return Ok(0); }
+    let size = int(size);
+    if at == 0 || size == 0 || negative(size) { put_n(s, this, BARE, 1)?; } else { buf_setb(s, this, at, at + size, 0)?; }
+    Ok(this)
+}
+/// Writes what waits; false if that failed.
+fn file_flush<S: Sys>(s: &S, this: u64, fd: u64) -> Result<bool, Fault> {
+    let k = waits(s, this)?;
+    if k == 0 { return Ok(true); }
+    let from = p(s, this, PBASE)?;
+    Ok(crt_io::_write(s, fd, from, k)? & 0xFFFFFFFF == k)
+}
+/// Goes back in the file to the first character that wasn't read from the buffer, and forgets the rest.
+fn file_give_back<S: Sys>(s: &S, this: u64, fd: u64) -> Result<bool, Fault> {
+    let mut k = unread(s, this)?;
+    if k != 0 {
+        if crt_io::in_text(s, fd) {
+            // Each end of a line has two characters there.
+            let b = s.span(p(s, this, GPTR)?, k, READ)?;
+            let (mut i, all) = (0u64, k);
+            while i < all { if peek8(b + i) == 10 { k += 1; } i += 1; }
+        }
+        if crt_io::_lseek(s, fd, minus(k), CUR)? & 0xFFFFFFFF == EOF { return Ok(false); }
+    }
+    buf_setg(s, this, 0, 0, 0)?;
+    Ok(true)
+}
+pub fn file_sync<S: Sys>(s: &S, this: u64) -> Answer {
+    let fd = n(s, this, FD)?;
+    if fd == EOF { return Ok(EOF); }
+    if n(s, this, BARE)? != 0 { return Ok(0); }
+    if !file_flush(s, this, fd)? { return Ok(EOF); }
+    buf_setp(s, this, 0, 0)?;
+    Ok(if file_give_back(s, this, fd)? { 0 } else { EOF })
+}
+pub fn file_overflow<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    let fd = n(s, this, FD)?;
+    if fd == EOF || buf_allocate(s, this)? == EOF { return Ok(EOF); }
+    let c = c & 0xFFFFFFFF;
+    if n(s, this, BARE)? == 0 {
+        if unread(s, this)? != 0 && !file_give_back(s, this, fd)? { return Ok(EOF); }
+        buf_setg(s, this, 0, 0, 0)?;
+        if !file_flush(s, this, fd)? { return Ok(EOF); }
+        let (at, end) = (p(s, this, BASE)?, p(s, this, EBUF)?);
+        buf_setp(s, this, at, end)?;
+        if c == EOF { return Ok(1); }
+        if at < end { s.w8(at, c & 0xFF)?; set(s, this, PPTR, at + 1)?; return Ok(1); }
+    }
+    if c == EOF { return Ok(1); }
+    let b = room(s, 1)?;
+    if b == 0 { return Ok(EOF); }
+    s.w8(b, c & 0xFF)?;
+    let done = crt_io::_write(s, fd, b, 1)? & 0xFFFFFFFF;
+    crt::taken(s, b)?;
+    Ok(if done == 1 { 1 } else { EOF })
+}
+pub fn file_underflow<S: Sys>(s: &S, this: u64) -> Answer {
+    let at = p(s, this, GPTR)?;
+    if at < p(s, this, EGPTR)? { return s.r8(at); }
+    let fd = n(s, this, FD)?;
+    if fd == EOF || buf_allocate(s, this)? == EOF { return Ok(EOF); }
+    if n(s, this, BARE)? != 0 {
+        let b = room(s, 1)?;
+        if b == 0 { return Ok(EOF); }
+        let c = if int(crt_io::_read(s, fd, b, 1)?) == 1 { s.r8(b)? } else { EOF };
+        crt::taken(s, b)?;
+        return Ok(c);
+    }
+    if !file_flush(s, this, fd)? { return Ok(EOF); }
+    buf_setp(s, this, 0, 0)?;
+    let (at, end) = (p(s, this, BASE)?, p(s, this, EBUF)?);
+    let k = int(crt_io::_read(s, fd, at, end - at)?);
+    if k == 0 || negative(k) { buf_setg(s, this, 0, 0, 0)?; return Ok(EOF); }
+    buf_setg(s, this, at, at, at + k)?;
+    s.r8(at)
+}
+pub fn file_seekoff<S: Sys>(s: &S, this: u64, by: u64, from: u64, _mode: u64) -> Answer {
+    let fd = n(s, this, FD)?;
+    if fd == EOF || v_sync(s, this)? == EOF { return Ok(EOF); }
+    Ok(crt_io::_lseek(s, fd, int(by), from & 0xFFFFFFFF)? & 0xFFFFFFFF)
+}
+
+// strstreambuf: characters in memory, which grows unless it is the program's or frozen.
+
+fn text_begin<S: Sys>(s: &S, this: u64, dynamic: u64, step: u64) -> Result<(), Fault> {
+    begin(s, this, C_STRSTREAMBUF)?;
+    put_n(s, this, DYNAMIC, dynamic)?;
+    put_n(s, this, STEP, step)?;
+    put_n(s, this, KEPT, 1 - dynamic)?;
+    set(s, this, GIVES, 0)?;
+    set(s, this, TAKES, 0)
+}
+pub fn text_new<S: Sys>(s: &S, this: u64) -> Answer { text_begin(s, this, 1, 1)?; Ok(this) }
+pub fn text_sized<S: Sys>(s: &S, this: u64, size: u64) -> Answer { let k = int(size); text_begin(s, this, 1, if k == 0 || negative(k) { 1 } else { k })?; Ok(this) }
+pub fn text_given<S: Sys>(s: &S, this: u64, gives: u64, takes: u64) -> Answer { text_begin(s, this, 1, 1)?; set(s, this, GIVES, gives)?; set(s, this, TAKES, takes)?; Ok(this) }
+/// In the program's memory: `size` characters, to the 0 if that is 0, or without an end if it is negative. What is written goes to `start`.
+pub fn text_in<S: Sys>(s: &S, this: u64, at: u64, size: u64, start: u64) -> Answer {
+    text_begin(s, this, 0, 1)?;
+    let k = int(size);
+    let end = if negative(k) { if s.narrow() { 0xFFFFFFFF } else { at + 0x7FFFFFFF } } else if k == 0 { at + s.length(at, 1)? } else { at + k };
+    buf_setb(s, this, at, end, 0)?;
+    if start != 0 { buf_setp(s, this, start, end)?; buf_setg(s, this, at, at, start)?; } else { buf_setg(s, this, at, at, end)?; }
+    Ok(this)
+}
+pub fn text_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { begin(s, this, C_STRSTREAMBUF)?; text_same(s, this, other)?; Ok(this) }
+fn text_same<S: Sys>(s: &S, this: u64, other: u64) -> Result<(), Fault> {
+    for member in [DYNAMIC, STEP, KEPT] { put_n(s, this, member, n(s, other, member)?)?; }
+    for member in [GIVES, TAKES] { set(s, this, member, p(s, other, member)?)?; }
+    Ok(())
+}
+pub fn text_assign<S: Sys>(s: &S, this: u64, other: u64) -> Answer { same(s, this, other)?; text_same(s, this, other)?; Ok(this) }
+fn text_drop<S: Sys>(s: &S, this: u64, at: u64) -> Result<(), Fault> { let f = p(s, this, TAKES)?; if f != 0 { s.call(f, &[at])?; } else { crt::taken(s, at)?; } Ok(()) }
+pub fn text_end<S: Sys>(s: &S, this: u64) -> Answer {
+    s.wp(this, table(s, C_STRSTREAMBUF))?;
+    let at = p(s, this, BASE)?;
+    if n(s, this, DYNAMIC)? != 0 && at != 0 { text_drop(s, this, at)?; }
+    buf_end(s, this)
+}
+pub fn text_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer { delete(s, this, flags, C_STRSTREAMBUF, 0x64A8) }
+pub fn text_freeze<S: Sys>(s: &S, this: u64, on: u64) -> Answer { if n(s, this, KEPT)? == 0 { put_n(s, this, DYNAMIC, if on & 0xFFFFFFFF == 0 { 1 } else { 0 })?; } Ok(0) }
+pub fn text_str<S: Sys>(s: &S, this: u64) -> Answer { text_freeze(s, this, 1)?; p(s, this, BASE) }
+pub fn text_setbuf<S: Sys>(s: &S, this: u64, _at: u64, size: u64) -> Answer { if size & 0xFFFFFFFF != 0 { put_n(s, this, STEP, size)?; } Ok(this) }
+pub fn text_sync<S: Sys>(_s: &S, _this: u64) -> Answer { Ok(0) }
+/// More memory, by the step.
+pub fn text_doallocate<S: Sys>(s: &S, this: u64) -> Answer {
+    let old = p(s, this, BASE)?;
+    let size = p(s, this, EBUF)? - old;
+    let step = int(n(s, this, STEP)?);
+    let more = size + if negative(step) || step == 0 { 1 } else { step };
+    let f = p(s, this, GIVES)?;
+    let at = if f != 0 { s.call(f, &[more])? } else { room(s, more)? };
+    let at = if s.narrow() { at & 0xFFFFFFFF } else { at };
+    if at == 0 { return Ok(EOF); }
+    if old != 0 {
+        crt_text::memmove(s, at, old, size)?;
+        for member in [PBASE, PPTR, EPPTR, EBACK, GPTR, EGPTR] {
+            let (v, whole) = (p(s, this, member)?, p(s, this, if member == EBACK || member == GPTR || member == EGPTR { EBACK } else { PBASE })?);
+            // An area that isn't there stays so.
+            if whole != 0 && member != PBASE && member != EBACK { set(s, this, member, v.wrapping_sub(old).wrapping_add(at))?; }
+        }
+        for member in [PBASE, EBACK] { let v = p(s, this, member)?; if v != 0 { set(s, this, member, v - old + at)?; } }
+        text_drop(s, this, old)?;
+    }
+    buf_setb(s, this, at, at + more, 0)?;
+    Ok(1)
+}
+/// Room for one more character to write; false if there can't be any.
+fn text_room<S: Sys>(s: &S, this: u64) -> Result<bool, Fault> {
+    if n(s, this, DYNAMIC)? == 0 || v_doallocate(s, this)? == EOF { return Ok(false); }
+    let (at, end) = (p(s, this, BASE)?, p(s, this, EBUF)?);
+    if p(s, this, PBASE)? == 0 {
+        // After what there is to read, if anything.
+        let start = most(at, p(s, this, EGPTR)?);
+        buf_setp(s, this, start, end)?;
+    } else { set(s, this, EPPTR, end)?; }
+    Ok(true)
+}
+pub fn text_overflow<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    if p(s, this, PPTR)? >= p(s, this, EPPTR)? && !text_room(s, this)? { return Ok(EOF); }
+    if c & 0xFFFFFFFF == EOF { return Ok(1); }
+    let at = p(s, this, PPTR)?;
+    s.w8(at, c & 0xFF)?;
+    set(s, this, PPTR, at + 1)?;
+    Ok(1)
+}
+/// What was written can be read.
+pub fn text_underflow<S: Sys>(s: &S, this: u64) -> Answer {
+    let at = p(s, this, GPTR)?;
+    if at < p(s, this, EGPTR)? { return s.r8(at); }
+    let written = p(s, this, PPTR)?;
+    if p(s, this, EGPTR)? < written {
+        let (base, by) = (p(s, this, BASE)?, at - p(s, this, EBACK)?);
+        buf_setg(s, this, base, base + by, written)?;
+    }
+    let at = p(s, this, GPTR)?;
+    if at < p(s, this, EGPTR)? { s.r8(at) } else { Ok(EOF) }
+}
+pub fn text_seekoff<S: Sys>(s: &S, this: u64, by: u64, from: u64, mode: u64) -> Answer {
+    let (by, from) = (int(by), from & 0xFFFFFFFF);
+    let mut to = END;
+    if mode & IN != 0 {
+        text_underflow(s, this)?;
+        let (back, end) = (p(s, this, EBACK)?, p(s, this, EGPTR)?);
+        let start = match from { BEG => back, CUR => p(s, this, GPTR)?, LAST_ONE => end, _ => return Ok(EOF) };
+        let at = start.wrapping_add(by).wrapping_sub(back);
+        if negative(at) || at > end - back { return Ok(EOF); }
+        set(s, this, GPTR, back + at)?;
+        to = at;
+    }
+    if mode & OUT != 0 {
+        if p(s, this, PBASE)? == 0 && !text_room(s, this)? { return Ok(EOF); }
+        let base = p(s, this, PBASE)?;
+        let start = match from { BEG => base, CUR => p(s, this, PPTR)?, LAST_ONE => p(s, this, EPPTR)?, _ => return Ok(EOF) };
+        let at = start.wrapping_add(by).wrapping_sub(base);
+        if negative(at) { return Ok(EOF); }
+        while at > p(s, this, EPPTR)? - p(s, this, PBASE)? { if !text_room(s, this)? { return Ok(EOF); } }
+        set(s, this, PPTR, p(s, this, PBASE)? + at)?;
+        to = at;
+    }
+    Ok(to & 0xFFFFFFFF)
+}
+
+// stdiobuf: a FILE of the C runtime, without a buffer of its own unless one is asked for.
+
+pub fn stdio_new<S: Sys>(s: &S, this: u64, stream: u64) -> Answer { begin(s, this, C_STDIOBUF)?; put_n(s, this, BARE, 1)?; set(s, this, STREAM, stream)?; Ok(this) }
+pub fn stdio_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { begin(s, this, C_STDIOBUF)?; set(s, this, STREAM, p(s, other, STREAM)?)?; Ok(this) }
+pub fn stdio_assign<S: Sys>(s: &S, this: u64, other: u64) -> Answer { same(s, this, other)?; set(s, this, STREAM, p(s, other, STREAM)?)?; Ok(this) }
+pub fn stdio_end<S: Sys>(s: &S, this: u64) -> Answer { s.wp(this, table(s, C_STDIOBUF))?; stdio_sync(s, this)?; buf_end(s, this) }
+pub fn stdio_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer { delete(s, this, flags, C_STDIOBUF, 0x5090) }
+pub fn stdio_stdiofile<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, STREAM) }
+/// Two buffers, one for reading and one for writing, or none.
+pub fn stdio_setrwbuf<S: Sys>(s: &S, this: u64, reads: u64, writes: u64) -> Answer {
+    let of_size = |v: u64| if negative(int(v)) { 0 } else { int(v) };
+    let (reads, writes) = (of_size(reads), of_size(writes));
+    if reads + writes == 0 { put_n(s, this, BARE, 1)?; return Ok(0); }
+    let at = room(s, reads + writes)?;
+    if at == 0 { return Ok(0); }
+    put_n(s, this, BARE, 0)?;
+    buf_setb(s, this, at, at + reads + writes, 1)?;
+    if reads != 0 { buf_setg(s, this, at, at + reads, at + reads)?; } else { buf_setg(s, this, 0, 0, 0)?; }
+    if writes != 0 { buf_setp(s, this, at + reads, at + reads + writes)?; } else { buf_setp(s, this, 0, 0)?; }
+    Ok(1)
+}
+fn stdio_flush<S: Sys>(s: &S, this: u64) -> Result<bool, Fault> {
+    let (k, from, stream) = (waits(s, this)?, p(s, this, PBASE)?, p(s, this, STREAM)?);
+    if k != 0 && crt_io::fwrite(s, from, 1, k, stream)? != k { return Ok(false); }
+    set(s, this, PPTR, from)?;
+    Ok(true)
+}
+pub fn stdio_overflow<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    let (c, stream) = (c & 0xFFFFFFFF, p(s, this, STREAM)?);
+    if buf_allocate(s, this)? == EOF { return Ok(EOF); }
+    if n(s, this, BARE)? != 0 { return if c == EOF { Ok(1) } else { Ok(crt_io::fputc(s, c, stream)? & 0xFFFFFFFF) }; }
+    if p(s, this, PBASE)? == 0 {
+        let (at, end) = (p(s, this, BASE)?, p(s, this, EBUF)?);
+        buf_setp(s, this, at + (end - at) / 2, end)?;
+    }
+    if !stdio_flush(s, this)? { return Ok(EOF); }
+    if c == EOF { return Ok(1); }
+    let at = p(s, this, PPTR)?;
+    if at < p(s, this, EPPTR)? { s.w8(at, c & 0xFF)?; set(s, this, PPTR, at + 1)?; return Ok(1); }
+    Ok(crt_io::fputc(s, c, stream)? & 0xFFFFFFFF)
+}
+pub fn stdio_underflow<S: Sys>(s: &S, this: u64) -> Answer {
+    let stream = p(s, this, STREAM)?;
+    if buf_allocate(s, this)? == EOF { return Ok(EOF); }
+    if n(s, this, BARE)? != 0 { return Ok(crt_io::fgetc(s, stream)? & 0xFFFFFFFF); }
+    if p(s, this, EBACK)? == 0 {
+        let (at, end) = (p(s, this, BASE)?, p(s, this, EBUF)?);
+        let half = at + (end - at) / 2;
+        buf_setg(s, this, at, half, half)?;
+    }
+    if unread(s, this)? == 0 {
+        let (at, end) = (p(s, this, EBACK)?, p(s, this, EGPTR)?);
+        let k = crt_io::fread(s, at, 1, end - at, stream)?;
+        if k == 0 { return Ok(EOF); }
+        // Fewer than there is room for stand at its end.
+        if k < end - at { crt_text::memmove(s, end - k, at, k)?; }
+        set(s, this, GPTR, end - k)?;
+    }
+    let at = p(s, this, GPTR)?;
+    step(s, this)?;
+    s.r8(at)
+}
+pub fn stdio_pbackfail<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    if n(s, this, BARE)? == 0 { return buf_pbackfail(s, this, c); }
+    let stream = p(s, this, STREAM)?;
+    Ok(if crt_io::fseek(s, stream, END, CUR)? & 0xFFFFFFFF == 0 { c & 0xFFFFFFFF } else { EOF })
+}
+pub fn stdio_sync<S: Sys>(s: &S, this: u64) -> Answer {
+    if n(s, this, BARE)? != 0 { return Ok(0); }
+    if !stdio_flush(s, this)? { return Ok(EOF); }
+    let k = unread(s, this)?;
+    if k != 0 {
+        let stream = p(s, this, STREAM)?;
+        if crt_io::fseek(s, stream, minus(k), CUR)? & 0xFFFFFFFF != 0 { return Ok(EOF); }
+        set(s, this, GPTR, p(s, this, EGPTR)?)?;
+    }
+    Ok(0)
+}
+pub fn stdio_seekoff<S: Sys>(s: &S, this: u64, by: u64, from: u64, _mode: u64) -> Answer {
+    let stream = p(s, this, STREAM)?;
+    if n(s, this, BARE)? == 0 && !stdio_flush(s, this)? { return Ok(EOF); }
+    if crt_io::fseek(s, stream, int(by), from & 0xFFFFFFFF)? & 0xFFFFFFFF != 0 { return Ok(EOF); }
+    Ok(crt_io::ftell(s, stream)? & 0xFFFFFFFF)
+}
+
+// ios: the state, the format and the buffer of a stream. It is a virtual base, whose place an object's vbtable tells.
+
+/// Where a class has its part ios, and its part ostream if that isn't at its start.
+fn ios_place<S: Sys>(s: &S, class: u64) -> u64 { let small = s.narrow(); if two_ways(class) { if small { 0x14 } else { 0x20 } } else if reads(class) { if small { 0x0C } else { 0x10 } } else if small { 0x08 } else { 0x10 } }
+fn out_place<S: Sys>(s: &S, class: u64) -> u64 { if !two_ways(class) { 0 } else if s.narrow() { 0x0C } else { 0x10 } }
+fn two_ways(class: u64) -> bool { matches!(class, C_IOSTREAM | C_FSTREAM | C_STRSTREAM | C_STDIOSTREAM) }
+fn reads(class: u64) -> bool { matches!(class, C_ISTREAM | C_ISTREAM_WITHASSIGN | C_IFSTREAM | C_ISTRSTREAM) }
+/// The part ios of a stream.
+fn ios_of<S: Sys>(s: &S, this: u64) -> Answer { let t = s.rp(this)?; Ok(this.wrapping_add(int(s.r32(t + 4)?))) }
+fn state<S: Sys>(s: &S, ios: u64) -> Answer { n(s, ios, STATE) }
+fn fails<S: Sys>(s: &S, ios: u64, bits: u64) -> Result<(), Fault> { put_n(s, ios, STATE, state(s, ios)? | bits) }
+fn flag<S: Sys>(s: &S, ios: u64, bits: u64) -> Result<bool, Fault> { Ok(n(s, ios, FLAGS)? & bits != 0) }
+
+/// The state as new, but for the lock.
+fn fresh<S: Sys>(s: &S, ios: u64, buffer: u64, flags: u64) -> Result<(), Fault> {
+    set(s, ios, BUFFER, buffer)?;
+    put_n(s, ios, STATE, if buffer == 0 { BADBIT } else { 0 })?;
+    put_n(s, ios, DELETES, 0)?;
+    set(s, ios, TIE, 0)?;
+    put_n(s, ios, FLAGS, flags)?;
+    put_n(s, ios, PRECISION, 6)?;
+    s.w8(ios + of(s, FILL), 32)?;
+    put_n(s, ios, WIDTH, 0)
+}
+fn ios_begin<S: Sys>(s: &S, this: u64, buffer: u64) -> Result<(), Fault> {
+    s.clear(this, of(s, IOS_SECTION))?;
+    s.wp(this, table(s, C_IOS))?;
+    fresh(s, this, buffer, 0)?;
+    put_n(s, this, IOS_LOCKING, EOF)?;
+    sync::section_new(s, this + of(s, IOS_SECTION), 2000)
+}
+pub fn ios_new<S: Sys>(s: &S, this: u64) -> Answer { ios_begin(s, this, 0)?; Ok(this) }
+pub fn ios_with<S: Sys>(s: &S, this: u64, buffer: u64) -> Answer { ios_begin(s, this, buffer)?; Ok(this) }
+fn like<S: Sys>(s: &S, this: u64, other: u64) -> Result<(), Fault> {
+    set(s, this, TIE, p(s, other, TIE)?)?;
+    for member in [FLAGS, PRECISION, WIDTH] { put_n(s, this, member, n(s, other, member)?)?; }
+    s.w8(this + of(s, FILL), s.r8(other + of(s, FILL))?)
+}
+/// All of the other's but its buffer.
+pub fn ios_copy<S: Sys>(s: &S, this: u64, other: u64) -> Answer { ios_begin(s, this, 0)?; like(s, this, other)?; put_n(s, this, STATE, state(s, other)? | BADBIT)?; Ok(this) }
+pub fn ios_assign<S: Sys>(s: &S, this: u64, other: u64) -> Answer {
+    like(s, this, other)?;
+    let v = state(s, other)?;
+    put_n(s, this, STATE, if p(s, this, BUFFER)? == 0 { v | BADBIT } else { v })?;
+    Ok(this)
+}
+/// Destroys a buffer that belongs to the stream.
+fn drop_buffer<S: Sys>(s: &S, ios: u64) -> Result<(), Fault> {
+    let b = p(s, ios, BUFFER)?;
+    if n(s, ios, DELETES)? == 0 || b == 0 { return Ok(()); }
+    match class_of(s, b)? { C_FILEBUF => file_delete(s, b, 1)?, C_STRSTREAMBUF => text_delete(s, b, 1)?, C_STDIOBUF => stdio_delete(s, b, 1)?, _ => call(s, b, V_DELETE, &[1])? };
+    Ok(())
+}
+pub fn ios_end<S: Sys>(s: &S, this: u64) -> Answer {
+    s.wp(this, table(s, C_IOS))?;
+    drop_buffer(s, this)?;
+    set(s, this, BUFFER, 0)?;
+    put_n(s, this, STATE, BADBIT)?;
+    sync::section_end(s, this + of(s, IOS_SECTION))?;
+    Ok(0)
+}
+pub fn ios_init<S: Sys>(s: &S, this: u64, buffer: u64) -> Answer {
+    drop_buffer(s, this)?;
+    set(s, this, BUFFER, buffer)?;
+    let v = state(s, this)?;
+    put_n(s, this, STATE, if buffer == 0 { v | BADBIT } else { v & !BADBIT })?;
+    Ok(0)
+}
+pub fn ios_flags<S: Sys>(s: &S, this: u64) -> Answer { n(s, this, FLAGS) }
+fn change<S: Sys>(s: &S, this: u64, member: u64, value: u64) -> Answer { let old = n(s, this, member)?; put_n(s, this, member, value)?; Ok(old) }
+pub fn ios_set_flags<S: Sys>(s: &S, this: u64, v: u64) -> Answer { change(s, this, FLAGS, v) }
+pub fn ios_setf_in<S: Sys>(s: &S, this: u64, v: u64, field: u64) -> Answer { let old = n(s, this, FLAGS)?; change(s, this, FLAGS, (old & !field) | (v & field)) }
+pub fn ios_setf<S: Sys>(s: &S, this: u64, v: u64) -> Answer { let old = n(s, this, FLAGS)?; change(s, this, FLAGS, old | v) }
+pub fn ios_unsetf<S: Sys>(s: &S, this: u64, v: u64) -> Answer { let old = n(s, this, FLAGS)?; change(s, this, FLAGS, old & !v) }
+pub fn ios_width<S: Sys>(s: &S, this: u64) -> Answer { n(s, this, WIDTH) }
+pub fn ios_set_width<S: Sys>(s: &S, this: u64, v: u64) -> Answer { change(s, this, WIDTH, v) }
+pub fn ios_precision<S: Sys>(s: &S, this: u64) -> Answer { n(s, this, PRECISION) }
+pub fn ios_set_precision<S: Sys>(s: &S, this: u64, v: u64) -> Answer { change(s, this, PRECISION, v) }
+pub fn ios_fill<S: Sys>(s: &S, this: u64) -> Answer { Ok(char_of(s.r8(this + of(s, FILL))?)) }
+pub fn ios_set_fill<S: Sys>(s: &S, this: u64, v: u64) -> Answer { let old = ios_fill(s, this)?; s.w8(this + of(s, FILL), v & 0xFF)?; Ok(old) }
+pub fn ios_tie<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, TIE) }
+pub fn ios_set_tie<S: Sys>(s: &S, this: u64, v: u64) -> Answer { let old = p(s, this, TIE)?; set(s, this, TIE, v)?; Ok(old) }
+pub fn ios_rdstate<S: Sys>(s: &S, this: u64) -> Answer { state(s, this) }
+pub fn ios_clear<S: Sys>(s: &S, this: u64, v: u64) -> Answer { put_n(s, this, STATE, if p(s, this, BUFFER)? == 0 { v | BADBIT } else { v })?; Ok(0) }
+pub fn ios_pointer<S: Sys>(s: &S, this: u64) -> Answer { Ok(if state(s, this)? & (FAILBIT | BADBIT) != 0 { 0 } else { this }) }
+pub fn ios_not<S: Sys>(s: &S, this: u64) -> Answer { Ok(state(s, this)? & (FAILBIT | BADBIT)) }
+pub fn ios_good<S: Sys>(s: &S, this: u64) -> Answer { Ok(if state(s, this)? == 0 { 1 } else { 0 }) }
+pub fn ios_eof<S: Sys>(s: &S, this: u64) -> Answer { Ok(state(s, this)? & EOFBIT) }
+pub fn ios_fail<S: Sys>(s: &S, this: u64) -> Answer { ios_not(s, this) }
+pub fn ios_bad<S: Sys>(s: &S, this: u64) -> Answer { Ok(state(s, this)? & BADBIT) }
+pub fn ios_rdbuf<S: Sys>(s: &S, this: u64) -> Answer { p(s, this, BUFFER) }
+pub fn ios_delbuf<S: Sys>(s: &S, this: u64) -> Answer { n(s, this, DELETES) }
+pub fn ios_set_delbuf<S: Sys>(s: &S, this: u64, v: u64) -> Answer { put_n(s, this, DELETES, v)?; Ok(0) }
+/// The program's words, which all streams share: xalloc gives the number of one.
+pub fn ios_word<S: Sys>(s: &S, _this: u64, i: u64) -> Answer { Ok(record(s, R_WORDS).wrapping_add(int(i).wrapping_mul(crt::word(s)))) }
+pub fn ios_xalloc<S: Sys>(s: &S) -> Answer {
+    ios_lockc(s)?;
+    let at = record(s, R_INDEX);
+    let i = int(peek32(at)).wrapping_add(1);
+    let r = if i < 8 { poke32(at, i); i } else { EOF };
+    ios_unlockc(s)?;
+    Ok(r)
+}
+pub fn ios_bitalloc<S: Sys>(s: &S) -> Answer {
+    ios_lockc(s)?;
+    let at = record(s, R_NEXT_BIT);
+    let v = peek32(at);
+    let v = if v == 0x80000000 { 0 } else { v << 1 };
+    if v != 0 { poke32(at, v); }
+    ios_unlockc(s)?;
+    Ok(if v == 0 { 0x80000000 } else { v })
+}
+pub fn ios_lockptr<S: Sys>(s: &S, this: u64) -> Answer { Ok(this + of(s, IOS_SECTION)) }
+pub fn ios_lock<S: Sys>(s: &S, this: u64) -> Answer { if negative(int(n(s, this, IOS_LOCKING)?)) { sync::section_enter(s, this + of(s, IOS_SECTION), false)?; } Ok(0) }
+pub fn ios_unlock<S: Sys>(s: &S, this: u64) -> Answer { if negative(int(n(s, this, IOS_LOCKING)?)) { sync::section_leave(s, this + of(s, IOS_SECTION))?; } Ok(0) }
+pub fn ios_lockbuf<S: Sys>(s: &S, this: u64) -> Answer { let b = p(s, this, BUFFER)?; if b != 0 { buf_lock(s, b)?; } Ok(0) }
+pub fn ios_unlockbuf<S: Sys>(s: &S, this: u64) -> Answer { let b = p(s, this, BUFFER)?; if b != 0 { buf_unlock(s, b)?; } Ok(0) }
+/// Locks this stream and its buffer from now on, or no more.
+fn both<S: Sys>(s: &S, this: u64, more: bool) -> Answer { uses(s, this, IOS_LOCKING, more)?; let b = p(s, this, BUFFER)?; if b != 0 { uses(s, b, LOCKING, more)?; } Ok(0) }
+pub fn ios_setlock<S: Sys>(s: &S, this: u64) -> Answer { both(s, this, true) }
+pub fn ios_clrlock<S: Sys>(s: &S, this: u64) -> Answer { both(s, this, false) }
+// In a 32-bit program these are no __thiscall functions: they get the object on the stack.
+pub fn ios_lock_c<S: Sys>(s: &S, this: u64) -> Answer { ios_lock(s, this) }
+pub fn ios_unlock_c<S: Sys>(s: &S, this: u64) -> Answer { ios_unlock(s, this) }
+pub fn ios_lockbuf_c<S: Sys>(s: &S, this: u64) -> Answer { ios_lockbuf(s, this) }
+pub fn ios_unlockbuf_c<S: Sys>(s: &S, this: u64) -> Answer { ios_unlockbuf(s, this) }
+pub fn ios_setlock_c<S: Sys>(s: &S, this: u64) -> Answer { ios_setlock(s, this) }
+pub fn ios_clrlock_c<S: Sys>(s: &S, this: u64) -> Answer { ios_clrlock(s, this) }
+pub fn ios_lockc<S: Sys>(s: &S) -> Answer { sync::section_enter(s, record(s, R_LOCK), false)?; Ok(0) }
+pub fn ios_unlockc<S: Sys>(s: &S) -> Answer { sync::section_leave(s, record(s, R_LOCK))?; Ok(0) }
+pub fn _mtlock<S: Sys>(s: &S, at: u64) -> Answer { sync::section_enter(s, at, false)?; Ok(0) }
+pub fn _mtunlock<S: Sys>(s: &S, at: u64) -> Answer { sync::section_leave(s, at)?; Ok(0) }
+/// Has the four streams write to and read from the C runtime's stdin, stdout and stderr, so that a program may use both in turn.
+pub fn ios_sync_with_stdio<S: Sys>(s: &S) -> Answer {
+    let done = record(s, R_SYNCED);
+    if peek32(done) != 0 { return Ok(0); }
+    poke32(done, 1);
+    let mut i = 0u64;
+    while i < 4 {
+        let b = room(s, 0x90)?;
+        if b == 0 { return Ok(0); }
+        stdio_new(s, b, standard(s, if i == 3 { 2 } else { i }))?;
+        if i != 0 { stdio_setrwbuf(s, b, 0, if i == 3 { 512 } else { 80 })?; }
+        let this = record(s, R_CIN + 8 * i);
+        anew(s, this, b, if i == 0 { SKIPWS } else { 0 })?;
+        let ios = ios_of(s, this)?;
+        put_n(s, ios, DELETES, 1)?;
+        put_n(s, ios, FLAGS, match i { 0 => SKIPWS | STDIO, 3 => STDIO, _ => UNITBUF | STDIO })?;
+        i += 1;
+    }
+    Ok(0)
+}
+
+// The streams' construction and destruction.
+
+/// Constructs a stream of this class. `whole` is what the compiler passes last: 1 if the object is of this class itself, which has the vbtables and
+/// the part ios made here, or 0 for a part of the program's own class, which has done that.
+fn make<S: Sys>(s: &S, this: u64, class: u64, buffer: u64, whole: u64) -> Answer {
+    let place = out_place(s, class);
+    if whole & 0xFFFFFFFF != 0 {
+        s.wp(this, record(s, R_PLACES + 8 * class))?;
+        if place != 0 { s.wp(this + place, record(s, R_OUT_PLACES + 8 * class))?; }
+        ios_begin(s, this + ios_place(s, class), 0)?;
+    }
+    let ios = ios_of(s, this)?;
+    let (small, both) = (s.narrow(), two_ways(class));
+    if both || reads(class) { s.w32(this + if small { 4 } else { 8 }, 0)?; put_n(s, this, COUNT, 0)?; ios_setf(s, ios, SKIPWS)?; }
+    if both || !reads(class) { s.w32(this + place + if small { 4 } else { 8 }, 0)?; }
+    s.wp(ios, table(s, class))?;
+    ios_init(s, ios, buffer)?;
+    Ok(this)
+}
+/// The state as new with another buffer, which is what an assignment does.
+fn anew<S: Sys>(s: &S, this: u64, buffer: u64, flags: u64) -> Answer {
+    let ios = ios_of(s, this)?;
+    drop_buffer(s, ios)?;
+    fresh(s, ios, buffer, flags)?;
+    Ok(this)
+}
+fn buffer_of<S: Sys>(s: &S, this: u64) -> Answer { p(s, ios_of(s, this)?, BUFFER) }
+/// A destructor gets the part ios of the object. What is left is an object of the base class.
+fn unmake<S: Sys>(s: &S, ios: u64, class: u64) -> Answer {
+    let base = if two_ways(class) || reads(class) { C_ISTREAM } else { C_OSTREAM };
+    s.wp(ios, table(s, base))?;
+    Ok(0)
+}
+/// The destructor of a whole object, which gets that.
+fn over<S: Sys>(s: &S, this: u64, class: u64) -> Answer { let ios = ios_of(s, this)?; unmake(s, ios, class)?; ios_end(s, ios) }
+fn erase<S: Sys>(s: &S, ios: u64, flags: u64, class: u64) -> Answer {
+    let place = ios_place(s, class);
+    let this = ios - place;
+    let size = place + of(s, IOS_SIZE);
+    let mut start = this;
+    if flags & 2 != 0 {
+        start = this - crt::word(s);
+        let mut i = s.r32(start)?;
+        while i > 0 { i -= 1; over(s, this + size * i, class)?; }
+    } else { over(s, this, class)?; }
+    if flags & 1 != 0 { crt::taken(s, start)?; }
+    Ok(start)
+}
+pub fn ios_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer {
+    let mut start = this;
+    if flags & 2 != 0 {
+        start = this - crt::word(s);
+        let mut i = s.r32(start)?;
+        while i > 0 { i -= 1; ios_end(s, this + of(s, IOS_SIZE) * i)?; }
+    } else { ios_end(s, this)?; }
+    if flags & 1 != 0 { crt::taken(s, start)?; }
+    Ok(start)
+}
+
+/// A new buffer of the class that the stream has, which the stream destroys.
+fn owned<S: Sys>(s: &S, this: u64) -> Answer { put_n(s, ios_of(s, this)?, DELETES, 1)?; Ok(this) }
+fn new_file<S: Sys>(s: &S) -> Answer { let b = room(s, 0x90)?; if b != 0 { file_new(s, b)?; } Ok(b) }
+fn on_name<S: Sys>(s: &S, this: u64, class: u64, name: u64, mode: u64, sharing: u64, whole: u64) -> Answer {
+    let b = new_file(s)?;
+    make(s, this, class, b, whole)?;
+    if b != 0 && file_open(s, b, name, mode, sharing)? == 0 { fails(s, ios_of(s, this)?, FAILBIT)?; }
+    owned(s, this)
+}
+fn on_nothing<S: Sys>(s: &S, this: u64, class: u64, whole: u64) -> Answer { let b = new_file(s)?; make(s, this, class, b, whole)?; owned(s, this) }
+fn on_fd<S: Sys>(s: &S, this: u64, class: u64, fd: u64, whole: u64) -> Answer { let b = new_file(s)?; if b != 0 { put_n(s, b, FD, fd)?; } make(s, this, class, b, whole)?; owned(s, this) }
+fn on_fd_with<S: Sys>(s: &S, this: u64, class: u64, fd: u64, at: u64, size: u64, whole: u64) -> Answer {
+    let b = room(s, 0x90)?;
+    if b != 0 { file_with(s, b, fd, at, size)?; }
+    make(s, this, class, b, whole)?;
+    owned(s, this)
+}
+fn on_text<S: Sys>(s: &S, this: u64, class: u64, at: u64, size: u64, start: u64, whole: u64) -> Answer {
+    let b = room(s, 0xA8)?;
+    if b != 0 { if at == 0 { text_new(s, b)?; } else { text_in(s, b, at, size, start)?; } }
+    make(s, this, class, b, whole)?;
+    owned(s, this)
+}
+/// In the program's memory for writing, after the text that is there if the mode says so.
+fn on_text_out<S: Sys>(s: &S, this: u64, class: u64, at: u64, size: u64, mode: u64, whole: u64) -> Answer {
+    let r = on_text(s, this, class, at, size, at, whole)?;
+    // strstream does so only if the mode says that it writes.
+    if mode & (ATE | APP) != 0 && at != 0 && (class == C_OSTRSTREAM || mode & OUT != 0) { let k = s.length(at, 1)?; buf_pbump(s, buffer_of(s, this)?, k)?; }
+    Ok(r)
+}
+fn copied<S: Sys>(s: &S, this: u64, class: u64, other: u64, whole: u64) -> Answer { let b = buffer_of(s, other)?; make(s, this, class, b, whole) }
+fn assigned<S: Sys>(s: &S, this: u64, other: u64, flags: u64) -> Answer { let b = buffer_of(s, other)?; anew(s, this, b, flags) }
+
+pub fn in_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { make(s, this, C_ISTREAM, 0, whole) }
+pub fn in_with<S: Sys>(s: &S, this: u64, buffer: u64, whole: u64) -> Answer { make(s, this, C_ISTREAM, buffer, whole) }
+pub fn in_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_ISTREAM, other, whole) }
+pub fn in_end<S: Sys>(s: &S, ios: u64) -> Answer { unmake(s, ios, C_ISTREAM) }
+pub fn in_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_ISTREAM) }
+pub fn in_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_ISTREAM) }
+pub fn in_assign<S: Sys>(s: &S, this: u64, other: u64) -> Answer { assigned(s, this, other, SKIPWS) }
+pub fn in_set<S: Sys>(s: &S, this: u64, buffer: u64) -> Answer { anew(s, this, buffer, SKIPWS) }
+pub fn out_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { make(s, this, C_OSTREAM, 0, whole) }
+pub fn out_with<S: Sys>(s: &S, this: u64, buffer: u64, whole: u64) -> Answer { make(s, this, C_OSTREAM, buffer, whole) }
+pub fn out_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_OSTREAM, other, whole) }
+pub fn out_end<S: Sys>(s: &S, ios: u64) -> Answer { unmake(s, ios, C_OSTREAM) }
+pub fn out_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_OSTREAM) }
+pub fn out_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_OSTREAM) }
+pub fn out_assign<S: Sys>(s: &S, this: u64, other: u64) -> Answer { assigned(s, this, other, 0) }
+pub fn out_set<S: Sys>(s: &S, this: u64, buffer: u64) -> Answer { anew(s, this, buffer, 0) }
+pub fn io_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { make(s, this, C_IOSTREAM, 0, whole) }
+pub fn io_with<S: Sys>(s: &S, this: u64, buffer: u64, whole: u64) -> Answer { make(s, this, C_IOSTREAM, buffer, whole) }
+pub fn io_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_IOSTREAM, other, whole) }
+pub fn io_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_IOSTREAM) }
+pub fn io_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_IOSTREAM) }
+pub fn cin_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { make(s, this, C_ISTREAM_WITHASSIGN, 0, whole) }
+pub fn cin_with<S: Sys>(s: &S, this: u64, buffer: u64, whole: u64) -> Answer { make(s, this, C_ISTREAM_WITHASSIGN, buffer, whole) }
+/// These two are copies member by member, as the compiler makes them.
+fn alike<S: Sys>(s: &S, this: u64, class: u64, other: u64, whole: u64) -> Answer {
+    copied(s, this, class, other, whole)?;
+    let (ios, its) = (ios_of(s, this)?, ios_of(s, other)?);
+    if whole & 0xFFFFFFFF != 0 { let flags = n(s, ios, FLAGS)?; like(s, ios, its)?; ios_setf(s, ios, flags)?; }
+    Ok(this)
+}
+pub fn cin_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { alike(s, this, C_ISTREAM_WITHASSIGN, other, whole) }
+pub fn cin_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_ISTREAM_WITHASSIGN) }
+pub fn cin_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_ISTREAM_WITHASSIGN) }
+pub fn cout_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { make(s, this, C_OSTREAM_WITHASSIGN, 0, whole) }
+pub fn cout_with<S: Sys>(s: &S, this: u64, buffer: u64, whole: u64) -> Answer { make(s, this, C_OSTREAM_WITHASSIGN, buffer, whole) }
+pub fn cout_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { alike(s, this, C_OSTREAM_WITHASSIGN, other, whole) }
+pub fn cout_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_OSTREAM_WITHASSIGN) }
+pub fn cout_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_OSTREAM_WITHASSIGN) }
+
+pub fn ifile_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { on_nothing(s, this, C_IFSTREAM, whole) }
+pub fn ifile_named<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64, whole: u64) -> Answer { on_name(s, this, C_IFSTREAM, name, mode | IN, sharing, whole) }
+pub fn ifile_on<S: Sys>(s: &S, this: u64, fd: u64, whole: u64) -> Answer { on_fd(s, this, C_IFSTREAM, fd, whole) }
+pub fn ifile_with<S: Sys>(s: &S, this: u64, fd: u64, at: u64, size: u64, whole: u64) -> Answer { on_fd_with(s, this, C_IFSTREAM, fd, at, size, whole) }
+pub fn ifile_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_IFSTREAM, other, whole) }
+pub fn ifile_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_IFSTREAM) }
+pub fn ifile_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_IFSTREAM) }
+pub fn ofile_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { on_nothing(s, this, C_OFSTREAM, whole) }
+pub fn ofile_named<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64, whole: u64) -> Answer { on_name(s, this, C_OFSTREAM, name, mode | OUT, sharing, whole) }
+pub fn ofile_on<S: Sys>(s: &S, this: u64, fd: u64, whole: u64) -> Answer { on_fd(s, this, C_OFSTREAM, fd, whole) }
+pub fn ofile_with<S: Sys>(s: &S, this: u64, fd: u64, at: u64, size: u64, whole: u64) -> Answer { on_fd_with(s, this, C_OFSTREAM, fd, at, size, whole) }
+pub fn ofile_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_OFSTREAM, other, whole) }
+pub fn ofile_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_OFSTREAM) }
+pub fn ofile_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_OFSTREAM) }
+pub fn iofile_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { on_nothing(s, this, C_FSTREAM, whole) }
+pub fn iofile_named<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64, whole: u64) -> Answer { on_name(s, this, C_FSTREAM, name, mode, sharing, whole) }
+pub fn iofile_on<S: Sys>(s: &S, this: u64, fd: u64, whole: u64) -> Answer { on_fd(s, this, C_FSTREAM, fd, whole) }
+pub fn iofile_with<S: Sys>(s: &S, this: u64, fd: u64, at: u64, size: u64, whole: u64) -> Answer { on_fd_with(s, this, C_FSTREAM, fd, at, size, whole) }
+pub fn iofile_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_FSTREAM, other, whole) }
+pub fn iofile_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_FSTREAM) }
+pub fn iofile_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_FSTREAM) }
+pub fn itext_of<S: Sys>(s: &S, this: u64, at: u64, whole: u64) -> Answer { on_text(s, this, C_ISTRSTREAM, at, 0, 0, whole) }
+pub fn itext_with<S: Sys>(s: &S, this: u64, at: u64, size: u64, whole: u64) -> Answer { on_text(s, this, C_ISTRSTREAM, at, size, 0, whole) }
+pub fn itext_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_ISTRSTREAM, other, whole) }
+pub fn itext_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_ISTRSTREAM) }
+pub fn itext_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_ISTRSTREAM) }
+pub fn otext_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { on_text(s, this, C_OSTRSTREAM, 0, 0, 0, whole) }
+pub fn otext_with<S: Sys>(s: &S, this: u64, at: u64, size: u64, mode: u64, whole: u64) -> Answer { on_text_out(s, this, C_OSTRSTREAM, at, size, mode, whole) }
+pub fn otext_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_OSTRSTREAM, other, whole) }
+pub fn otext_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_OSTRSTREAM) }
+pub fn otext_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_OSTRSTREAM) }
+pub fn iotext_new<S: Sys>(s: &S, this: u64, whole: u64) -> Answer { on_text(s, this, C_STRSTREAM, 0, 0, 0, whole) }
+pub fn iotext_with<S: Sys>(s: &S, this: u64, at: u64, size: u64, mode: u64, whole: u64) -> Answer { on_text_out(s, this, C_STRSTREAM, at, size, mode, whole) }
+pub fn iotext_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_STRSTREAM, other, whole) }
+pub fn iotext_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_STRSTREAM) }
+pub fn iotext_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_STRSTREAM) }
+pub fn iostdio_with<S: Sys>(s: &S, this: u64, stream: u64, whole: u64) -> Answer { let b = room(s, 0x90)?; if b != 0 { stdio_new(s, b, stream)?; } make(s, this, C_STDIOSTREAM, b, whole)?; owned(s, this) }
+pub fn iostdio_copy<S: Sys>(s: &S, this: u64, other: u64, whole: u64) -> Answer { copied(s, this, C_STDIOSTREAM, other, whole) }
+pub fn iostdio_over<S: Sys>(s: &S, this: u64) -> Answer { over(s, this, C_STDIOSTREAM) }
+pub fn iostdio_delete<S: Sys>(s: &S, ios: u64, flags: u64) -> Answer { erase(s, ios, flags, C_STDIOSTREAM) }
+
+// What the streams on files and texts pass on to their buffers.
+
+pub fn on_rdbuf<S: Sys>(s: &S, this: u64) -> Answer { buffer_of(s, this) }
+pub fn on_fd_of<S: Sys>(s: &S, this: u64) -> Answer { file_fd(s, buffer_of(s, this)?) }
+pub fn on_is_open<S: Sys>(s: &S, this: u64) -> Answer { file_is_open(s, buffer_of(s, this)?) }
+pub fn on_attach<S: Sys>(s: &S, this: u64, fd: u64) -> Answer { if file_attach(s, buffer_of(s, this)?, fd)? == 0 { fails(s, ios_of(s, this)?, FAILBIT)?; } Ok(0) }
+fn on_open<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64) -> Answer { if file_open(s, buffer_of(s, this)?, name, mode, sharing)? == 0 { fails(s, ios_of(s, this)?, FAILBIT)?; } Ok(0) }
+pub fn ifile_open<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64) -> Answer { on_open(s, this, name, mode | IN, sharing) }
+pub fn ofile_open<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64) -> Answer { on_open(s, this, name, mode | OUT, sharing) }
+pub fn iofile_open<S: Sys>(s: &S, this: u64, name: u64, mode: u64, sharing: u64) -> Answer { on_open(s, this, name, mode, sharing) }
+pub fn on_close<S: Sys>(s: &S, this: u64) -> Answer { let ios = ios_of(s, this)?; if file_close(s, p(s, ios, BUFFER)?)? == 0 { fails(s, ios, FAILBIT)?; } else { ios_clear(s, ios, 0)?; } Ok(0) }
+pub fn on_setmode<S: Sys>(s: &S, this: u64, mode: u64) -> Answer { file_setmode(s, buffer_of(s, this)?, mode) }
+pub fn on_setbuf<S: Sys>(s: &S, this: u64, at: u64, size: u64) -> Answer {
+    let ios = ios_of(s, this)?;
+    let b = p(s, ios, BUFFER)?;
+    let r = if file_is_open(s, b)? != 0 { 0 } else { file_setbuf(s, b, at, size)? };
+    if r == 0 { fails(s, ios, FAILBIT)?; }
+    Ok(r)
+}
+pub fn on_str<S: Sys>(s: &S, this: u64) -> Answer { text_str(s, buffer_of(s, this)?) }
+pub fn on_pcount<S: Sys>(s: &S, this: u64) -> Answer { waits(s, buffer_of(s, this)?) }
+
+/// What <iostream.h> has in each file that includes it. The DLL's own four streams are there already.
+pub fn init_new<S: Sys>(_s: &S, this: u64) -> Answer { Ok(this) }
+pub fn init_with<S: Sys>(s: &S, this: u64, ios: u64, how: u64) -> Answer {
+    put_n(s, ios, DELETES, 1)?;
+    let how = int(how);
+    if !negative(how) { set(s, ios, TIE, record(s, R_COUT))?; if how != 0 { ios_setf(s, ios, UNITBUF)?; } }
+    Ok(this)
+}
+pub fn init_end<S: Sys>(_s: &S, _this: u64) -> Answer { Ok(0) }
+pub fn init_assign<S: Sys>(_s: &S, this: u64, _other: u64) -> Answer { Ok(this) }
+pub fn init_delete<S: Sys>(s: &S, this: u64, flags: u64) -> Answer { let start = if flags & 2 != 0 { this - crt::word(s) } else { this }; if flags & 1 != 0 { crt::taken(s, start)?; } Ok(start) }
+
+// istream.
+
+/// Begins a function that reads: false if there is nothing to read from, which it notes. `need` is 0 for one that passes over white space
+/// first, or how many characters it is after.
+fn opens<S: Sys>(s: &S, this: u64, need: u64) -> Result<bool, Fault> {
+    let ios = ios_of(s, this)?;
+    ios_lock(s, ios)?;
+    put_n(s, this, COUNT, 0)?;
+    if state(s, ios)? != 0 { fails(s, ios, FAILBIT)?; ios_unlock(s, ios)?; return Ok(false); }
+    let (tie, need) = (p(s, ios, TIE)?, int(need));
+    if tie != 0 {
+        let there = unread(s, p(s, ios, BUFFER)?)?;
+        if need == 0 || (!negative(need) && need > there) { out_flush(s, tie)?; }
+    }
+    ios_lockbuf(s, ios)?;
+    if need == 0 && flag(s, ios, SKIPWS)? {
+        in_eatwhite(s, this)?;
+        if state(s, ios)? != 0 { fails(s, ios, FAILBIT)?; ios_unlockbuf(s, ios)?; ios_unlock(s, ios)?; return Ok(false); }
+    }
+    Ok(true)
+}
+pub fn in_ipfx<S: Sys>(s: &S, this: u64, need: u64) -> Answer { Ok(if opens(s, this, need)? { 1 } else { 0 }) }
+pub fn in_isfx<S: Sys>(s: &S, this: u64) -> Answer { let ios = ios_of(s, this)?; ios_unlockbuf(s, ios)?; ios_unlock(s, ios) }
+/// The buffer locked, for the functions that ask nothing about the state.
+fn with_buffer<S: Sys>(s: &S, this: u64) -> Result<(u64, u64), Fault> { let ios = ios_of(s, this)?; ios_lockbuf(s, ios)?; Ok((ios, p(s, ios, BUFFER)?)) }
+fn is_space<S: Sys>(s: &S, c: u64) -> Result<bool, Fault> { Ok(c != EOF && crt_text::isspace(s, c)? != 0) }
+pub fn in_eatwhite<S: Sys>(s: &S, this: u64) -> Answer {
+    let (ios, b) = with_buffer(s, this)?;
+    let mut c = buf_sgetc(s, b)?;
+    while is_space(s, c)? { c = buf_snextc(s, b)?; }
+    if c == EOF { fails(s, ios, EOFBIT)?; }
+    ios_unlockbuf(s, ios)
+}
+pub fn in_gcount<S: Sys>(s: &S, this: u64) -> Answer { n(s, this, COUNT) }
+/// A function that has this stream as its argument, as a manipulator.
+pub fn in_do<S: Sys>(s: &S, this: u64, f: u64) -> Answer { s.call(f, &[this])?; Ok(this) }
+pub fn stream_do_ios<S: Sys>(s: &S, this: u64, f: u64) -> Answer { let ios = ios_of(s, this)?; s.call(f, &[ios])?; Ok(this) }
+/// A word, of fewer characters than the width if that isn't 0.
+pub fn in_text<S: Sys>(s: &S, this: u64, to: u64) -> Answer {
+    if !opens(s, this, 0)? { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    let b = p(s, ios, BUFFER)?;
+    let width = n(s, ios, WIDTH)?;
+    put_n(s, ios, WIDTH, 0)?;
+    let limit = if width == 0 { END } else { width - 1 };
+    let mut i = 0u64;
+    if to != 0 {
+        while i < limit {
+            let c = buf_sgetc(s, b)?;
+            if c == EOF { fails(s, ios, if i == 0 { EOFBIT | BADBIT } else { EOFBIT })?; break; }
+            if is_space(s, c)? { break; }
+            s.w8(to + i, c)?;
+            i += 1;
+            buf_stossc(s, b)?;
+        }
+    }
+    if i == 0 { fails(s, ios, FAILBIT)?; } else { s.w8(to + i, 0)?; }
+    in_isfx(s, this)?;
+    Ok(this)
+}
+fn one<S: Sys>(s: &S, this: u64, to: u64, need: u64) -> Answer {
+    if !opens(s, this, need)? { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    let c = buf_sbumpc(s, p(s, ios, BUFFER)?)?;
+    if need == 0 && c == EOF { fails(s, ios, EOFBIT | BADBIT)?; } else {
+        if c == EOF { fails(s, ios, EOFBIT | FAILBIT)?; } else if need != 0 { put_n(s, this, COUNT, 1)?; }
+        s.w8(to, c & 0xFF)?;
+    }
+    in_isfx(s, this)?;
+    Ok(this)
+}
+pub fn in_char<S: Sys>(s: &S, this: u64, to: u64) -> Answer { one(s, this, to, 0) }
+pub fn in_get_char<S: Sys>(s: &S, this: u64, to: u64) -> Answer { one(s, this, to, 1) }
+pub fn in_get<S: Sys>(s: &S, this: u64) -> Answer {
+    if !opens(s, this, 1)? { return Ok(EOF); }
+    let ios = ios_of(s, this)?;
+    let c = buf_sbumpc(s, p(s, ios, BUFFER)?)?;
+    if c == EOF { fails(s, ios, EOFBIT)?; } else { put_n(s, this, COUNT, 1)?; }
+    in_isfx(s, this)?;
+    Ok(c)
+}
+pub fn in_peek<S: Sys>(s: &S, this: u64) -> Answer {
+    if !opens(s, this, 1)? { return Ok(EOF); }
+    let c = buf_sgetc(s, buffer_of(s, this)?)?;
+    in_isfx(s, this)?;
+    Ok(c)
+}
+/// Characters until there are `size` less one, or until `mark`, which stays. `to` may be 0, for those that nobody wants.
+pub fn in_get_until<S: Sys>(s: &S, this: u64, to: u64, size: u64, mark: u64) -> Answer {
+    let (mut left, mark) = (size & 0xFFFFFFFF, mark & 0xFFFFFFFF);
+    if opens(s, this, 1)? {
+        let ios = ios_of(s, this)?;
+        let b = p(s, ios, BUFFER)?;
+        let mut i = 0u64;
+        while left > 1 {
+            let c = buf_sgetc(s, b)?;
+            if c == EOF { fails(s, ios, if i == 0 && to != 0 { EOFBIT | FAILBIT } else { EOFBIT })?; break; }
+            if c == mark { break; }
+            if to != 0 { s.w8(to + i, c)?; }
+            i += 1;
+            left -= 1;
+            buf_stossc(s, b)?;
+        }
+        put_n(s, this, COUNT, i)?;
+        if to != 0 && size & 0xFFFFFFFF != 0 { s.w8(to + i, 0)?; }
+        in_isfx(s, this)?;
+    } else if to != 0 && size & 0xFFFFFFFF != 0 { s.w8(to, 0)?; }
+    Ok(this)
+}
+pub fn in_get_text<S: Sys>(s: &S, this: u64, to: u64, size: u64, mark: u64) -> Answer { in_get_until(s, this, to, size, mark & 0xFF) }
+pub fn in_getline<S: Sys>(s: &S, this: u64, to: u64, size: u64, mark: u64) -> Answer {
+    let ios = ios_of(s, this)?;
+    ios_lock(s, ios)?;
+    in_get_until(s, this, to, size, mark & 0xFF)?;
+    past(s, this, ios, p(s, ios, BUFFER)?, size)?;
+    ios_unlock(s, ios)?;
+    Ok(this)
+}
+/// Takes the mark where the reading stopped, unless it stopped because it had enough.
+fn past<S: Sys>(s: &S, this: u64, ios: u64, b: u64, size: u64) -> Result<(), Fault> {
+    let k = n(s, this, COUNT)?;
+    if state(s, ios)? != 0 || k + 1 >= size & 0xFFFFFFFF { return Ok(()); }
+    buf_stossc(s, b)?;
+    put_n(s, this, COUNT, k + 1)
+}
+pub fn in_ignore<S: Sys>(s: &S, this: u64, count: u64, mark: u64) -> Answer {
+    let ios = ios_of(s, this)?;
+    ios_lock(s, ios)?;
+    let count = int(count);
+    if !negative(count) {
+        in_get_until(s, this, 0, count + 1, mark)?;
+        past(s, this, ios, p(s, ios, BUFFER)?, count + 1)?;
+    }
+    ios_unlock(s, ios)?;
+    Ok(this)
+}
+pub fn in_read<S: Sys>(s: &S, this: u64, to: u64, size: u64) -> Answer {
+    if !opens(s, this, 1)? { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    let k = v_xsgetn(s, p(s, ios, BUFFER)?, to, size)?;
+    put_n(s, this, COUNT, k)?;
+    if k != size & 0xFFFFFFFF { fails(s, ios, EOFBIT | FAILBIT)?; }
+    in_isfx(s, this)?;
+    Ok(this)
+}
+/// Characters into a buffer: until `mark`, or with none all of them.
+fn pour<S: Sys>(s: &S, this: u64, to: u64, mark: Option<u64>) -> Answer {
+    if !opens(s, this, if mark.is_none() { 0 } else { 1 })? { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    let b = p(s, ios, BUFFER)?;
+    let mut i = 0u64;
+    let mut full = false;
+    match mark {
+        None => loop {
+            let c = buf_sbumpc(s, b)?;
+            if c == EOF { break; }
+            if buf_sputc(s, to, c)? == EOF { full = true; }
+        },
+        Some(mark) => loop {
+            let c = buf_sgetc(s, b)?;
+            if c == EOF { fails(s, ios, if i == 0 { EOFBIT | FAILBIT } else { EOFBIT })?; break; }
+            if c == mark { break; }
+            if buf_sputc(s, to, c)? == EOF { full = true; }
+            i += 1;
+            buf_stossc(s, b)?;
+        },
+    }
+    if full { fails(s, ios, FAILBIT)?; }
+    put_n(s, this, COUNT, i)?;
+    in_isfx(s, this)?;
+    Ok(this)
+}
+pub fn in_buffer<S: Sys>(s: &S, this: u64, to: u64) -> Answer { pour(s, this, to, None) }
+pub fn in_get_buffer<S: Sys>(s: &S, this: u64, to: u64, mark: u64) -> Answer { pour(s, this, to, Some(mark & 0xFF)) }
+pub fn in_putback<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    let (ios, b) = with_buffer(s, this)?;
+    if state(s, ios)? == 0 && buf_sputbackc(s, b, c)? == EOF { fails(s, ios, FAILBIT)?; }
+    ios_unlockbuf(s, ios)?;
+    Ok(this)
+}
+pub fn in_sync<S: Sys>(s: &S, this: u64) -> Answer {
+    let (ios, b) = with_buffer(s, this)?;
+    let r = v_sync(s, b)?;
+    if r == EOF { fails(s, ios, FAILBIT | BADBIT)?; }
+    ios_unlockbuf(s, ios)?;
+    Ok(r)
+}
+fn seek<S: Sys>(s: &S, this: u64, to: u64, from: Option<u64>, mode: u64) -> Answer {
+    let (ios, b) = with_buffer(s, this)?;
+    let r = match from { Some(from) => v_seekoff(s, b, int(to), from, mode)?, None => v_seekpos(s, b, int(to), mode)? };
+    if r == EOF { fails(s, ios, FAILBIT)?; }
+    ios_unlockbuf(s, ios)?;
+    Ok(this)
+}
+fn place<S: Sys>(s: &S, this: u64, mode: u64) -> Answer {
+    let (ios, b) = with_buffer(s, this)?;
+    let r = v_seekoff(s, b, 0, CUR, mode)?;
+    ios_unlockbuf(s, ios)?;
+    Ok(r)
+}
+pub fn in_seekg<S: Sys>(s: &S, this: u64, to: u64) -> Answer { seek(s, this, to, None, IN) }
+pub fn in_seekg_from<S: Sys>(s: &S, this: u64, by: u64, from: u64) -> Answer { seek(s, this, by, Some(from), IN) }
+pub fn in_tellg<S: Sys>(s: &S, this: u64) -> Answer { place(s, this, IN) }
+
+/// The characters of a whole number, 15 at most, and its base, or 0 for what the number itself says.
+fn whole_text<S: Sys>(s: &S, this: u64) -> Result<(Buffer<S>, u64), Fault> {
+    let ios = ios_of(s, this)?;
+    let b = p(s, ios, BUFFER)?;
+    let flags = n(s, ios, FLAGS)?;
+    let mut base = if flags & DEC != 0 { 10u64 } else if flags & HEX != 0 { 16 } else if flags & OCT != 0 { 8 } else { 0 };
+    let mut t = Buffer::new(s);
+    let mut digits = 0u64;
+    let mut c = buf_sgetc(s, b)?;
+    if c == 43 || c == 45 { t.byte(c); c = buf_snextc(s, b)?; }
+    if c == 48 && (base == 0 || base == 16) {
+        t.byte(c);
+        digits = 1;
+        c = buf_snextc(s, b)?;
+        if c | 32 == 120 && c != EOF { t.byte(c); digits = 0; base = 16; c = buf_snextc(s, b)?; } else if base == 0 { base = 8; }
+    } else if base == 0 { base = 10; }
+    while t.size < 15 {
+        let v = if c >= 48 && c < 58 { c - 48 } else if c | 32 >= 97 && c | 32 < 103 { (c | 32) - 87 } else { 99 };
+        if v >= base { break; }
+        t.byte(c);
+        digits += 1;
+        c = buf_snextc(s, b)?;
+    }
+    if digits == 0 {
+        if t.size == 0 && c == EOF { fails(s, ios, EOFBIT)?; }
+        // None: all of it goes back.
+        while t.size > 0 { t.size -= 1; buf_sputbackc(s, b, peek8(t.at + t.size))?; }
+        fails(s, ios, FAILBIT)?;
+    } else if t.size < 15 && c == EOF { fails(s, ios, EOFBIT)?; }
+    Ok((t, base))
+}
+/// The number's sign and size, the size at most 2^32.
+fn whole_value<S: Sys>(t: &Buffer<S>, base: u64) -> (bool, u64) {
+    let (mut i, mut v, mut below) = (0u64, 0u64, false);
+    while i < t.size {
+        let c = peek8(t.at + i);
+        i += 1;
+        if c == 45 { below = true; }
+        if c == 43 || c == 45 || c | 32 == 120 { continue; }
+        v = least(v * base + if c < 58 { c - 48 } else { (c | 32) - 87 }, 0x100000000);
+    }
+    (below, v)
+}
+/// Reads a number of this kind: 1 an int, 2 a short, 3 a long, 4 an unsigned short, 5 an unsigned int or long.
+fn whole<S: Sys>(s: &S, this: u64, to: u64, kind: u64) -> Answer {
+    if !opens(s, this, 0)? { return Ok(this); }
+    // getint is a function of its own, which begins again.
+    if !opens(s, this, 0)? { in_isfx(s, this)?; return Ok(this); }
+    let (t, base) = whole_text(s, this)?;
+    in_isfx(s, this)?;
+    let (below, size) = whole_value(&t, base);
+    let mut fits = true;
+    let limit = if below { 0x80000000u64 } else { 0x7FFFFFFF };
+    if kind < 4 {
+        // As strtol has it, which stops at the greatest and the least long.
+        if size > limit { fits = false; crt::set_errno(s, crt::ERANGE); }
+        let v = least(size, limit);
+        if kind == 2 {
+            let most = if below { 0x8000u64 } else { 0x7FFF };
+            fits = v <= most;
+            let v = least(v, most);
+            s.w16(to, if below { minus(v) & 0xFFFF } else { v })?;
+        } else { s.w32(to, if below { minus(v) & 0xFFFFFFFF } else { v })?; }
+        if kind == 1 { fits = true; }
+    } else {
+        if size > 0xFFFFFFFF { fits = false; crt::set_errno(s, crt::ERANGE); }
+        let v = if size > 0xFFFFFFFF { 0xFFFFFFFF } else if below { minus(size) & 0xFFFFFFFF } else { size };
+        if kind == 4 {
+            if v > 0xFFFF && v < 0xFFFF8000 { fits = false; }
+            s.w16(to, if fits { v & 0xFFFF } else { 0xFFFF })?;
+        } else { s.w32(to, v)?; }
+    }
+    if !fits { fails(s, ios_of(s, this)?, FAILBIT)?; }
+    in_isfx(s, this)?;
+    Ok(this)
+}
+pub fn in_i32<S: Sys>(s: &S, this: u64, to: u64) -> Answer { whole(s, this, to, 1) }
+pub fn in_i16<S: Sys>(s: &S, this: u64, to: u64) -> Answer { whole(s, this, to, 2) }
+pub fn in_long<S: Sys>(s: &S, this: u64, to: u64) -> Answer { whole(s, this, to, 3) }
+pub fn in_u16<S: Sys>(s: &S, this: u64, to: u64) -> Answer { whole(s, this, to, 4) }
+pub fn in_u32<S: Sys>(s: &S, this: u64, to: u64) -> Answer { whole(s, this, to, 5) }
+/// The private function that the inline ones of the old header might have called: the characters, and their base.
+pub fn in_getint<S: Sys>(s: &S, this: u64, to: u64) -> Answer {
+    if !opens(s, this, 0)? { return Ok(0); }
+    let (t, base) = whole_text(s, this)?;
+    s.give(to, t.at, t.size)?;
+    s.w8(to + t.size, 0)?;
+    in_isfx(s, this)?;
+    Ok(base)
+}
+/// The characters of a real number, `limit` at most.
+fn real_text<S: Sys>(s: &S, this: u64, limit: u64) -> Result<Buffer<S>, Fault> {
+    let ios = ios_of(s, this)?;
+    let b = p(s, ios, BUFFER)?;
+    let mut t = Buffer::new(s);
+    let (mut digits, mut point, mut power, mut powers) = (0u64, false, false, 0u64);
+    let mut c = buf_sgetc(s, b)?;
+    while t.size < limit {
+        if c >= 48 && c < 58 { if power { powers += 1; } else { digits += 1; } }
+        else if c == 43 || c == 45 { if !(t.size == 0 || (power && powers == 0)) { break; } }
+        else if c == 46 && !point && !power { point = true; }
+        else if (c == 101 || c == 69) && !power { power = true; }
+        else { break; }
+        t.byte(c);
+        c = buf_snextc(s, b)?;
+    }
+    let full = t.size >= limit;
+    if digits == 0 { fails(s, ios, FAILBIT)?; }
+    if power && powers == 0 {
+        // The last character, which begins no exponent, isn't of the number.
+        t.size -= 1;
+        buf_sputbackc(s, b, peek8(t.at + t.size))?;
+    } else if full { fails(s, ios, FAILBIT)?; } else if c == EOF { fails(s, ios, EOFBIT)?; }
+    Ok(t)
+}
+pub fn in_getdouble<S: Sys>(s: &S, this: u64, to: u64, limit: u64) -> Answer {
+    if !opens(s, this, 0)? { return Ok(0); }
+    let limit = int(limit);
+    let t = real_text(s, this, if negative(limit) || limit == 0 { 0 } else { limit - 1 })?;
+    s.give(to, t.at, t.size)?;
+    s.w8(to + t.size, 0)?;
+    in_isfx(s, this)?;
+    Ok(t.size)
+}
+fn real<S: Sys>(s: &S, this: u64, limit: u64) -> Result<Option<u64>, Fault> {
+    if !opens(s, this, 0)? { return Ok(None); }
+    if !opens(s, this, 0)? { in_isfx(s, this)?; return Ok(None); }
+    let mut t = real_text(s, this, limit)?;
+    in_isfx(s, this)?;
+    in_isfx(s, this)?;
+    if t.size == 0 { return Ok(None); }
+    let at = t.ended();
+    Ok(Some(s.parse(at, false).0))
+}
+pub fn in_f64<S: Sys>(s: &S, this: u64, to: u64) -> Answer { if let Some(v) = real(s, this, 28)? { s.w64(to, v)?; } Ok(this) }
+pub fn in_long_double<S: Sys>(s: &S, this: u64, to: u64) -> Answer { if let Some(v) = real(s, this, 32)? { s.w64(to, v)?; } Ok(this) }
+pub fn in_f32<S: Sys>(s: &S, this: u64, to: u64) -> Answer {
+    if let Some(v) = real(s, this, 20)? {
+        let short = (f64::from_bits(v) as f32).to_bits() as u64;
+        // One too great becomes the greatest.
+        s.w32(to, if short & 0x7FFFFFFF == 0x7F800000 { (short & 0x80000000) | 0x7F7FFFFF } else { short })?;
+    }
+    Ok(this)
+}
+
+// ostream.
+
+pub fn out_opfx<S: Sys>(s: &S, this: u64) -> Answer {
+    let ios = ios_of(s, this)?;
+    ios_lock(s, ios)?;
+    if state(s, ios)? != 0 { fails(s, ios, FAILBIT)?; ios_unlock(s, ios)?; return Ok(0); }
+    let tie = p(s, ios, TIE)?;
+    if tie != 0 { out_flush(s, tie)?; }
+    ios_lockbuf(s, ios)?;
+    Ok(1)
+}
+pub fn out_osfx<S: Sys>(s: &S, this: u64) -> Answer {
+    let ios = ios_of(s, this)?;
+    put_n(s, ios, WIDTH, 0)?;
+    if flag(s, ios, UNITBUF)? && v_sync(s, p(s, ios, BUFFER)?)? == EOF { fails(s, ios, FAILBIT | BADBIT)?; }
+    if flag(s, ios, STDIO)? {
+        let (out, err) = (standard(s, 1), standard(s, 2));
+        if out != 0 && (crt_io::fflush(s, out)? & 0xFFFFFFFF == EOF || crt_io::fflush(s, err)? & 0xFFFFFFFF == EOF) { fails(s, ios, BADBIT)?; }
+    }
+    ios_unlockbuf(s, ios)?;
+    ios_unlock(s, ios)
+}
+pub fn out_flush<S: Sys>(s: &S, this: u64) -> Answer {
+    let ios = ios_of(s, this)?;
+    ios_lock(s, ios)?;
+    ios_lockbuf(s, ios)?;
+    if v_sync(s, p(s, ios, BUFFER)?)? == EOF { fails(s, ios, FAILBIT)?; }
+    ios_unlockbuf(s, ios)?;
+    ios_unlock(s, ios)?;
+    Ok(this)
+}
+pub fn out_do<S: Sys>(s: &S, this: u64, f: u64) -> Answer { s.call(f, &[this])?; Ok(this) }
+pub fn out_put<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    if buf_sputc(s, p(s, ios, BUFFER)?, c & 0xFF)? == EOF { fails(s, ios, FAILBIT | BADBIT)?; }
+    out_osfx(s, this)?;
+    Ok(this)
+}
+pub fn out_write<S: Sys>(s: &S, this: u64, from: u64, size: u64) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    if v_xsputn(s, p(s, ios, BUFFER)?, from, size)? != size & 0xFFFFFFFF { fails(s, ios, FAILBIT | BADBIT)?; }
+    out_osfx(s, this)?;
+    Ok(this)
+}
+/// Writes what goes before a number and what comes after, with the characters that make it as wide as the width.
+fn padded<S: Sys>(s: &S, ios: u64, first: (u64, u64), rest: (u64, u64)) -> Result<(), Fault> {
+    let b = p(s, ios, BUFFER)?;
+    let (flags, width, mut whole) = (n(s, ios, FLAGS)?, int(n(s, ios, WIDTH)?), true);
+    let size = first.1 + rest.1;
+    let mut pad = if negative(width) || width <= size { 0 } else { width - size };
+    let fill = s.r8(ios + of(s, FILL))?;
+    let filled = |pad: &mut u64| -> Result<bool, Fault> { let mut good = true; while *pad > 0 { *pad -= 1; if buf_sputc(s, b, fill)? == EOF { good = false; } } Ok(good) };
+    if flags & (LEFT | INTERNAL) == 0 && !filled(&mut pad)? { whole = false; }
+    if first.1 != 0 && v_xsputn(s, b, first.0, first.1)? != first.1 { whole = false; }
+    if flags & INTERNAL != 0 && !filled(&mut pad)? { whole = false; }
+    if v_xsputn(s, b, rest.0, rest.1)? != rest.1 { whole = false; }
+    if !filled(&mut pad)? { whole = false; }
+    if !whole { fails(s, ios, FAILBIT | BADBIT)?; }
+    Ok(())
+}
+/// The private function of this name: both are texts that end with 0.
+pub fn out_writepad<S: Sys>(s: &S, this: u64, first: u64, rest: u64) -> Answer {
+    let sizes = (s.length(first, 1)?, s.length(rest, 1)?);
+    padded(s, ios_of(s, this)?, (first, sizes.0), (rest, sizes.1))?;
+    Ok(this)
+}
+/// The same with texts of Mast's own, which the program's buffer may be asked to write.
+fn numbered<S: Sys>(s: &S, this: u64, first: &Buffer<S>, rest: &Buffer<S>) -> Result<(), Fault> {
+    let at = crate::process::guest_keep(s, first.size + rest.size + 2);
+    if at == 0 { return Err(Fault::Access(0, 1)); }
+    s.give(at, first.at, first.size)?;
+    let second = at + first.size + 1;
+    s.give(second, rest.at, rest.size)?;
+    let r = padded(s, ios_of(s, this)?, (at, first.size), (second, rest.size));
+    crate::k_memory::free_guest(s, at);
+    r
+}
+pub fn out_text<S: Sys>(s: &S, this: u64, text: u64) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let k = if text == 0 { 0 } else { s.length(text, 1)? };
+    padded(s, ios_of(s, this)?, (0, 0), (text, k))?;
+    out_osfx(s, this)?;
+    Ok(this)
+}
+pub fn out_char<S: Sys>(s: &S, this: u64, c: u64) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    if n(s, ios, WIDTH)? == 0 {
+        let b = p(s, ios, BUFFER)?;
+        // One that can't be written is given to overflow once more.
+        if buf_sputc(s, b, c & 0xFF)? == EOF && v_overflow(s, b, c & 0xFF)? == EOF { fails(s, ios, FAILBIT | BADBIT)?; }
+    } else {
+        let (first, mut rest) = (Buffer::new(s), Buffer::new(s));
+        rest.byte(c & 0xFF);
+        numbered(s, this, &first, &rest)?;
+    }
+    out_osfx(s, this)?;
+    Ok(this)
+}
+fn digits_of<S: Sys>(b: &mut Buffer<S>, v: u64, base: u64, upper: bool) {
+    let mut unit = 1u64;
+    while v / unit >= base { unit *= base; }
+    while unit > 0 { let d = v / unit % base; b.byte(if d < 10 { 48 + d } else if upper { 55 + d } else { 87 + d }); unit /= base; }
+}
+/// A whole number: its bits, how many it has, and whether it has a sign.
+fn number<S: Sys>(s: &S, this: u64, v: u64, bits: u32, signed: bool) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let flags = n(s, ios_of(s, this)?, FLAGS)?;
+    let v = v & (0xFFFFFFFFFFFFFFFF >> (64 - bits));
+    let (mut first, mut rest) = (Buffer::new(s), Buffer::new(s));
+    let upper = flags & UPPERCASE != 0;
+    if flags & (OCT | HEX) != 0 {
+        let hex = flags & HEX != 0;
+        if flags & SHOWBASE != 0 && v != 0 { first.byte(48); if hex { first.byte(if upper { 88 } else { 120 }); } }
+        digits_of(&mut rest, v, if hex { 16 } else { 8 }, upper);
+    } else {
+        let below = signed && v >> (bits - 1) != 0;
+        if below { rest.byte(45); } else if flags & SHOWPOS != 0 && v != 0 { first.byte(43); }
+        digits_of(&mut rest, if below { minus(v) & (0xFFFFFFFFFFFFFFFF >> (64 - bits)) } else { v }, 10, false);
+    }
+    numbered(s, this, &first, &rest)?;
+    out_osfx(s, this)?;
+    Ok(this)
+}
+pub fn out_i16<S: Sys>(s: &S, this: u64, v: u64) -> Answer { number(s, this, v, 16, true) }
+pub fn out_u16<S: Sys>(s: &S, this: u64, v: u64) -> Answer { number(s, this, v, 16, false) }
+pub fn out_i32<S: Sys>(s: &S, this: u64, v: u64) -> Answer { number(s, this, v, 32, true) }
+pub fn out_u32<S: Sys>(s: &S, this: u64, v: u64) -> Answer { number(s, this, v, 32, false) }
+pub fn out_pointer<S: Sys>(s: &S, this: u64, v: u64) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let (mut first, mut rest) = (Buffer::new(s), Buffer::new(s));
+    first.byte(48);
+    first.byte(if v != 0 && flag(s, ios_of(s, this)?, UPPERCASE)? { 88 } else { 120 });
+    let mut i = 2 * crt::word(s);
+    while i > 0 { i -= 1; let d = (v >> (4 * i) as u32) & 15; rest.byte(if d < 10 { 48 + d } else { 55 + d }); }
+    numbered(s, this, &first, &rest)?;
+    out_osfx(s, this)?;
+    Ok(this)
+}
+/// A real number, as printf writes it with the letter and the flags that the format has, and no more digits than the type.
+fn decimal<S: Sys>(s: &S, this: u64, v: u64, most_digits: u64) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    let flags = n(s, ios, FLAGS)?;
+    let wanted = int(n(s, ios, PRECISION)?);
+    let precision = if negative(wanted) || wanted > most_digits { most_digits } else { wanted };
+    let letter = match flags & (SCIENTIFIC | FIXED) { SCIENTIFIC => 101u64, FIXED => 102, _ => 103 };
+    let mut f = Buffer::new(s);
+    f.unit(37);
+    if flags & SHOWPOS != 0 { f.unit(43); }
+    if flags & SHOWPOINT != 0 { f.unit(35); }
+    f.unit(46);
+    f.number(precision, true);
+    f.unit(if flags & UPPERCASE != 0 && letter != 102 { letter - 32 } else { letter });
+    let list = crate::process::guest_keep(s, 8);
+    if list == 0 { return Err(Fault::Access(0, 1)); }
+    s.w64(list, v)?;
+    let text = crate::format::print(s, f.done(), list, crate::format::OLD_NUMBERS, 0);
+    crate::k_memory::free_guest(s, list);
+    let (mut first, mut rest) = (Buffer::new(s), Buffer::new(s));
+    if let Some(w) = text? {
+        let mut i = 0u64;
+        while i < w.count { let c = w.get(i); if i == 0 && (c == 43 || c == 45) { first.byte(c); } else { rest.byte(c); } i += 1; }
+    }
+    numbered(s, this, &first, &rest)?;
+    out_osfx(s, this)?;
+    Ok(this)
+}
+pub fn out_f64<S: Sys>(s: &S, this: u64, v: u64) -> Answer { decimal(s, this, v, 15) }
+pub fn out_f32<S: Sys>(s: &S, this: u64, v: u64) -> Answer { decimal(s, this, (f32::from_bits(v as u32) as f64).to_bits(), 6) }
+/// All that another buffer has.
+pub fn out_buffer<S: Sys>(s: &S, this: u64, from: u64) -> Answer {
+    if out_opfx(s, this)? == 0 { return Ok(this); }
+    let ios = ios_of(s, this)?;
+    let b = p(s, ios, BUFFER)?;
+    while from != 0 {
+        let c = buf_sbumpc(s, from)?;
+        if c == EOF { break; }
+        if buf_sputc(s, b, c)? == EOF { fails(s, ios, FAILBIT)?; break; }
+    }
+    out_osfx(s, this)?;
+    Ok(this)
+}
+pub fn out_seekp<S: Sys>(s: &S, this: u64, to: u64) -> Answer { seek(s, this, to, None, OUT) }
+pub fn out_seekp_from<S: Sys>(s: &S, this: u64, by: u64, from: u64) -> Answer { seek(s, this, by, Some(from), OUT) }
+pub fn out_tellp<S: Sys>(s: &S, this: u64) -> Answer { place(s, this, OUT) }
+
+// The manipulators.
+
+pub fn do_flush<S: Sys>(s: &S, stream: u64) -> Answer { out_flush(s, stream) }
+pub fn do_endl<S: Sys>(s: &S, stream: u64) -> Answer { out_char(s, stream, 10)?; out_flush(s, stream) }
+pub fn do_ends<S: Sys>(s: &S, stream: u64) -> Answer { out_char(s, stream, 0) }
+pub fn do_ws<S: Sys>(s: &S, stream: u64) -> Answer { in_eatwhite(s, stream)?; Ok(stream) }
+pub fn do_dec<S: Sys>(s: &S, ios: u64) -> Answer { ios_setf_in(s, ios, DEC, DEC | OCT | HEX)?; Ok(ios) }
+pub fn do_hex<S: Sys>(s: &S, ios: u64) -> Answer { ios_setf_in(s, ios, HEX, DEC | OCT | HEX)?; Ok(ios) }
+pub fn do_oct<S: Sys>(s: &S, ios: u64) -> Answer { ios_setf_in(s, ios, OCT, DEC | OCT | HEX)?; Ok(ios) }

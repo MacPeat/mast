@@ -1153,7 +1153,7 @@ fn start<S: Sys>(s: &S, m: u64, fixed: bool) -> Result<bool, Fault> {
     poke(m + TURN, last + 1);
     // A C++ runtime of Mast's has its vftables and types filled.
     if peek(m + STATE) & SYSTEM != 0 {
-        crate::cxxlib::prepare(s, m); crate::com::prepare(s, m); crate::comobj::prepare(s, m); crate::crt::prepare(s, m);
+        crate::cxxlib::prepare(s, m); crate::com::prepare(s, m); crate::comobj::prepare(s, m); crate::crt::prepare(s, m); crate::streams::prepare(s, m);
         // Nothing of theirs is the guest's code, except in those that Mast brings along, as SDL.
         if peek(m + ENTRY) == 0 { return Ok(true); }
     }
@@ -1339,7 +1339,8 @@ pub fn end<S: Sys>(s: &S) -> Result<(), Fault> {
             if peek(m + STATE) & (STARTED | SYSTEM) == STARTED && (last == 0 || peek(m + TURN) > peek(last + TURN)) { last = m; }
             i += 1;
         }
-        if last == 0 { return Ok(()); }
+        // The DLL of the old C++ streams, on which the others may still have written, comes after them.
+        if last == 0 { return crate::streams::finish(s); }
         stop(s, last, 1)?;
     }
 }

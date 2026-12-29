@@ -361,7 +361,7 @@ def image(library, code, place=None, tables32=None, arm=False, libraries=None):
     it is the one of 32-bit programs, PE32, whose number that is, and with `arm` the one of ARM64 programs."""
     if place is not None:
         library = narrowed(library, code)
-    if library.name in ('ntdll.dll', 'msvcrt.dll'):
+    if library.name in ('ntdll.dll', 'msvcrt.dll', 'msvcirt.dll'):
         library = rooted(library, libraries, (lambda other: other) if place is None else (lambda other: narrowed(other, code)))
     text, data, places = bytearray(), bytearray(), {}
     rows = list(library.exports.values())

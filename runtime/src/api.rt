@@ -5632,6 +5632,299 @@ pub fn msi_main_MsiExtractPatchXMLDataW(t: u64, a0: u64, a1: u64, a2: u64, a3: u
 pub fn msi_main_MsiExtractPatchXMLDataA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::msi_main::MsiExtractPatchXMLDataA(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn msi_ui_MastMsiDialogProc(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::msi_ui::MastMsiDialogProc(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn msi_main_MsiExecStart(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::msi_main::MsiExecStart(&s, a0); finish(&s, m, r) }
+pub fn streams_init_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::init_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_init_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::init_new(&s, a0); finish(&s, m, r) }
+pub fn streams_file_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_file_of(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_of(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_file_with(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_with(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_file_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_new(&s, a0); finish(&s, m, r) }
+pub fn streams_iofile_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_iofile_on(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_on(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_iofile_with(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_with(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_iofile_named(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_named(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_iofile_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ifile_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_ifile_on(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_on(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_ifile_with(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_with(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_ifile_named(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_named(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_ifile_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_new(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_with(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_with(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_io_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::io_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_io_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::io_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_io_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::io_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_in_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_in_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_cin_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cin_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_cin_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cin_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_cin_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cin_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_itext_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::itext_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_itext_of(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::itext_of(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_itext_with(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::itext_with(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_ofile_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_ofile_on(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_on(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_ofile_with(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_with(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_ofile_named(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_named(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_ofile_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_out_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_cout_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cout_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_cout_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cout_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_cout_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cout_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_otext_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::otext_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_otext_with(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::otext_with(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_otext_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::otext_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_stdio_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_stdio_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_iostdio_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iostdio_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_iostdio_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iostdio_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_with(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_with(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_new(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_iotext_copy(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iotext_copy(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_iotext_with(t: u64, a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iotext_with(&s, a0, a1, a2, a3, a4); finish(&s, m, r) }
+pub fn streams_iotext_new(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iotext_new(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_text_copy(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_copy(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_text_sized(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_sized(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_text_given(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_given(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_text_in(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_in(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_text_new(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_new(&s, a0); finish(&s, m, r) }
+pub fn streams_init_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::init_end(&s, a0); finish(&s, m, r) }
+pub fn streams_file_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_end(&s, a0); finish(&s, m, r) }
+pub fn streams_in_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_end(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_end(&s, a0); finish(&s, m, r) }
+pub fn streams_out_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_end(&s, a0); finish(&s, m, r) }
+pub fn streams_stdio_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_end(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_end(&s, a0); finish(&s, m, r) }
+pub fn streams_text_end(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_end(&s, a0); finish(&s, m, r) }
+pub fn streams_init_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::init_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_file_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_set(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_set(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_set(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_set(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_stdio_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_text_assign(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_assign(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_char(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_char(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_i16(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_i16(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_u16(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_u16(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_i32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_i32(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_u32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_u32(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_long(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_long(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_f32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_f32(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_f64(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_f64(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_long_double(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_long_double(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_do(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_do(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_stream_do_ios(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stream_do_ios(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_text(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_text(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_buffer(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_buffer(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_char(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_char(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_i16(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_i16(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_u16(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_u16(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_i32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_i32(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_u32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_u32(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_f32(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_f32(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_f64(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_f64(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_do(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_do(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_buffer(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_buffer(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_text(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_text(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_pointer(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_pointer(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_not(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_not(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_pointer(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_pointer(&s, a0); finish(&s, m, r) }
+pub fn streams_iofile_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_over(&s, a0); finish(&s, m, r) }
+pub fn streams_ifile_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_over(&s, a0); finish(&s, m, r) }
+pub fn streams_io_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::io_over(&s, a0); finish(&s, m, r) }
+pub fn streams_in_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_over(&s, a0); finish(&s, m, r) }
+pub fn streams_cin_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cin_over(&s, a0); finish(&s, m, r) }
+pub fn streams_itext_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::itext_over(&s, a0); finish(&s, m, r) }
+pub fn streams_ofile_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_over(&s, a0); finish(&s, m, r) }
+pub fn streams_out_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_over(&s, a0); finish(&s, m, r) }
+pub fn streams_cout_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cout_over(&s, a0); finish(&s, m, r) }
+pub fn streams_otext_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::otext_over(&s, a0); finish(&s, m, r) }
+pub fn streams_iostdio_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iostdio_over(&s, a0); finish(&s, m, r) }
+pub fn streams_iotext_over(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iotext_over(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_allocate(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_allocate(&s, a0); finish(&s, m, r) }
+pub fn streams_file_attach(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_attach(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_on_attach(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_attach(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_bad(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_bad(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_base(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_base(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_bitalloc(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_bitalloc(&s); finish(&s, m, r) }
+pub fn streams_buf_blen(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_blen(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_clear(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_clear(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_file_close(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_close(&s, a0); finish(&s, m, r) }
+pub fn streams_on_close(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_close(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_clrlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_clrlock(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_clrlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_clrlock(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_dbp(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_dbp(&s, a0); finish(&s, m, r) }
+pub fn streams_do_dec(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::do_dec(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_set_delbuf(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_set_delbuf(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_delbuf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_delbuf(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_doallocate(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_doallocate(&s, a0); finish(&s, m, r) }
+pub fn streams_text_doallocate(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_doallocate(&s, a0); finish(&s, m, r) }
+pub fn streams_in_eatwhite(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_eatwhite(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_eback(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_eback(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_ebuf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_ebuf(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_egptr(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_egptr(&s, a0); finish(&s, m, r) }
+pub fn streams_do_endl(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::do_endl(&s, a0); finish(&s, m, r) }
+pub fn streams_do_ends(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::do_ends(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_eof(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_eof(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_epptr(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_epptr(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_fail(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_fail(&s, a0); finish(&s, m, r) }
+pub fn streams_file_fd(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_fd(&s, a0); finish(&s, m, r) }
+pub fn streams_on_fd_of(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_fd_of(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_set_fill(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_set_fill(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_fill(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_fill(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_set_flags(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_set_flags(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_flags(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_flags(&s, a0); finish(&s, m, r) }
+pub fn streams_do_flush(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::do_flush(&s, a0); finish(&s, m, r) }
+pub fn streams_out_flush(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_flush(&s, a0); finish(&s, m, r) }
+pub fn streams_text_freeze(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_freeze(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_gbump(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_gbump(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_gcount(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_gcount(&s, a0); finish(&s, m, r) }
+pub fn streams_in_get_until(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_get_until(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_in_get_char(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_get_char(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_get_buffer(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_get_buffer(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_in_get_text(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_get_text(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_in_get(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_get(&s, a0); finish(&s, m, r) }
+pub fn streams_in_getdouble(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_getdouble(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_in_getint(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_getint(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_getline(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_getline(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_ios_good(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_good(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_gptr(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_gptr(&s, a0); finish(&s, m, r) }
+pub fn streams_do_hex(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::do_hex(&s, a0); finish(&s, m, r) }
+pub fn streams_in_ignore(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_ignore(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_in_avail(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_in_avail(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_init(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_init(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_ipfx(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_ipfx(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_file_is_open(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_is_open(&s, a0); finish(&s, m, r) }
+pub fn streams_on_is_open(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_is_open(&s, a0); finish(&s, m, r) }
+pub fn streams_in_isfx(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_isfx(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_word(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_word(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_lock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_lock(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_lock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_lock(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_lockbuf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_lockbuf(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_lockc(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_lockc(&s); finish(&s, m, r) }
+pub fn streams_ios_lockptr(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_lockptr(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_lockptr(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_lockptr(&s, a0); finish(&s, m, r) }
+pub fn streams_do_oct(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::do_oct(&s, a0); finish(&s, m, r) }
+pub fn streams_file_open(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_open(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_iofile_open(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_open(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_ifile_open(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_open(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_ofile_open(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_open(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_out_opfx(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_opfx(&s, a0); finish(&s, m, r) }
+pub fn streams_out_osfx(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_osfx(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_out_waiting(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_out_waiting(&s, a0); finish(&s, m, r) }
+pub fn streams_file_overflow(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_overflow(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_stdio_overflow(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_overflow(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_text_overflow(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_overflow(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_stdio_pbackfail(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_pbackfail(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_pbackfail(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_pbackfail(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_pbase(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_pbase(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_pbump(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_pbump(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_on_pcount(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_pcount(&s, a0); finish(&s, m, r) }
+pub fn streams_in_peek(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_peek(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_pptr(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_pptr(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_set_precision(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_set_precision(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_precision(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_precision(&s, a0); finish(&s, m, r) }
+pub fn streams_out_put(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_put(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_putback(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_putback(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_on_rdbuf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_rdbuf(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_rdbuf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_rdbuf(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_rdstate(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_rdstate(&s, a0); finish(&s, m, r) }
+pub fn streams_in_read(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_read(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_sbumpc(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_sbumpc(&s, a0); finish(&s, m, r) }
+pub fn streams_in_seekg(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_seekg(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_seekg_from(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_seekg_from(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_file_seekoff(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_seekoff(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_stdio_seekoff(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_seekoff(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_buf_seekoff(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_seekoff(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_text_seekoff(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_seekoff(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_out_seekp(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_seekp(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_seekp_from(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_seekp_from(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_seekpos(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_seekpos(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_setb(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_setb(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_file_setbuf(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_setbuf(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_on_setbuf(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_setbuf(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_setbuf(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_setbuf(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_text_setbuf(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_setbuf(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_ios_setf(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_setf(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_setf_in(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_setf_in(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_setg(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_setg(&s, a0, a1, a2, a3); finish(&s, m, r) }
+pub fn streams_ios_setlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_setlock(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_setlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_setlock(&s, a0); finish(&s, m, r) }
+pub fn streams_file_setmode(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_setmode(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_on_setmode(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_setmode(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_setp(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_setp(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_stdio_setrwbuf(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_setrwbuf(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_sgetc(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_sgetc(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_sgetn(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_sgetn(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_snextc(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_snextc(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_sputbackc(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_sputbackc(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_sputc(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_sputc(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_sputn(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_sputn(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_stdio_stdiofile(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_stdiofile(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_stossc(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_stossc(&s, a0); finish(&s, m, r) }
+pub fn streams_on_str(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::on_str(&s, a0); finish(&s, m, r) }
+pub fn streams_text_str(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_str(&s, a0); finish(&s, m, r) }
+pub fn streams_file_sync(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_sync(&s, a0); finish(&s, m, r) }
+pub fn streams_in_sync(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_sync(&s, a0); finish(&s, m, r) }
+pub fn streams_stdio_sync(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_sync(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_sync(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_sync(&s, a0); finish(&s, m, r) }
+pub fn streams_text_sync(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_sync(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_sync_with_stdio(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_sync_with_stdio(&s); finish(&s, m, r) }
+pub fn streams_in_tellg(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_tellg(&s, a0); finish(&s, m, r) }
+pub fn streams_out_tellp(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_tellp(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_set_tie(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_set_tie(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_tie(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_tie(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_set_unbuffered(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_set_unbuffered(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_buf_unbuffered(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_unbuffered(&s, a0); finish(&s, m, r) }
+pub fn streams_file_underflow(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_underflow(&s, a0); finish(&s, m, r) }
+pub fn streams_stdio_underflow(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_underflow(&s, a0); finish(&s, m, r) }
+pub fn streams_text_underflow(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_underflow(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_unlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_unlock(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_unlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_unlock(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_unlockbuf(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_unlockbuf(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_unlockc(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_unlockc(&s); finish(&s, m, r) }
+pub fn streams_ios_unsetf(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_unsetf(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_set_width(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_set_width(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_width(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_width(&s, a0); finish(&s, m, r) }
+pub fn streams_out_write(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_write(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_out_writepad(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_writepad(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_do_ws(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::do_ws(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_xalloc(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_xalloc(&s); finish(&s, m, r) }
+pub fn streams_buf_xsgetn(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_xsgetn(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams_buf_xsputn(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_xsputn(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn streams__mtlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::_mtlock(&s, a0); finish(&s, m, r) }
+pub fn streams__mtunlock(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::_mtunlock(&s, a0); finish(&s, m, r) }
+pub fn streams_buf_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::buf_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_file_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::file_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_text_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::text_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_stdio_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::stdio_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_in_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::in_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_out_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::out_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_io_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::io_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_cin_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cin_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_cout_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::cout_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ifile_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ifile_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ofile_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ofile_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_iofile_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iofile_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_itext_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::itext_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_otext_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::otext_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_iotext_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iotext_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_iostdio_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::iostdio_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_init_delete(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::init_delete(&s, a0, a1); finish(&s, m, r) }
+pub fn streams_ios_lock_c(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_lock_c(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_unlock_c(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_unlock_c(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_lockbuf_c(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_lockbuf_c(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_unlockbuf_c(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_unlockbuf_c(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_setlock_c(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_setlock_c(&s, a0); finish(&s, m, r) }
+pub fn streams_ios_clrlock_c(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::streams::ios_clrlock_c(&s, a0); finish(&s, m, r) }
 pub fn xmldom_DllGetClassObject(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmldom::DllGetClassObject(&s, a0, a1, a2); finish(&s, m, r) }
 pub fn xmldom_DllCanUnloadNow(t: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmldom::DllCanUnloadNow(&s); finish(&s, m, r) }
 pub fn xmldom_MastXml_CreateInstance(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::xmldom::MastXml_CreateInstance(&s, a0, a1, a2, a3); finish(&s, m, r) }

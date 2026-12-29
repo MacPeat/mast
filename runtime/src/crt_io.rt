@@ -51,14 +51,48 @@ fn slot<S: Sys>(s: &S, fd: u64) -> Option<u64> {
     let at = c(s, crt::FILES) + 16 * i;
     if peek(at + 8) & OPEN == 0 { None } else { Some(at) }
 }
+/// Whether a descriptor is in text mode.
+pub fn in_text<S: Sys>(s: &S, fd: u64) -> bool { match slot(s, fd) { Some(at) => peek(at + 8) & TEXT != 0, None => false } }
 fn new_fd<S: Sys>(s: &S, handle: u64, flags: u64) -> Option<u64> {
     let mut i = 0u64;
     while i < LIMIT {
         let at = c(s, crt::FILES) + 16 * i;
-        if peek(at + 8) & OPEN == 0 { poke(at, handle); poke(at + 8, flags | OPEN); return Some(i); }
+        if peek(at + 8) & OPEN == 0 { poke(at, handle); mark(s, at, flags | OPEN); return Some(i); }
         i += 1;
     }
     None
+}
+/// A descriptor's new flags, which msvcrt.dll's table shows too.
+fn mark<S: Sys>(s: &S, at: u64, flags: u64) { poke(at + 8, flags); show_fd(s, at); }
+/// msvcrt.dll's `__pioinfo`, which old DLLs read, such as msvcirt.dll to see whether a file is in text mode: pointers to 32 descriptors
+/// each. The layout is the one that Perl's win32.h and Ruby's win32.c have: the handle, a byte of flags, a byte that was read ahead from
+/// a pipe, whether there is a lock, and the lock. What a program writes there has no effect.
+pub fn show_fds<S: Sys>(s: &S, table: u64) {
+    set_c(s, crt::SHOWN_FILES, table);
+    let mut i = 0u64;
+    while i < LIMIT { let at = c(s, crt::FILES) + 16 * i; if i < 32 || peek(at + 8) & OPEN != 0 { show_fd(s, at); } i += 1; }
+}
+fn show_fd<S: Sys>(s: &S, at: u64) {
+    let table = c(s, crt::SHOWN_FILES);
+    if table == 0 { return; }
+    let (i, w) = ((at - c(s, crt::FILES)) / 16, crt::word(s));
+    let (size, lock) = if s.narrow() { (0x24u64, 0x0Cu64) } else { (0x38, 0x10) };
+    let place = table + w * (i / 32);
+    let mut part = crt::peek_word(s, place);
+    if part == 0 {
+        part = crate::process::guest_keep(s, 32 * size);
+        if part == 0 { return; }
+        // A lock that nobody has.
+        let mut k = 0u64;
+        while k < 32 { poke32(part + size * k + lock - 4, 1); poke32(part + size * k + lock + w, 0xFFFFFFFF); k += 1; }
+        crt::poke_word(s, place, part);
+    }
+    let one = part + size * (i % 32);
+    let flags = peek(at + 8);
+    let is = |bit: u64, shown: u64| if flags & bit != 0 { shown } else { 0 };
+    let device = flags & OPEN != 0 && device(s, i);
+    crt::poke_word(s, one, if flags & OPEN != 0 { peek(at) } else { END });
+    poke8(one + w, is(OPEN, 1) | is(ENDED, 2) | is(APPEND, 0x20) | if device { 0x40 } else { 0 } | is(TEXT, 0x80));
 }
 /// Bytes of the file as they are. At the end there are none.
 fn raw_read<S: Sys>(s: &S, fd: u64, to: u64, n: u64) -> Option<u64> {
@@ -142,7 +176,7 @@ pub fn _creat<S: Sys>(s: &S, name: u64, mode: u64) -> Answer { _open(s, name, 0x
 /// A path in bytes: in UTF-8 if the locale is, and else in the ANSI code page.
 pub fn narrow_name<S: Sys>(s: &S, at: u64) -> Result<Wide, Fault> { let n = s.length(at, 1)?; Ok(text::widen(s, crt::text_page(s), s.span(at, n + 1, READ)?, n).0) }
 fn close_fd<S: Sys>(s: &S, at: u64) -> bool {
-    poke(at + 8, 0);
+    mark(s, at, 0);
     let r = object::close(s, peek(at));
     if r != SUCCESS { from_windows(s, win32(r)); }
     r == SUCCESS
@@ -161,7 +195,7 @@ pub fn _read<S: Sys>(s: &S, fd: u64, to: u64, n: u64) -> Answer {
         while i < m {
             let mut v = peek8(b + i);
             i += 1;
-            if v == 26 { if !device(s, fd) { poke(at + 8, peek(at + 8) | ENDED); } break; }
+            if v == 26 { if !device(s, fd) { mark(s, at, peek(at + 8) | ENDED); } break; }
             if v == 13 {
                 // The byte after the last one is read ahead, to see whether it belongs to this.
                 if i == m && raw_read(s, fd, b + m, 1) == Some(1) { if peek8(b + m) == 10 { v = 10; } else { step_back(s, at); } }
@@ -195,7 +229,7 @@ pub fn _write<S: Sys>(s: &S, fd: u64, from: u64, n: u64) -> Answer {
 }
 fn seek_fd<S: Sys>(s: &S, fd: u64, by: u64, from: u64) -> Answer {
     let Some(at) = slot(s, fd) else { return invalid(s, EBADF, END); };
-    poke(at + 8, peek(at + 8) & !ENDED);
+    if peek(at + 8) & ENDED != 0 { mark(s, at, peek(at + 8) & !ENDED); }
     match k_files::seek(s, peek(at), by, from & 0xFFFFFFFF) { Ok(v) => Ok(v), Err(e) => { set_last_error(s, e); from_windows(s, e); Ok(END) } }
 }
 pub fn _lseeki64<S: Sys>(s: &S, fd: u64, by: u64, from: u64) -> Answer { seek_fd(s, fd, by, from) }
@@ -248,7 +282,7 @@ pub fn _setmode<S: Sys>(s: &S, fd: u64, mode: u64) -> Answer {
     let Some(at) = slot(s, fd) else { return invalid(s, EBADF, END); };
     let kind = match mode & 0xFFFFFFFF { 0x4000 => TEXT, 0x8000 => 0, 0x10000 | 0x20000 => TEXT | UTF16, 0x40000 => TEXT | UTF8, _ => return invalid(s, EINVAL, END) };
     let old = peek(at + 8);
-    poke(at + 8, (old & !(TEXT | UTF16 | UTF8)) | kind);
+    mark(s, at, (old & !(TEXT | UTF16 | UTF8)) | kind);
     Ok(if old & UTF16 != 0 { 0x20000 } else if old & UTF8 != 0 { 0x40000 } else if old & TEXT != 0 { 0x4000 } else { 0x8000 })
 }
 /// _LK_UNLCK 0, _LK_LOCK 1, _LK_NBLCK 2, _LK_RLCK 3 and _LK_NBRLCK 4. Those that wait try ten times, a second apart.
@@ -565,7 +599,7 @@ pub fn _wfreopen_s<S: Sys>(s: &S, to: u64, name: u64, mode: u64, at: u64) -> Ans
 pub fn with_fd<S: Sys>(s: &S, fd: u64, mode: Wide) -> Answer {
     if slot(s, fd) == None { return invalid(s, EBADF, 0); }
     let Some((flags, state)) = parse_mode(s, mode)? else { return Ok(0); };
-    match slot(s, fd) { Some(at) => { if flags & 0x8000 != 0 { poke(at + 8, peek(at + 8) & !TEXT); } if flags & 0x4000 != 0 { poke(at + 8, peek(at + 8) | TEXT); } } None => {} }
+    match slot(s, fd) { Some(at) => { if flags & 0x8000 != 0 { mark(s, at, peek(at + 8) & !TEXT); } if flags & 0x4000 != 0 { mark(s, at, peek(at + 8) | TEXT); } } None => {} }
     let place = new_place(s)?;
     if place == 0 { return bad(s, ENOMEM, 0); }
     let r = crt::record(s);
