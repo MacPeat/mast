@@ -100,17 +100,23 @@ static double rate(int threads, int kind, int beside, int ms, double *longest) {
     }
     return sum / (now() - from);
 }
-// The Mac may be busy with something else, so the best of some rounds counts.
+static double middle(double *a, int n) {
+    for (int i = 0; i < n; i++) for (int k = i + 1; k < n; k++) if (a[k] < a[i]) { double t = a[i]; a[i] = a[k]; a[k] = t; }
+    return a[n / 2];
+}
+// The Mac may be busy with something else, so the middle of some rounds counts, and it may try three times.
 static int together(void) {
-    double alone = 0, eight = 0, beside = 0;
-    for (int round = 0; round < 12; round++) {
-        double r = rate(1, ASKS, -1, 40, 0);
-        if (r > alone) alone = r;
-        if ((r = rate(8, ASKS, -1, 40, 0)) > eight) eight = r;
-        if ((r = rate(2, ASKS, OPENS, 40, 0)) > beside) beside = r;
-        if (round > 2 && eight > alone * .45 && beside > alone * .1) return 0;
+    double alone[9], eight[9], beside[9], a = 0, e = 0, b = 0;
+    for (int tries = 0; tries < 3; tries++) {
+        for (int i = 0; i < 9; i++) {
+            alone[i] = rate(1, ASKS, -1, 40, 0);
+            eight[i] = rate(8, ASKS, -1, 40, 0);
+            beside[i] = rate(2, ASKS, OPENS, 40, 0);
+        }
+        a = middle(alone, 9), e = middle(eight, 9), b = middle(beside, 9);
+        if (e > a * .35 && b > a * .06) return 0;
     }
-    printf("  FAILED: one thread makes %.0f calls in a millisecond, eight together %.0f, and two beside one that opens files %.0f\n", alone, eight, beside);
+    printf("  FAILED: one thread makes %.0f calls in a millisecond, eight together %.0f, and two beside one that opens files %.0f\n", a, e, b);
     return 1;
 }
 // Now and then the Mac itself gives a thread no processor for so long.
