@@ -37,6 +37,11 @@ if [[ -z $only || " $only " = *" full "* ]]; then
   echo "full"
   if timeout 90 "$mast" run full.exe > "$out/full.txt" 2>&1; then echo "  ok"; else cat "$out/full.txt"; echo "  FAILED"; failed=$((failed + 1)); fi
 fi
+if [[ -z $only || " $only " = *" names "* ]]; then
+  $compiler-gcc -O1 -Wall -static "$here/names.c" -o "$out/names.exe"
+  echo "names"
+  if timeout 90 "$mast" run names.exe > "$out/names.txt" 2>&1; then echo "  ok"; else cat "$out/names.txt"; echo "  FAILED"; failed=$((failed + 1)); fi
+fi
 for part in reader hevc sound files async streams platform sources decoders converters registered write; do play $part; done
 for part in session grab sink engine texture play; do play $part; done
 for part in graph windowless grabber capture custom devices dxcore; do play $part; done
