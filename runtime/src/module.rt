@@ -674,21 +674,26 @@ fn ordered<S: Sys>(s: &S, wanted: Wide, from: Wide, asker: u64, order: Order) ->
     let last = wanted.after_last(92);
     let name = wanted.from(last);
     let of_system = last == 0 || (last == system.count + 1 && text::same(wanted.first(system.count), system));
-    let turns: [bool; 2] = match order { Order::Native => [true, true], Order::Own => [false, false], Order::NativeFirst => [true, false], Order::OwnFirst => [false, true], _ => { return Err(DLL_NOT_FOUND); } };
+    let exe = full_path(nth(s, 0));
+    let beside = [from, exe.first(exe.after_last(92))];
+    // A mod's DLL beside the program loads the one that it stands before by its whole path, and mustn't get itself, whose functions
+    // would call themselves without end: once the program's own is there, the whole path leads to Windows'.
+    let mut there = false;
+    if of_system && last != 0 { for folder in beside.iter() { if folder.count != 0 && loaded(s, join(s, *folder, name)).is_some() { there = true; } } }
+    let turns: [bool; 2] = match order { Order::Native if there => [true, false], Order::Native => [true, true], Order::Own => [false, false], Order::NativeFirst => [true, false], Order::OwnFirst => [false, true], _ => { return Err(DLL_NOT_FOUND); } };
     for native in turns.iter() {
         if *native {
             let mut wrong = None;
-            let exe = full_path(nth(s, 0));
             let mut at: Option<Wide> = None;
             if !of_system { let whole = path::full(s, wanted); if fits(s, whole, &mut wrong) { at = Some(whole); } } else {
-                // A mod's DLL beside the program loads the one that it stands before by its whole path, and mustn't get itself.
-                let near = last == 0 || order == Order::Native;
-                for folder in [from, exe.first(exe.after_last(92))].iter() {
+                let near = last == 0 || (order == Order::Native && !there);
+                for folder in beside.iter() {
                     if near && at == None && folder.count != 0 && fits(s, join(s, *folder, name), &mut wrong) { at = Some(join(s, *folder, name)); }
                 }
-                // What a setup put into System32 is in the container, over Mast's own.
+                // What a setup put into System32 is in the container or among the add-ons, over Mast's own. The engines' DLLs are seen there
+                // too, and are Mast's: only `from_bridge` ties them to their engine.
                 let place = join(s, system, name);
-                if at == None { if let Ok(spot) = path::resolve(s, place) { if let Ok(f) = file::find(s, spot.drive, spot.path) { if f.root != s.p(ROOT_SYSTEM) && fits(s, place, &mut wrong) { at = Some(place); } } } }
+                if at == None { if let Ok(spot) = path::resolve(s, place) { if let Ok(f) = file::find(s, spot.drive, spot.path) { if f.root != s.p(ROOT_SYSTEM) && f.root != s.p(ROOT_FONTS) && fits(s, place, &mut wrong) { at = Some(place); } } } }
             }
             if let Some(at) = at { return match loaded(s, at) { Some(m) => Ok(m), None => enter(s, at, true) }; }
         } else {
