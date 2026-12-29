@@ -472,6 +472,7 @@ uint64_t mast_arm_apart(uint64_t own, uint64_t at) { (void)own; (void)at; return
 uint64_t mast_ec_start(uint64_t maps) { (void)maps; return 0; }
 uint64_t mast_ec_helper(uint64_t which) { (void)which; return 0; }
 uint64_t mast_ec_put_thunk(uint64_t at) { (void)at; return 0; }
+uint64_t mast_ec_library(uint64_t base) { (void)base; return 0; }
 uint64_t mast_ec_code(uint64_t at, uint64_t size) { (void)at; (void)size; return 0; }
 uint64_t mast_ec_data(uint64_t at, uint64_t size) { (void)at; (void)size; return 0; }
 

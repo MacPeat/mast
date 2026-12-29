@@ -354,6 +354,8 @@ fn copy_up<S: Sys>(s: &S, found: Found, given: u64) -> Result<Found, u64> {
         s.set_times(file, found.stat.accessed, found.stat.written);
         s.close(from);
         s.close(file);
+        // Another thread may have done the same meanwhile, and may have written to its copy already: that one stays.
+        if let Ok(theirs) = look(s, root, to) { s.remove(root, part, false); return Ok(theirs); }
         if result.is_ok() { result = s.rename(root, part, root, to); }
         match result { Ok(_) => {}, Err(e) => { s.remove(root, part, false); return Err(from_host(e)); } }
     }
@@ -362,6 +364,7 @@ fn copy_up<S: Sys>(s: &S, found: Found, given: u64) -> Result<Found, u64> {
 
 /// The host writes less than it was given when the volume is full.
 const NO_SPACE: u64 = 28;
+/// Other threads run meanwhile, as with a program's own reads and writes of that size.
 pub fn copy_all<S: Sys>(s: &S, from: u64, to: u64) -> Done {
     let room = 0x40000u64;
     let b = keep(room);
@@ -369,7 +372,7 @@ pub fn copy_all<S: Sys>(s: &S, from: u64, to: u64) -> Done {
     let result = loop {
         match s.read(from, b, room, Some(at)) {
             Ok(0) => break Ok(at),
-            Ok(n) => match s.write(to, b, n, Some(at)) { Ok(m) if m == n => at += n, Ok(_) => break Err(NO_SPACE), Err(e) => break Err(e) },
+            Ok(n) => match s.write_apart(to, b, n, at) { Ok(m) if m == n => at += n, Ok(_) => break Err(NO_SPACE), Err(e) => break Err(e) },
             Err(e) => break Err(e),
         }
     };

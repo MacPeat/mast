@@ -253,6 +253,19 @@ def setters(clang):
     return '// Made by tools/signatures.py of signatures/calls.s and calls32.s.\n' + ''.join(lines)
 
 
+def beginnings(code):
+    """What each quick function of guest.s begins with, for mast_ec_library in host/ec.c, which knows by that whether an export is as Mast made it.
+    The others begin like any stub."""
+    none = Function('', 'none', 'void', [])
+    none.id = 0
+    # The number is behind these 8 bytes.
+    plain = stub(none)[:8]
+    first = {name[:-6]: (body + plain)[:8] for name, body in code.items() if name.endswith('@quick')}
+    rows = ['    { "%s", 0x%016Xull },\n' % (name, struct.unpack('<Q', first[name])[0]) for name in sorted(first, key=str.encode)]
+    return ('// Made by tools/signatures.py of signatures/guest.s.\n#define QUICK_NONE 0x%016Xull\n' % struct.unpack('<Q', plain)[0]
+            + 'typedef struct { const char *name; unsigned long long first; } Begins;\nstatic const Begins quick_begin[] = {\n%s};\n' % ''.join(rows))
+
+
 def trimmed(code, target):
     """Without the `nop`s that stand before the next function."""
     if target != 'aarch64':
@@ -627,7 +640,11 @@ def real(f):
 
 # What Q_ALLOCATE and the numbers after it in runtime/src/heap.rt are.
 HEAP = {'rtl_RtlAllocateHeap': 4, 'rtl_RtlFreeHeap': 5, 'rtl_RtlReAllocateHeap': 6, 'rtl_RtlSizeHeap': 7,
-        'crt_malloc': 8, 'crt_free': 9, 'crt_calloc': 10, 'crt_realloc': 11}
+        'crt_malloc': 8, 'crt_free': 9, 'crt_calloc': 10, 'crt_realloc': 11,
+        # And in runtime/src/k_base.rt.
+        'k_base_VirtualAlloc': 12, 'k_base_VirtualFree': 13, 'k_base_VirtualProtect': 14, 'k_base_VirtualQuery': 15,
+        # And of `heap` in runtime/src/dispatch.rt, which need no lock at all.
+        'k_base_Sleep': 20, 'k_base_GetCurrentProcessorNumber': 21}
 
 
 def assembly(functions):
@@ -644,7 +661,7 @@ def assembly(functions):
             out.append('    .quad _mast_thunk_missing, 0x%X, Ln%d, 0x%X\n' % (result, f.id, 1 << 63 if error is None else error))
         else:
             # Which of those go without the runtime's lock, see `Lfree` in host/dispatch.s: the Mac's functions of one or two
-            # real numbers, double or single, SwitchToThread, and those of the heaps, see `quick` in runtime/src/heap.rt. No error of a missing
+            # real numbers, double or single, SwitchToThread, and those of the heaps and of memory, see HEAP. No error of a missing
             # function looks like it.
             free = 1 if f.kinds in ('Hd_d', 'Hdd_d') else 2 if f.kinds in ('Hf_f', 'Hff_f') else 3 if f.name == 'SwitchToThread' else HEAP.get(f.key, 0)
             out.append('    .quad _mast_thunk_%s, _%s, Ln%d, 0x%X\n' % (f.kinds, f.host or 'mast_' + f.key, f.id, free and 1 << 62 | free))
@@ -803,6 +820,7 @@ def build(clang):
     sources(functions, owned, messages)
     write(os.path.join(BUILD, 'prototypes.h'), header(libraries))
     write(os.path.join(BUILD, 'calls.h'), setters(clang))
+    write(os.path.join(BUILD, 'quick.h'), beginnings(code))
     rows = []
     for library in libraries.values():
         for name, row in sorted(library.exports.items()):

@@ -428,10 +428,12 @@ ret
 
 A call such as `GetSystemMetrics` takes 21 ns in all, `SetEvent` 24.
 
-The lock goes to whoever asks first, which is fast, and a thread that has waited a millisecond for it goes before all who come later
-(`host/lock.c`). Without that a thread that calls without a pause keeps the others out: `SetEvent` and `WaitForSingleObject` took up to 5 seconds
-beside four threads that changed the protection of memory, and take a millisecond or two. What waits for a drive or a pipe, flushes, and reads and writes much
-gives the lock back meanwhile. `tests/threads/fair.c` checks both.
+The lock goes to whoever asks first, as long as it is taken less than all the time. When threads call without a pause, one goes on for up to
+50 microseconds while the others leave the lock's memory alone, and then the next has its turn: all but the first two of the queue sleep
+(`host/lock.c`). So 12 threads together make about as many calls as one, 28 million `VirtualQuery` a second, with two or three processors busy,
+where they made a quarter with all of them. A thread that calls now and then may go in between, and waits for a microsecond or two. One that waits
+long lends its priority to the holder. What waits for a drive or a pipe, flushes, and reads and writes much
+gives the lock back meanwhile. `tests/threads/fair.c` and `turns.c` check this.
 
 ### Thunks
 
@@ -647,8 +649,16 @@ arm64 build, together with x86-64 ones in the same process. To the program it is
   and Mast passes it on with the function's types, as for an x86-64 program. Programs of other kinds never use the switch.
 - **Code that a program makes** is ARM64 code in memory of `VirtualAlloc2` with `MEM_EXTENDED_PARAMETER_EC_CODE`, and x86-64 code
   in any other. A program without ARM64EC code of its own can't ask for such memory. `RtlIsEcCode` tells the two apart.
-- **Cost**, on an M6: a call of a function of Windows takes 35 ns instead of 20, one from ARM64EC code to an x86-64 DLL about 45,
-  and one that goes to the Mac's side, such as Direct3D's, about 70 instead of 25.
+- **Cost**, on an M6, beside what the same call costs an x86-64 program: a function of Windows that needs no lock takes 24 ns instead of 20, and
+  one from ARM64EC code to an x86-64 DLL 35 instead of 2. The recording of a Direct3D 12 command list, such as a draw or a viewport, takes
+  24 instead of 22, and any other call of the Mac's side 47 instead of 21, as macOS takes 22 for its switch there and back. Mast knows
+  its own functions and a bridge's by their stubs, and calls them without a way through translated code. Where a program put a hook,
+  and in a trace, each call goes the long way.
+- **Small functions that programs call all the time** need no crossing: ids, the last error, TLS slots, clocks, SRW locks, critical sections,
+  `InitOnceExecuteOnce`, events, semaphores and mutexes that nobody waits for, the heap, fiber-local values, the time of day, variables of the
+  environment, ASCII in other code pages, and the C runtime's strings, characters and rounding have an ARM64 version beside the x86-64 one, and
+  take 2 to 12 ns, or a little more for text. The first eight bytes of the export are compared at each call, so a hook that a program writes there, at any time, is
+  still run.
 
 **What isn't there**
 
@@ -662,7 +672,7 @@ arm64 build, together with x86-64 ones in the same process. To the program it is
   that Mast hasn't met yet can't be used, and thread-local data can't either. The same goes for a thread
   on which a framework runs code that it made itself. The program's own threads and all others have no such limit.
 
-Code: `runtime/src/ec.rt`, `host/ec.c`, `host/ec.s`, `host/ec.h`. Tests: `tests/arm/ec`, and `KIND=arm64ec tests/arm/suites.sh` for the suites of x86-64 programs. Tests of `threads` that are
+Code: `runtime/src/ec.rt`, `host/ec.c`, `host/ec.s`, `host/ec.h`, and `host/ec-quick.h` with the rules for the small functions, which are in `host/ec-quick.s`. Tests: `tests/arm/ec`, and `KIND=arm64ec tests/arm/suites.sh` for the suites of x86-64 programs. Tests of `threads` that are
 written in x86-64's own instructions, or are about the cache of translated code, are left out there.
 
 ---

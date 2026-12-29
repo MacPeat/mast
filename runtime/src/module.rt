@@ -467,7 +467,7 @@ fn enter<S: Sys>(s: &S, at: Wide, native: bool) -> Result<u64, u64> {
     // Its import and its entry point are for loaders that don't know .NET, and in the way of a process of the other kind.
     if il { poke(m + STATE, peek(m + STATE) | ONLY_IL); poke(m + ENTRY, 0); }
     // One of Mast's own, also when it is named by its whole path.
-    if own { poke(m + STATE, peek(m + STATE) | SYSTEM); }
+    if own { poke(m + STATE, peek(m + STATE) | SYSTEM); if s.mixed() { s.ec_library(peek(m + BASE)); } }
     Ok(m)
 }
 
