@@ -339,6 +339,9 @@ pub fn pause<S: Sys>(s: &S, limit: u64, alertable: bool) -> Answer {
     if limit == 0 && !(alertable && s.t(APCS) != 0) { s.give_way(); }
     let end = deadline(s, limit);
     loop {
+        // Who suspended it meanwhile has read its registers, and may put them back: over those of an APC that it began since, which would
+        // be lost.
+        if s.t(SUSPENDED) != 0 { crate::threads::hold(s); }
         // A timer's APC for this thread comes in its wait.
         if alertable { crate::timer::fire(s); }
         if alertable && s.t(APCS) != 0 { run_apcs(s)?; return Ok(USER_APC); }

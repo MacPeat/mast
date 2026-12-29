@@ -329,7 +329,8 @@ pub fn prioritize<S: Sys>(s: &S, o: u64, level: u64) {
     if t == 0 { return; }
     if t == s.thread() { s.set_priority(level); } else { poke(t + PRIORITY_WANTED, (level & 0xFFFFFFFF) | 1 << 32); ask(s, t); }
 }
-fn hold<S: Sys>(s: &S) {
+/// Waits for as long as this thread is suspended.
+pub fn hold<S: Sys>(s: &S) {
     loop {
         check_end(s);
         if s.t(SUSPENDED) == 0 { return; }
