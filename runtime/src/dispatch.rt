@@ -26,14 +26,24 @@ pub fn finish(s: &Mac, mark: u64, r: Answer) -> u64 {
         },
         Err(Fault::Access(at, kind)) => {
             // The program sees it as a fault in the stub. If it was the next page of the stack, the stub's
-            // `syscall` runs again: rax gets the number back that it had.
+            // `syscall` runs again: rax gets the number back that it had. So it does if a handler of the program's puts the
+            // memory there and goes on, as those do that watch what is written.
+            let there = before_call(s);
+            if there { once_more(s); s.set_t(RAX, s.t(EXPORT)); }
             exception::access(s, at, kind);
-            once_more(s);
+            if !there { once_more(s); }
             s.t(EXPORT)
         }
     }
 }
 
+/// Whether x86-64 code stands behind the `mov eax, number` and `syscall` of this very call, so that it can be made again. After a callback
+/// the number is another one, and the registers are too.
+fn before_call(s: &Mac) -> bool {
+    if s.arm() || s.narrow() { return false; }
+    let pc = s.t(RIP);
+    match (s.r32(pc - 6), s.r16(pc - 2), s.r8(pc - 7)) { (Ok(number), Ok(call), Ok(load)) => number == s.t(EXPORT) && call == 0x050F && load == 0xB8, _ => false }
+}
 /// The stub's call is made again.
 fn once_more(s: &Mac) { if s.arm() { crate::arm::again(s); } else { s.set_t(RIP, s.t(RIP) - 2); } }
 
