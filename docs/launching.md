@@ -150,6 +150,8 @@ game**: no setting is needed. These names are taken from the game's folder:
   know.
 - An engine of your own that is set to come before the game's DLLs also comes before a mod's.
 - To choose otherwise for one game, give the DLL an override in the game's settings in Mast's app.
+- An override of a mod's DLL, `n` or `n,b`, still leaves it Mast's own by the path in `C:\Windows\System32`. The DLLs that Windows
+  itself is made of, such as `kernelbase` and `ntdll`, take none: no program works without Mast's.
 
 Tests: `tests/launching/run.sh` for the apps, and `tests/processes/mods.sh` for the DLLs, with a stand-in for a mod
 loader. ReShade's own setup was tried by hand: it finds the game, installs, and its menu opens in the game.

@@ -1918,7 +1918,8 @@ mast trace --only 'Create*,Reg*' FOLDER program.exe
 ```
 
 Each process of the program writes its calls to Windows into a file of its own there, `game.exe-1234.txt`. A list makes it bearable
-for a game: a trace of everything is large and slow. `MAST_TRACE_FILES` with `MAST_TRACE` does the same for programs that another app starts.
+for a game: a trace of everything is large and slow. `MAST_TRACE_FILES` with `MAST_TRACE` does the same for programs that another app starts. A process's file keeps
+its beginning and end once it is longer than 128 MB, or `MAST_LOG_MOST` in MB; 0 is no limit. `tests/processes/logs.sh`.
 
 The app's page **Logs** does it for the next game that starts, by [three lines in the choices](../app/CORE.md#the-next-game). The core then sets `MAST_WATCH`, which also sends what each process says on
 standard error into its file and names the file after the program, and `MAST_TRACE=-` writes errors, failed DLLs, exceptions, debugging text and exit codes, and no calls.

@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # tests/processes/mods.sh: a mod's DLL with the name of one of Windows' beside a game is the one the game gets, with nothing set, and it
-# reaches Mast's own. A copy of Windows' file beside the game isn't taken, nor is a DLL for the other kind of process.
+# reaches Mast's own. A copy of Windows' file beside the game isn't taken, nor is a DLL for the other kind of process. With each order that a
+# person can choose for it, the mod's DLL still reaches Mast's own and not itself, and Mast's makes its objects.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 out=${OUT:-$PWD/build/tests/mods}
@@ -35,6 +36,18 @@ mod: CreateDXGIFactory1
 factory 00000000 made
 version of kernel32 read
 drive type 3, the mod was asked 1 times"
+  usual=$got
   if [ "$got" = "$want" ]; then echo "mods, $bits bits: a mod's DLLs beside the game are taken, and reach Mast's"; else echo "mods, $bits bits:"; diff <(echo "$want") <(echo "$got"); tail -3 "$out/errors"; bad=1; fi
+  # The orders count for a program that another starts.
+  $machine-w64-mingw32-gcc -O2 -static tests/processes/options.c -o "$out/start.exe" || exit 1; out=$(realpath "$out")
+  for order in n n,b b b,n; do
+    printf 'choices 1\nlibrary %s\n\ngame\noverride dxgi=%s\noverride version=%s\noverride d3d11=%s\n' "$out" $order $order $order > "$out/choices.conf"
+    got=$(cd "$out" && MAST_CHOICES="$out/choices.conf" perl -e 'alarm 60; exec @ARGV' "$mast" run start.exe start 'D:\'$bits'\game.exe' 2> "$out/errors" | tr -d '\r')
+    case $order in
+      n*) want=$usual ;;
+      *) want=$(printf '%s\n' "dxgi.dll Mast's" "version.dll Mast's" "winmm.dll Mast's" "xinput1_3.dll Mast's" "factory 00000000 made" "version of kernel32 read" "drive type 3, the mod was asked -1 times") ;;
+    esac
+    if [ "$got" = "$want" ]; then echo "mods, $bits bits, override $order: works"; else echo "mods, $bits bits, override $order:"; diff <(echo "$want") <(echo "$got") | head -20; tail -3 "$out/errors"; bad=1; fi
+  done
 done
 exit $bad

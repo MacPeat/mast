@@ -28,9 +28,12 @@ The page **Logs** in Mast's app does this without Terminal:
    | --- | --- |
    | Only errors | What went wrong, DLLs that are missing, and how each program ended. The game keeps its speed |
    | The important ones | Also DLLs, files, windows, graphics and other programs that it opens. Good for a game that doesn't start |
-   | All of them | Everything that the game asks of Windows. It gets very slow, and the files very large |
+   | All of them | Everything that the game asks of Windows. It gets very slow |
 
    There is a switch for a detailed log of the graphics engine too.
+
+   The files can't fill your disk. Each program's stays at about 128 MB: its beginning and its end are kept, and a line says how much is
+   left out between them. Once the folder of a run has 1 GB, no new files are added.
 2. **Look.** The page lists what was written, with crash reports and the engines' logs, and opens each file.
 3. **Make a report.** Choose the program, say what happened, and press the button. It is one zip file with what is needed to find a mistake. Add it to your [issue](https://github.com/metalsharp/mast/issues/new/choose).
 
