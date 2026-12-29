@@ -875,7 +875,8 @@ void mast_log_display(const char *format, ...) {
         }
         state = file ? 1 : 2;
     }
-    if (file) {
+    // Up to 64 MB: a game that changes its window without end mustn't fill the disk.
+    if (file && ftello(file) < 64 << 20) {
         struct timespec now;
         struct tm local;
         clock_gettime(CLOCK_REALTIME, &now);

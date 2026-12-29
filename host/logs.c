@@ -5,6 +5,9 @@
 // for each process in that folder. A program that stops with an exception nothing took leaves a report, which runtime/src/crash.rt
 // writes the most of, in ~/Library/Logs/Mast. MAST_LOGS names another folder, and `none` turns reports off. They stay on the Mac:
 // nothing sends them, and the user's folder and name aren't in them.
+//
+// A program that fails the same way again and again writes gigabytes in minutes. So of a process's file its beginning and its end
+// stay once it is too long, and a folder of logs that is full takes no more files.
 
 #include <dirent.h>
 #include <errno.h>
@@ -26,6 +29,9 @@
 extern char bridge_unknown[1024];
 
 static int log_fd = 2;
+// The same file without O_APPEND, to shorten it, and its folder.
+static _Atomic int whole_fd = -1;
+static int folder_fd = -1;
 static pthread_once_t log_once = PTHREAD_ONCE_INIT;
 
 // The program's name, from the arguments of mast-host: container, resources, program.
@@ -41,6 +47,85 @@ static void folders(char *path) {
     mkdir(path, 0755);
 }
 
+// The most of one file of a log, in bytes, or 0 for no limit: 128 MB, or what MAST_LOG_MOST says in MB.
+static off_t most(void) {
+    const char *given = getenv("MAST_LOG_MOST");
+    long n = given && *given ? strtol(given, NULL, 10) : 128;
+    return n > 0 && n < 1 << 20 ? (off_t)n << 20 : 0;
+}
+// What the logs in a folder take on the disk: `PROGRAM-ID.txt` and the engines'. A folder can have a person's own files too.
+static off_t taken(int folder, void (*each)(int folder, const char *name, const struct stat *s)) {
+    off_t all = 0;
+    int f = openat(folder, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    DIR *d = f < 0 ? NULL : fdopendir(f);
+    if (!d) { if (f >= 0) close(f); return 0; }
+    struct dirent *e;
+    struct stat s;
+    while ((e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        const char *end = l > 4 ? e->d_name + l - 4 : "";
+        if (strcmp(end, ".log") && (strcmp(end, ".txt") || end[-1] < '0' || end[-1] > '9')) continue;
+        if (fstatat(folder, e->d_name, &s, AT_SYMLINK_NOFOLLOW) || !S_ISREG(s.st_mode)) continue;
+        all += s.st_blocks * 512;
+        if (each) each(folder, e->d_name, &s);
+    }
+    closedir(d);
+    return all;
+}
+// The place after the first line's end from `at` on, or `at` when none is near.
+static off_t line_after(int fd, off_t at) {
+    char b[4096];
+    ssize_t n = pread(fd, b, sizeof b, at);
+    char *end = n > 0 ? memchr(b, '\n', (size_t)n) : NULL;
+    return end ? at + (end - b) + 1 : at;
+}
+// Takes the middle out of this process's file: the first quarter of the most stays, and three eighths at the end. Threads that write
+// meanwhile aren't stopped, as they can be in a handler of a signal: a few of their lines can be lost.
+static void shorten(off_t limit) {
+    static off_t start, left_out;
+    static char part[1 << 20];
+    char mark[120];
+    struct stat s;
+    int fd = whole_fd;
+    if (fstat(fd, &s) || s.st_size <= limit) return;
+    int first = !start;
+    if (first) start = line_after(fd, limit / 4);
+    const int width = 100;
+    off_t from = line_after(fd, s.st_size - limit / 8 * 3), to = start + width;
+    left_out += from - start - (first ? 0 : width);
+    char said[100];
+    snprintf(said, sizeof said, "mast: %lld bytes are left out here, for the log was too long", (long long)left_out);
+    snprintf(mark, sizeof mark, "%-*s\n", width - 1, said);
+    if (pwrite(fd, mark, (size_t)width, start) != width) return;
+    ssize_t r;
+    while ((r = pread(fd, part, sizeof part, from)) > 0) { if (pwrite(fd, part, (size_t)r, to) != r) break; from += r; to += r; }
+    ftruncate(fd, to);
+}
+// The engines keep their place in the files that they write themselves, so those can't become shorter. The disk gets the middle back.
+static void hollow(int folder, const char *name, const struct stat *s) {
+    size_t l = strlen(name);
+    off_t limit = most();
+    if (l < 4 || strcmp(name + l - 4, ".log") || s->st_blocks * 512 <= limit) return;
+    int fd = openat(folder, name, O_WRONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return;
+    off_t from = limit / 4 / 16384 * 16384, to = (s->st_size - limit / 8 * 3) / 16384 * 16384;
+    struct fpunchhole hole = { .fp_offset = from, .fp_length = to - from };
+    if (to > from) fcntl(fd, F_PUNCHHOLE, &hole);
+    close(fd);
+}
+static void *keep_short(void *unused) {
+    (void)unused;
+    pthread_setname_np("mast log");
+    off_t limit = most();
+    for (unsigned i = 0;; i++) {
+        usleep(250000);
+        if (whole_fd < 0) continue;
+        shorten(limit);
+        if (i % 8 == 0 && getenv("MAST_WATCH")) taken(folder_fd, hollow);
+    }
+    return NULL;
+}
+
 static void open_log(void) {
     const char *folder = getenv("MAST_TRACE_FILES");
     if (!folder || !*folder) return;
@@ -51,14 +136,29 @@ static void open_log(void) {
     if (watch && game && *game) { snprintf(name, sizeof name, "%s", strrchr(game, '/') ? strrchr(game, '/') + 1 : game); }
     if (watch && *folder == '/') { snprintf(path, sizeof path, "%s", folder); folders(path); }
     snprintf(path, sizeof path, "%s/%s-%d.txt", folder, name, getpid());
+    int in = open(folder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    // A program that starts itself again and again makes a file each time. What it says then goes nowhere, for standard error can be
+    // the file of the process that started it.
+    if (most() && in >= 0 && taken(in, NULL) > 8 * most()) {
+        dprintf(2, "mast: the logs in %s are full, so this program's isn't kept\n", folder);
+        snprintf(path, sizeof path, "/dev/null");
+    }
     int fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
-    if (fd < 0) return;
+    if (fd < 0) { if (in >= 0) close(in); return; }
     log_fd = fd;
+    folder_fd = in;
+    if (strcmp(path, "/dev/null")) whole_fd = open(path, O_RDWR | O_CLOEXEC);
     // What the engines and macOS say goes to standard error, where nobody sees a game's that Steam started.
     if (watch) dup2(fd, 2);
 }
 // For a game that a person wants to know more of, see `watched` in runtime/src/choices.rt: from its start on.
-__attribute__((constructor)) static void watch(void) { if (getenv("MAST_WATCH")) pthread_once(&log_once, open_log); }
+// The thread that keeps the file short starts here, since the first line can come from a handler of a signal.
+__attribute__((constructor)) static void watch(void) {
+    if (getenv("MAST_WATCH")) pthread_once(&log_once, open_log);
+    const char *folder = getenv("MAST_TRACE_FILES");
+    pthread_t t;
+    if (folder && *folder && most() && !pthread_create(&t, NULL, keep_short, NULL)) pthread_detach(t);
+}
 // One line of Mast's.
 int64_t mast_log(const void *at, int64_t size) {
     pthread_once(&log_once, open_log);
