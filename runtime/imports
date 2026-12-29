@@ -296,6 +296,7 @@ mast_ec_start runtime::host::mast_ec_start i>i
 mast_ec_helper runtime::host::mast_ec_helper i>i
 mast_ec_put_thunk runtime::host::mast_ec_put_thunk i>i
 mast_ec_library runtime::host::mast_ec_library i>i
+mast_ec_breaks runtime::host::mast_ec_breaks ii>i
 mast_ec_code runtime::host::mast_ec_code ii>i
 mast_ec_data runtime::host::mast_ec_data ii>i
 mast_taped runtime::host::mast_taped >i

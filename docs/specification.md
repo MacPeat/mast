@@ -658,7 +658,8 @@ arm64 build, together with x86-64 ones in the same process. To the program it is
   `InitOnceExecuteOnce`, events, semaphores and mutexes that nobody waits for, the heap, fiber-local values, the time of day, variables of the
   environment, ASCII in other code pages, and the C runtime's strings, characters and rounding have an ARM64 version beside the x86-64 one, and
   take 2 to 12 ns, or a little more for text. The first eight bytes of the export are compared at each call, so a hook that a program writes there, at any time, is
-  still run.
+  still run. A function with a breakpoint in any thread's debug registers goes the long way, and so does a copy over x86-64 code that was translated,
+  as that has to be forgotten.
 
 **What isn't there**
 
