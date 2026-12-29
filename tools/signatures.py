@@ -331,11 +331,48 @@ def version_resource(library):
     info = block('VS_VERSION_INFO', fixed, padded([
         block('StringFileInfo', b'', block('040904B0', b'', strings, True), True),
         block('VarFileInfo', b'', block('Translation', struct.pack('<HH', 0x409, 1200)), True)]))
-    # Three folders of one entry each: type 16, name 1, language 0x409.
-    tree = b''
-    for level, number in enumerate((16, 1, 0x409)):
-        tree += struct.pack('<IIHHHHII', 0, 0, 0, 0, 0, 1, number, 24 * (level + 1) | (0x80000000 if level < 2 else 0))
-    return lambda rva: tree + struct.pack('<IIII', rva + 88, len(info), 0, 0) + info
+    messages = message_table(library)
+    data = ([(11, messages)] if messages else []) + [(16, info)]
+    # The folder of the types, and for each a folder for its name, 1, and one for its language, 0x409; then where each one's data is.
+    tree = struct.pack('<IIHHHH', 0, 0, 0, 0, 0, len(data))
+    folders = len(tree) + 8 * len(data)
+    entries = folders + 48 * len(data)
+    for i, (number, _) in enumerate(data):
+        tree += struct.pack('<II', number, 0x80000000 | folders + 48 * i)
+    for i in range(len(data)):
+        tree += struct.pack('<IIHHHHII', 0, 0, 0, 0, 0, 1, 1, 0x80000000 | folders + 48 * i + 24)
+        tree += struct.pack('<IIHHHHII', 0, 0, 0, 0, 0, 1, 0x409, entries + 16 * i)
+    places, body, at = [], b'', entries + 16 * len(data)
+    for _, content in data:
+        places.append((at + len(body), len(content)))
+        body += content + b'\0' * (-len(content) % 8)
+    return lambda rva: tree + b''.join(struct.pack('<IIII', rva + place, size, 0, 0) for place, size in places) + body
+
+
+def message_table(library):
+    """An RT_MESSAGETABLE of signatures/NAME.messages, if the DLL has one: each line a number, its name and the text."""
+    path = os.path.join(ROOT, 'signatures', library.name.replace('.dll', '.messages'))
+    if not os.path.exists(path):
+        return b''
+    texts = {}
+    for line in open(path):
+        if not line.startswith('#'):
+            number, _, text = line.rstrip('\n').split(' ', 2)
+            texts[int(number, 16)] = text
+    # Blocks of numbers that follow each other.
+    blocks = []
+    for number in sorted(texts):
+        if not blocks or blocks[-1][-1] + 1 != number:
+            blocks.append([])
+        blocks[-1].append(number)
+    head, body = struct.pack('<I', len(blocks)), b''
+    for block in blocks:
+        head += struct.pack('<III', block[0], block[-1], 4 + 12 * len(blocks) + len(body))
+        for number in block:
+            text = (texts[number] + '\r\n\0').encode('utf-16-le')
+            text += b'\0' * (-len(text) % 4)
+            body += struct.pack('<HH', 4 + len(text), 1) + text
+    return head + body
 
 
 def rooted(library, libraries, seen):

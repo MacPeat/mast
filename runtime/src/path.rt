@@ -28,6 +28,8 @@ pub const PIPE_DEVICE: u64 = 5;
 pub const SOCKET_DEVICE: u64 = 6;
 /// The disk or a volume: see `disk`. The spot's path is the drive's letter, or 0 for the disk.
 pub const DISK_DEVICE: u64 = 7;
+/// A request queue of the HTTP Server API: see `httpapi`.
+pub const HTTP_DEVICE: u64 = 8;
 
 fn slash(unit: u64) -> bool { unit == SLASH || unit == 47 }
 fn letter(unit: u64) -> bool { let c = text::lower(unit); c >= 97 && c <= 122 }

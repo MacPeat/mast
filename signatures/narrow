@@ -2384,3 +2384,45 @@ WofWimEnumFiles i32(wstr,i64,ptr,ptr)
 WofWimSuspendEntry i32(wstr,i64)
 WofWimRemoveEntry i32(wstr,i64)
 WofWimUpdateEntry i32(wstr,i64,wstr)
+
+dll websocket.dll
+WebSocketBeginClientHandshake = shared
+WebSocketBeginServerHandshake = shared
+WebSocketCreateClientHandle = shared
+WebSocketCreateServerHandle = shared
+WebSocketEndClientHandshake = shared
+WebSocketGetAction = shared
+WebSocketReceive = shared
+WebSocketSend = shared
+
+dll httpapi.dll
+HttpAddFragmentToCache = shared
+HttpCreateHttpHandle = shared
+HttpCreateRequestQueue = shared
+HttpPrepareUrl = shared
+HttpDeleteServiceConfiguration = shared
+HttpQueryServiceConfiguration = shared
+HttpReceiveHttpRequest = shared
+HttpSendHttpResponse = shared
+HttpSendResponseEntityBody = shared
+HttpSetServiceConfiguration = shared
+HttpSetUrlGroupProperty = shared
+HttpAddUrlToUrlGroup u32(i64,wstr,i64,u32)
+HttpCancelHttpRequest u32(handle,i64,ptr)
+HttpCloseServerSession u32(i64)
+HttpCloseUrlGroup u32(i64)
+HttpCreateUrlGroup u32(i64,ptr,u32)
+HttpDeclarePush u32(handle,i64,u32,wstr,str,ptr)
+HttpQueryServerSessionProperty u32(i64,u32,ptr,u32,ptr)
+HttpQueryUrlGroupProperty u32(i64,u32,ptr,u32,ptr)
+HttpReceiveClientCertificate u32(handle,i64,u32,ptr,u32,ptr,ptr)
+HttpReceiveHttpRequest u32(handle,i64,u32,ptr,u32,ptr,ptr)
+HttpReceiveRequestEntityBody u32(handle,i64,u32,ptr,u32,ptr,ptr)
+HttpRemoveUrlFromUrlGroup u32(i64,wstr,u32)
+HttpSendHttpResponse u32(handle,i64,u32,ptr,ptr,ptr,ptr,u32,ptr,ptr)
+HttpSendResponseEntityBody u32(handle,i64,u32,u16,ptr,ptr,ptr,u32,ptr,ptr)
+HttpSetRequestProperty u32(handle,i64,u32,ptr,u32,ptr)
+HttpSetServerSessionProperty u32(i64,u32,ptr,u32)
+HttpSetUrlGroupProperty u32(i64,u32,ptr,u32)
+HttpWaitForDisconnect u32(handle,i64,ptr)
+HttpWaitForDisconnectEx u32(handle,i64,u32,ptr)
