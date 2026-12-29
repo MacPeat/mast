@@ -478,7 +478,9 @@ impl Machine for Mac {
     }
     fn id(&self) -> u64 { crate::child::number_of(host::getpid() & 0xFFFFFFFF) }
     fn processors(&self) -> u64 {
-        let (all, wanted) = (system(self, b"hw.logicalcpu") & 0xFFFFFFFF, crate::options::cores(self));
+        // They stay as many, and to ask takes most of a microsecond.
+        if self.p(PROCESSORS) == 0 { self.set_p(PROCESSORS, system(self, b"hw.logicalcpu") & 0xFFFFFFFF); }
+        let (all, wanted) = (self.p(PROCESSORS), crate::options::cores(self));
         if wanted != 0 && wanted < all { wanted } else { all }
     }
     fn tell_processors(&self, count: u64) { host::tell_processors(count); }
