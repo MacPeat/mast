@@ -1270,7 +1270,7 @@ static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Na
 #endif
         }
     // What the function gives in memory, and its address, before the guest's stack can change.
-    uint64_t gives[4], given[4], iid[4], arrays[4], lengths[4], had[4][8];
+    uint64_t gives[4], given[4], iid[4], arrays[4], lengths[4], few[4][8], *had[4];
     const mbi_interface *of[4];
     int count = 0, array_count = 0;
     if (types->after) {
@@ -1300,11 +1300,13 @@ static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Na
     }
     // A function may give fewer objects than there is room for, or none with S_FALSE, which is a success. What the program had there is no
     // object of a bridge's then, and may be nothing at all.
-    for (int i = 0; i < array_count; i++)
-        for (uint64_t k = 0; k < 8; k++) {
+    for (int i = 0; i < array_count; i++) {
+        had[i] = lengths[i] <= 8 ? few[i] : malloc(8 * lengths[i]);
+        for (uint64_t k = 0; had[i] && k < lengths[i]; k++) {
             uint64_t at = arrays[i] + 8 * k;
-            had[i][k] = k < lengths[i] && guests(at) && (page_of(at) & PAGE_READ) ? *(uint64_t *)at : 0;
+            had[i][k] = guests(at) && (page_of(at) & PAGE_READ) ? *(uint64_t *)at : 0;
         }
+    }
     int side = mast_ec_to(EC_OUTSIDE);
 #if defined(__x86_64__)
     if (types->windows) mast_windows_invoke(n->function, registers, room, types->stack); else
@@ -1346,9 +1348,11 @@ static inline __attribute__((always_inline)) uint64_t call_native(uint64_t t, Na
                 for (uint64_t k = 0; arrays[i] && k < lengths[i]; k++) {
                     behind_there(&((uint64_t *)arrays[i])[k]);
                     uint64_t object = ((uint64_t *)arrays[i])[k];
-                    if (k >= 8 || object != had[i][k]) see_object(object, of[i], types->scope);
+                    // The same object may have come once more, or another where it was.
+                    if (!had[i] || object != had[i][k] || is_object(object)) see_object(object, of[i], types->scope);
                 }
         }
+        for (int i = 0; i < array_count; i++) if (had[i] != few[i]) free(had[i]);
     }
     if (locked) mast_runtime_lock();
     if (types->result == 'f') { FIELD(t, XMM0) = (uint32_t)registers[8]; FIELD(t, XMM0 + 8) = 0; }
