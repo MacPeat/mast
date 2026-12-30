@@ -566,7 +566,9 @@ static const Types *types_of(const char *text, const void *const *refs, Scope *s
     t->direct = !t->after && !t->windows && !bridge_narrow && !bridge_arm && strchr("viIlLpzZk", t->result) != NULL;
     for (int i = 0; i < t->count; i++) {
         const Argument *a = &t->a[i];
-        if (a->where || !strchr("iIlLpqzZkSWO{", a->kind) || (a->structure && !(a->ref && a->way == 'i' && a->counted == '*' && a->number < t->count))) t->direct = 0;
+        // A structure of 8 bytes, as Direct3D 12's handles of descriptors are, goes from register to register like a number.
+        int whole = a->kind == 's' && a->size == 8;
+        if (a->where || !(whole || strchr("iIlLpqzZkSWO{", a->kind)) || (a->structure && !(a->ref && a->way == 'i' && a->counted == '*' && a->number < t->count))) t->direct = 0;
     }
     t->next = there ? (Types *)*there : NULL;
     table_put(&known, key, (uint64_t)t);
