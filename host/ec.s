@@ -299,6 +299,17 @@ _mast_ec_again:
     str x17, [x16, #E_FPSR]
 .endm
 
+// FPCR as the MXCSR in the records in x16 has it, to `to`: control_of in ec.c. It changes `from`.
+.macro control to, from
+    ldr \from, [x16, #CPU_MXCSR]
+    lsr \from, \from, #13
+    ubfx \to, \from, #2, #1
+    lsl \to, \to, #24
+    bfi \to, \from, #23, #1
+    lsr \from, \from, #1
+    bfi \to, \from, #22, #1
+.endm
+
 // __os_arm64x_dispatch_call_no_redirect: a thunk calls the x86-64 function at x9, with its arguments in place. The function returns
 // behind the thunk's `blr x16`. __os_arm64x_x64_jump goes to a function at x9 of either kind, whose arguments are
 // where x86-64 has them, and which returns to where x30 says. Both are one: who is called finds the return address on the stack.
@@ -322,7 +333,7 @@ _mast_ec_call:
     add x17, x17, x10
     ldp x11, x12, [x17, #8]
     // What may have changed since: a function that ends all quiet, doors, draws of Direct3D 11 that wait and what is known of its context, a
-    // tape, a trace, a way to round of the program's own, and a run that a jump left.
+    // tape, a trace, and a run that a jump left.
     adrp x6, _quiet_over@PAGE
     ldr w6, [x6, _quiet_over@PAGEOFF]
     adrp x7, _doors_in@PAGE
@@ -340,7 +351,10 @@ _mast_ec_call:
     ldr x7, [x16, #THREAD_PROCESS]
     ldr x7, [x7, #PROCESS_TRACE]
     orr x6, x6, x7
+    // How the program rounds is all that FPCR may say, and the records have to know of it.
+    control x17, x15
     mrs x7, fpcr
+    eor x7, x7, x17
     orr x6, x6, x7
     ldr x7, [x16, #E_ONE]
     orr x6, x6, x7
@@ -393,7 +407,7 @@ _mast_ec_call:
     stp q10, q11, [x16, #(XMM0 + 32 * 5)]
     stp q12, q13, [x16, #(XMM0 + 32 * 6)]
     stp q14, q15, [x16, #(XMM0 + 32 * 7)]
-    str xzr, [x16, #E_FPCR]
+    str x17, [x16, #E_FPCR]
     str x30, [x16, #E_RETURN]
     str xzr, [x16, #THREAD_ARM_HOW]
     // x19 is the thread, x20 the place in the table, x21 the program's stack, and x22 where it goes on. All four are in the records too.
@@ -408,7 +422,11 @@ _mast_ec_call:
     stp x0, x1, [sp]
     stp x2, x3, [sp, #16]
     str x9, [sp, #32]
-    add x10, x19, #THREAD_IN_GUEST
+    // Small numbers may stay flushed to zero, as in a call on Windows: FPCR takes longer to write than all of the rest.
+    tst x17, #0xC00000
+    b.eq 1f
+    msr fpcr, xzr
+1:  add x10, x19, #THREAD_IN_GUEST
     stlr xzr, [x10]
     mov w0, #0
     bl _os_set_custom_x18_abi_enabled
@@ -432,7 +450,13 @@ _mast_ec_call:
     mov x9, #1
     str x9, [x16, #THREAD_IN_GUEST]
     dmb ish
-    ldr x9, [x16, #THREAD_SAFEPOINT]
+    control x12, x9
+    str x12, [x16, #E_FPCR]
+    mrs x9, fpcr
+    cmp x9, x12
+    b.eq 1f
+    msr fpcr, x12
+1:  ldr x9, [x16, #THREAD_SAFEPOINT]
     cbnz x9, _mast_ec_short_entered
     ldp x17, x29, [x16, #RSP]
     ldr x8, [x16, #RAX]
