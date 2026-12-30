@@ -186,9 +186,18 @@ static int wants_name(const char *path, size_t size) {
     struct stat st;
     return snprintf(at, sizeof at, "%.*sMetaEditor64.exe", (int)size, path) < (int)sizeof at && !stat(at, &st) && S_ISREG(st.st_mode);
 }
+// Of a program in a folder that the person added, see host/folders.c, that whole folder. `size` is how much of the path it is, with its slash.
+size_t mast_folder_drive(const char *program, size_t size) { size_t up = wants_name(program, size) ? above(program, size) : 0; return up ? up : size; }
+static size_t added(const char *program) {
+    const char *folder = getenv("MAST_FOLDER");
+    size_t size = folder ? strlen(folder) : 0;
+    return size > 1 && !strncmp(program, folder, size) && program[size] == '/' ? size + 1 : 0;
+}
 static size_t root_of(const char *program) {
     const char *slash = strrchr(program, '/');
     if (!slash) return 0;
+    // In the sandbox never more than that folder.
+    if (added(program)) return alone ? added(program) : mast_folder_drive(program, added(program));
     size_t size = (size_t)(slash - program) + 1, steps = 0;
     if (wants_name(program, size)) { size_t up = above(program, size); return up ? up : size; }
     int binaries = 0;
@@ -225,6 +234,7 @@ int64_t mast_is_loose(const char *program) {
     return !slash || !of_one(program, (size_t)(slash - program) + 1);
 }
 size_t mast_folder_above(const char *path, size_t size) { return above(path, size); }
+size_t mast_folder_of_one(const char *path, size_t size) { return of_one(path, size); }
 
 // At the process's start: 0, or which of the two can't be kept from the program: 1 the network, 2 the files. Above those eight bits is
 // what `root_of` says.

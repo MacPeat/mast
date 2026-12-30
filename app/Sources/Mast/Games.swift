@@ -165,6 +165,7 @@ struct GamesPage: View {
     private var others: some View {
         StateCard(title: L("others.title"), text: L("store.other.text")) {
             Button(L("others.add")) { model.addGame() }.buttonStyle(SkeletonButton(kind: .main))
+            Button(L("gamefolder.add")) { model.addFolder() }.buttonStyle(SkeletonButton()).disabled(!model.canAddFolders)
             Button(L("run.button")) { model.runProgram() }.buttonStyle(SkeletonButton()).disabled(model.framework == nil)
         }
     }

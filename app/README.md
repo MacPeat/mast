@@ -66,6 +66,7 @@ After the opening, which takes under a second and ends at a click or a key, a ne
 | Page | What a person does there |
 | --- | --- |
 | Games | Plays. A tab for each launcher has its games and a button to launch it. Where the launcher is missing, the tab says the next step: get the installer from the store's own page, then open it |
+| Add a game folder | Makes a folder with several programs [one game](../docs/containers.md#a-game-with-several-programs): which ones it has, what Play starts, and their container |
 | A game's page | Plays, and chooses the engine right below. Everything else is in boxes to open, each with a sentence on what is in it and how much was changed. Those for mods and problems come last |
 | Graphics | Chooses the engine for all games, with the same boxes |
 | Your engines, D3DMetal, VR headset | Adds what Mast comes without, step by step. The build for Rosetta 2 shows D3DMetal only if its framework has the bridge to it |
@@ -92,6 +93,7 @@ The programs that run are listed at the bottom of the sidebar. The red button th
 | A Mac app for a game, on its page, and a switch against automatic ones | ● Works with the core's own list |
 | Containers, with sizes, and into the Trash | ● Works. One in which something runs stays |
 | An installer into a container that is there, from the game's page or Storage | ● Works |
+| [Game folders](CORE.md#game-folders) with several programs | ● Work, with `folders 1`: the core's tests read such a file. Found by names and sizes, at most eight levels down and for ten seconds; no program is run and no link followed |
 | MetalVR: its install, its server, SteamVR's set-up, and this app as the headset's home | ◐ [Tried with MetalVR's made-up headset](../docs/vr.md), not with a real one |
 | Several versions of D3DMetal | ● One is in use, the others stay beside it |
 | Pictures of games | ● From Steam's cache on the Mac, else from its public server by the game's number, or the person's own. A game or program without one shows the icon of its `.exe` |
@@ -116,7 +118,7 @@ do. Until then the pages say "Kept, but not used yet", and the drawing on the Gr
 | Folder | What it has |
 | --- | --- |
 | `Sources/MastKit` | Everything that the app does, without a window: Steam's files, preferences, engines, caches, pictures, disk images, updates |
-| `Sources/Mast` | The window. `Model.swift` has its state, `Skeleton.swift` its parts, `Starting.swift` what goes on after a click on Play and what helps when it fails, `Updating.swift` the update as the window sees it, `Theme.swift` its colours, `Emblem.swift` its drawings, `Games.swift`, `GamePage.swift`, `Pages.swift`, `MorePages.swift`, `UpdatesPage.swift` and `HeadsetPage.swift` its pages, `HeadsetPanel.swift` the window in the headset, `Kept.swift` and `OptionRows.swift` the rows for settings and caches |
+| `Sources/Mast` | The window. `Model.swift` has its state, `Skeleton.swift` its parts, `Starting.swift` what goes on after a click on Play and what helps when it fails, `Updating.swift` the update as the window sees it, `Theme.swift` its colours, `Emblem.swift` its drawings, `Games.swift`, `GamePage.swift`, `FolderPage.swift`, `Pages.swift`, `MorePages.swift`, `UpdatesPage.swift` and `HeadsetPage.swift` its pages, `HeadsetPanel.swift` the window in the headset, `Kept.swift` and `OptionRows.swift` the rows for settings and caches |
 | `Resources` | `Info.plist`, and a folder of texts for each language |
 | `Tests` | `MastKitTests` for the first and `MastTests` for texts and colours. All data in them is made up |
 
@@ -133,6 +135,7 @@ In `~/Library/Application Support/Mast`, outside the app, so that an update or a
 | `App/Updates` | A download, and what an update that isn't finished has done so far |
 | `App/place.json` | Where the app and its framework were when all that points to them was last brought up to date |
 | `choices.conf` | The choices, for the core |
+| `folders.conf` | The game folders with several programs, for the core |
 | `Games` | Games that were copied from another app and aren't Steam's |
 | `Engines` | The person's own engines |
 | `D3DMetal` | Apple's framework, its licence and its acknowledgements |

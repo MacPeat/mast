@@ -1821,6 +1821,7 @@ no entitlement for it.
 | `mast_lacks`, `mast_lacks_free`, `mast_lacks_answer`, `mast_lack_install`, `mast_lack_fetch`, `mast_addon_name` | [What a game lacks](launching.md#a-game-that-brings-its-own-installers), and has an installer for or [can get one](launching.md#a-game-that-brings-none) |
 | `mast_app_add`, `mast_apps_update` | [Mac apps](launching.md) for programs and games |
 | `mast_container_for`, `_open`, `_list`, `_id`, `_name`, `_path`, `_grant`, `_delete`, `_free`, `_list_free` | Containers |
+| `mast_folder_container` | The container of a program in [a game folder that was added](containers.md#a-game-with-several-programs) |
 | `mast_capabilities`, `mast_version`, `mast_strerror` | What this Mac and this Mast can do |
 
 `mast_options` has the folder, environment, container, input and output, a view to draw in, and a function that hears of events: ended,

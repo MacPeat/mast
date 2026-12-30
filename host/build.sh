@@ -55,6 +55,7 @@ compile -Wall -Werror -O2 -c host/changes.c -o build/host/changes.o
 compile -Wall -Werror -O2 -I . -c host/readers.c -o build/host/readers.o
 compile -Wall -Werror -Wno-deprecated-declarations -O2 -c host/sockets.c -o build/host/sockets.o
 compile -Wall -Werror -Wno-deprecated-declarations -O2 -c host/confine.c -o build/host/confine.o
+compile -Wall -Werror -O2 -I . -c host/folders.c -o build/host/folders.o
 compile -Wall -Werror -O2 -c host/share.c -o build/host/share.o
 compile -Wall -Werror -O2 -I . -c host/lock.c -o build/host/lock.o
 compile -Wall -Werror -Wno-deprecated-declarations -O2 -I . -c host/tape.c -o build/host/tape.o

@@ -112,7 +112,7 @@ struct Root: View {
 
     @ViewBuilder private var page: some View {
         switch model.section {
-        case .games: if let game = model.openGame { GamePage(game: game).id(game.id) } else { GamesPage() }
+        case .games: if let work = model.folderWork { FolderPage(work: work).id(work.id) } else if let game = model.openGame { GamePage(game: game).id(game.id) } else { GamesPage() }
         case .graphics: GraphicsPage()
         case .engines: EnginesPage()
         case .toolkit: ToolkitPage()
