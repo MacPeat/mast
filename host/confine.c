@@ -66,6 +66,9 @@ static void add(Text *t, const char *s, size_t n) {
     t->at[t->size += n] = 0;
 }
 static void say(Text *t, const char *s) { add(t, s, strlen(s)); }
+static void quoted(Text *t, const char *path) {
+    for (const char *c = path; *c; c++) { if (*c == '"' || *c == '\\') say(t, "\\"); add(t, c, 1); }
+}
 // A folder and all in it, as it really is: the sandbox knows no links. The operation is the one that was denied: the Mac takes a
 // rule about it before one about file-read*, wherever it stands. Not a whole disk's root, nor all users'.
 static void allow(Text *t, const char *path, int writes) {
@@ -73,7 +76,23 @@ static void allow(Text *t, const char *path, int writes) {
     if (!path || !*path || !realpath(path, real)) return;
     if (!strcmp(real, "/") || !strcmp(real, "/Users") || !strcmp(real, "/Volumes")) return;
     say(t, writes ? "(allow file-read-data file-write* (subpath \"" : "(allow file-read-data (subpath \"");
-    for (const char *c = real; *c; c++) { if (*c == '"' || *c == '\\') say(t, "\\"); add(t, c, 1); }
+    quoted(t, real);
+    say(t, "\"))\n");
+}
+// The app that this process runs from, which isn't always in the framework, see host/home.c. AppKit looks into it for whatever it shows,
+// and ends the process if it can't. It is read and never written, wherever it lies: this comes after all that is allowed. It alone, not
+// the others beside it.
+static void own_app(Text *t) {
+    static const char inside[] = "/Contents/MacOS/mast-host";
+    char path[PATH_MAX], real[PATH_MAX];
+    uint32_t size = sizeof path;
+    if (_NSGetExecutablePath(path, &size) || !realpath(path, real)) return;
+    size_t n = strlen(real), end = sizeof inside - 1;
+    if (n < end + 4 || strcmp(real + n - end, inside) || strncmp(real + n - end - 4, ".app", 4)) return;
+    real[n - end] = 0;
+    allow(t, real, 0);
+    say(t, "(deny file-write* (subpath \"");
+    quoted(t, real);
     say(t, "\"))\n");
 }
 static void allow_in_home(Text *t, const char *name, int writes) {
@@ -226,7 +245,7 @@ int64_t mast_confine(const char *container, const char *resources, const char *p
             if (realpath(path, real)) {
                 allow(&t, real, 0);
                 say(&t, "(allow process-exec* (subpath \"");
-                for (const char *c = real; *c; c++) { if (*c == '"' || *c == '\\') say(&t, "\\"); add(&t, c, 1); }
+                quoted(&t, real);
                 say(&t, "\"))\n");
             }
             allow(&t, container, 1);
@@ -244,11 +263,13 @@ int64_t mast_confine(const char *container, const char *resources, const char *p
             // What macOS's own libraries read of the user's.
             const char *read[] = { "Library/Fonts", "Library/Preferences", "Library/Keyboard Layouts", "Library/Input Methods", "Library/ColorSync", "Library/Audio", "Library/Spelling" };
             for (size_t i = 0; i < sizeof read / sizeof *read; i++) allow_in_home(&t, read[i], 0);
-            // The folders and files that whoever started Mast names, as for caches elsewhere.
+            // The folders and files that whoever started Mast names, as for caches elsewhere. Not where the copies of mast-host are: they are
+            // no program's to change.
             for (char **e = environ; *e; e++) {
                 char *value = strchr(*e, '=');
-                if (value && value[1] == '/' && !strncmp(*e, "MAST_", 5) && strncmp(*e, "MAST_GAME_", 10) && strncmp(*e, "MAST_SET_", 9)) allow(&t, value + 1, 1);
+                if (value && value[1] == '/' && !strncmp(*e, "MAST_", 5) && strncmp(*e, "MAST_GAME_", 10) && strncmp(*e, "MAST_SET_", 9) && strncmp(*e, "MAST_HOST_HOME=", 15)) allow(&t, value + 1, 1);
             }
+            own_app(&t);
         }
         char *why = NULL;
         if (sandbox_init(t.at, 0, &why)) { if (why) { if (getenv("MAST_LOG")) fprintf(stderr, "mast: the Mac's sandbox: %s\n", why); sandbox_free_error(why); } }
