@@ -194,6 +194,43 @@ static void alike(int refused) {
 static void alike_passes(void) { alike(0); }
 static void alike_refuses(void) { alike(1); }
 
+// Exports of a loaded DLL that the program leads elsewhere, which may be outside the DLL.
+static DWORD *entry(BYTE *b, const char *name) {
+    IMAGE_EXPORT_DIRECTORY *e = (IMAGE_EXPORT_DIRECTORY *)(b + headers(b)->OptionalHeader.DataDirectory[0].VirtualAddress);
+    for (DWORD i = 0; i < e->NumberOfNames; i++) if (!strcmp((char *)b + ((DWORD *)(b + e->AddressOfNames))[i], name)) return (DWORD *)(b + e->AddressOfFunctions) + ((WORD *)(b + e->AddressOfNameOrdinals))[i];
+    return NULL;
+}
+static void lead(DWORD *place, DWORD to) {
+    DWORD old;
+    VirtualProtect(place, 4, PAGE_READWRITE, &old); *place = to; VirtualProtect(place, 4, old, &old);
+}
+static void outside(void) {
+    BYTE *k = (BYTE *)GetModuleHandleA("kernel32.dll"), *code = NULL;
+    DWORD size = headers(k)->OptionalHeader.SizeOfImage, *place = entry(k, "FreeLibrary"), old, was = *place;
+    void *real = (void *)GetProcAddress((HMODULE)k, "FreeLibrary");
+#ifdef _WIN64
+    for (BYTE *at = (BYTE *)(((ULONG_PTR)k + size + 0xFFFF) & ~(ULONG_PTR)0xFFFF); !code && at < k + 0x7FFF0000; at += 0x10000) code = (BYTE *)VirtualAlloc(at, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+#else
+    // Below it, where the sum goes past 4 GB.
+    (void)size;
+    for (BYTE *at = (BYTE *)0x20000000; !code && at < k; at += 0x10000) code = (BYTE *)VirtualAlloc(at, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+#endif
+    CHECK(code != NULL);
+    jump(code, real);
+    lead(place, (DWORD)(code - k));
+    // It isn't code yet.
+    CHECK(!GetProcAddress((HMODULE)k, "FreeLibrary") && GetLastError() == ERROR_PROC_NOT_FOUND);
+    CHECK(VirtualProtect(code, 4096, PAGE_EXECUTE_READ, &old));
+    CHECK((void *)GetProcAddress((HMODULE)k, "FreeLibrary") == (void *)code);
+    HMODULE m = LoadLibraryA("free.dll");
+    void *(*f)(void) = (void *(*)(void))GetProcAddress(m, "free_f");
+    CHECK(f && f() == (void *)code && ((BOOL (WINAPI *)(HMODULE))f())(m) && !GetModuleHandleA("free.dll"));
+    lead(place, 0xFFFFF000);
+    CHECK(!GetProcAddress((HMODULE)k, "FreeLibrary"));
+    lead(place, was);
+    CHECK((void *)GetProcAddress((HMODULE)k, "FreeLibrary") == real);
+}
+
 // One that puts such functions into a process which it starts, before that has any DLL but the system's: browsers do for their helpers.
 static void helper(void) {
     char line[MAX_PATH + 16];
@@ -237,7 +274,7 @@ static void child(void) {
 #endif
     CHECK(n[ASKS] >= 2 && n[OPENS] == 2 && n[MAKES] == 2 && n[MAPS] == 2 && n[CLOSES] >= 4);
 }
-static const struct { const char *name; void (*run)(void); } parts[] = { { "as-it-is", as_it_is }, { "moved", moved }, { "another", another }, { "again", again }, { "passes", alike_passes }, { "refuses", alike_refuses }, { "helper", helper }, { "child", child } };
+static const struct { const char *name; void (*run)(void); } parts[] = { { "as-it-is", as_it_is }, { "moved", moved }, { "another", another }, { "again", again }, { "passes", alike_passes }, { "refuses", alike_refuses }, { "outside", outside }, { "helper", helper }, { "child", child } };
 int main(int n, char **a) {
     setvbuf(stdout, NULL, _IONBF, 0);
     for (unsigned i = 0; i < sizeof parts / sizeof *parts; i++) if (n > 1 && !strcmp(a[1], parts[i].name)) parts[i].run();

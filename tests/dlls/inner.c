@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The DLLs that are only inside inside.exe: inner.dll, and SECOND, which it needs. It has a variable of each thread, addresses that move
-// with it.
+// with it. FREE makes free.dll, which imports FreeLibrary of kernel32.
 #include <windows.h>
 #ifdef SECOND
 static int up;
 __declspec(dllexport) int second_f(void) { return up; }
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID p) { if (reason == DLL_PROCESS_ATTACH) up = 500; return TRUE; }
+#elif defined FREE
+__declspec(dllexport) void *free_f(void) { return (void *)FreeLibrary; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID p) { return TRUE; }
 #else
 #include "tls.h"
 __declspec(dllimport) int second_f(void);

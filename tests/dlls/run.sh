@@ -39,6 +39,7 @@ for bits in 64 32; do
   # Those that are in no file by their names.
   $gcc $flags -shared "$here/inner.c" -o "$at/inner.box" -L"$at/lib" -lfar -lsecond
   $gcc $flags -shared -DSECOND "$here/inner.c" -o "$at/second.box"
+  $gcc $flags -shared -DFREE "$here/inner.c" -o "$at/free.dll"
   $gcc $flags "$here/inside.c" -o "$at/inside.exe" -L"$at/lib" -lnear
   $gcc $flags "$here/imports.c" -o "$at/imports.exe" -L"$at/lib" -lnear
   # A shader compiler that needs what no C runtime has, in a folder of its own, and one of a version that Mast doesn't have.
@@ -107,5 +108,6 @@ passes: 6 checks, 0 failed
 refuses: 2 checks, 0 failed" "$(start inside.exe passes; start inside.exe refuses)"
   said "functions put there before the program starts" "child: 3 checks, 0 failed
 helper: 10 checks, 0 failed" "$(start inside.exe helper)"
+  said "an export outside its DLL" "outside: 7 checks, 0 failed" "$(start inside.exe outside)"
 done
 [ $failed = 0 ] && echo "dlls: passed" || { echo "dlls: FAILED"; exit 1; }

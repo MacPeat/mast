@@ -1369,7 +1369,7 @@ they needed, and what else gains from it:
   `tests/narrow/patched.c`.
 - **Programs with DLLs inside themselves.** Once a program has put its own code before `NtQueryAttributesFile`, `NtOpenFile`,
   `NtCreateSection` or `NtMapViewOfSection`, the loader finds and maps DLLs through these, `NtClose` and `NtUnmapViewOfSection`, and takes what
-  they map as the module. Mast's own DLLs don't go that way. `patched.rt`,
+  they map as the module. Mast's own DLLs don't go that way. An export may lead to the program's code outside its DLL. `patched.rt`,
   `tests/dlls/inside.c`.
 - **`ReservedForOle` in the thread's block.** Chromium reads a thread's COM apartment there without a call, and stops itself
   if a thread of its pool isn't in the multithreaded one.

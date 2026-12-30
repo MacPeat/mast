@@ -538,7 +538,13 @@ fn function<S: Sys>(s: &S, image: Image, index: u64) -> Result<Export, u64> {
     let d = image.at(s, start, 40)?;
     if index >= peek32(d + 20) { return Err(ENTRYPOINT_NOT_FOUND); }
     let place = image.field(s, peek32(d + 28) + 4 * index)?;
-    if place == 0 || place >= image.size { return Err(ENTRYPOINT_NOT_FOUND); }
+    if place == 0 { return Err(ENTRYPOINT_NOT_FOUND); }
+    if place >= image.size {
+        // A program may lead an export of a loaded DLL to code of its own, which is wherever it got memory: below the DLL too in a 32-bit
+        // program, whose addresses end at 4 GB and begin again. Anything else out there is a mistake in the file.
+        let at = if s.narrow() { (image.base + place) & 0xFFFFFFFF } else { image.base + place };
+        return if at <= vm::HIGHEST && vm::executable(s, at) { Ok(Export::At(at)) } else { Err(ENTRYPOINT_NOT_FOUND) };
+    }
     if place >= start && place < start + size {
         let (at, n) = image.text(s, place)?;
         return Ok(Export::Forward(at, n));
