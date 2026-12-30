@@ -29,6 +29,7 @@ build/mast.framework/Helpers/mast run program.exe arguments   # or: inspect, che
 | `mast debug` | Starts a program for the Mac's `lldb`: see [A debugger for a program](specification.md#a-debugger-for-a-program) |
 | `mast apps` | Lists the Mac's apps of Windows programs, adds one, or brings them up to date: see [Starting programs](launching.md) |
 | `mast containers` | Lists the containers, gives the path of one, or deletes it |
+| `mast folders` | Lists the [game folders](containers.md#a-game-with-several-programs) that were added, or says whether a folder can be one |
 | `mast doctor` | Looks whether this Mac has what Mast needs |
 
 ## How it is built
