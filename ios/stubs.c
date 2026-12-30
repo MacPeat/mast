@@ -40,6 +40,8 @@ int64_t mast_interfaces(struct ifaddrs **list) { return getifaddrs(list); }
 // Whoever starts a program names its container, so its folder says nothing: each is by itself.
 int64_t mast_is_loose(const char *program) { return 1; }
 NO(mast_game_folder)
+// host/folders.c: folders are added in the Mac's app.
+NO(mast_folder_find) NO(mast_folder_fits) NO(mast_folders_tell)
 
 // host/addons.m, for packages that a program lacks, and host/sockets.c's settings of the network.
 NO(mast_dll_at) NO(mast_lacks_say)

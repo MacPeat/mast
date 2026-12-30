@@ -37,4 +37,18 @@ for c in x86_64 i686; do
       --env USERS_HOME="$HOME" --env OTHER_PROCESS=$other "$c.exe") || failed=$((failed + 1))
   done
 done
+# A folder that the person added as one game, see host/folders.c: macOS lets its program read all of it, but not what lies beside it, also
+# not by a link in it, whichever folder the program starts in.
+game=$out/game id=0123456789abcdef0123456789abcdef
+mkdir -p "$game"/{bin,data}
+cp "$out/program/x86_64.exe" "$game/bin/Game.exe"
+cp "$out/granted/granted.txt" "$game/data/"
+ln -s ../secret "$game/link"
+printf 'folders 1\nfolder %s\ncontainer %s\nprogram bin/Game.exe\nwork link\n' "$game" $id > "$out/folders.conf"
+(cd / && "$mast" run "$game/bin/Game.exe" child > /dev/null 2>&1) || true
+printf 'F\t%s\n' "$out/granted" > "$out/containers/$id/.mast.grants"
+for boxed in 0 1; do
+  (cd / && perl -e 'alarm 90; exec { $ARGV[0] } @ARGV' "$mast" run $([ $boxed = 0 ] || echo --sandbox) --env BOXED=$boxed --env SECRET="$game/link/secret.txt" --env GRANTED="$game/data/granted.txt" \
+    --env USERS_HOME="$HOME" --env OTHER_PROCESS=$other "$game/bin/Game.exe") || failed=$((failed + 1))
+done
 [ "$failed" = 0 ] && echo "sandbox: passed" || { echo "sandbox: $failed runs failed"; exit 1; }
