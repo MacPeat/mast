@@ -83,6 +83,11 @@ enum Picture {
         case "slow": model.starting = Starting(name: "ELDEN RING", game: model.game, phase: .slow)
         case "trouble": model.fail(L("run.early", "Frostline", "3"), model.libraries?.flatMap(\.games).first.map { .engine($0.id) })
         case "folds": model.unfolded = ["switches", "settings", "caches", "once"]
+        // A folder with a made-up game's programs, beside the others that were added.
+        case _ where name.hasPrefix("folder"):
+            let drive = model.places.volumes.appending(path: "Games")
+            model.look(into: name.hasSuffix("wide") ? drive : drive.appending(path: "Harbour Tales"))
+            if name.hasSuffix("options") { model.unfolded = ["gamefolder options", "gamefolder others"] }
         case "picker":
             model.picker = PickerRequest(options: model.choices.map { .init(id: $0.id, title: model.name($0), text: model.problem($0) ?? L($0.text), enabled: model.problem($0) == nil) },
                                          selected: "mullion", frame: CGRect(x: 760, y: 330, width: 210, height: 28)) { _ in }
