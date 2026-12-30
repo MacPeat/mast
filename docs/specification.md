@@ -1947,7 +1947,7 @@ from the user's files. With it macOS does too, so that a program that breaks out
 | --- | --- |
 | Its container, its own folder, the folder it was started in | Read and write |
 | Folders that the user granted it before | Read and write, or read alone as they were granted |
-| Mast itself, and the app that the program runs in, which may be [a copy](../host/home.c) in the user's Library | Read alone |
+| Mast itself, and the apps that programs run in, which may be [a copy](../host/home.c) in the user's Library | Read and start, never change |
 | Other files in `/Users`, on other disks, and temporary ones of others | Refused |
 | Writing anywhere else on the Mac | Refused |
 | Starting programs of the Mac's, opening apps and links, signals to other processes, Apple events | Refused |

@@ -24,6 +24,19 @@ static int32_t native_start(const char *path) {
     if (!r) waitpid(p, NULL, 0);
     return r;
 }
+// Another name for a file or folder, which goes back if it could be had.
+static int32_t native_move(const char *from, const char *to) { if (rename(from, to)) return errno; rename(to, from); return 0; }
+// Whether a file can be changed, by its own name or by a second one elsewhere.
+static int32_t native_change(const char *path, const char *second) {
+    int f = open(path, O_WRONLY);
+    if (f >= 0) { close(f); return 0; }
+    if (link(path, second)) return errno;
+    f = open(second, O_WRONLY);
+    int r = f < 0 ? errno : 0;
+    if (f >= 0) close(f);
+    unlink(second);
+    return r;
+}
 static int32_t native_signal(int32_t process) { extern int kill(pid_t, int); return kill(process, 0) ? errno : 0; }
 // The app that this process runs from, if macOS finds its bundle and what is in its Info.plist.
 static int32_t native_app(char *to, int32_t size) {
@@ -69,6 +82,7 @@ static int32_t native_answer(void) { answer(80); return 0; }
 static const mbi_export exports[] = {
     { "NativeRead", native_read, "ip", 0, 0 }, { "NativeWrite", native_write, "ip", 0, 0 }, { "NativeList", native_list, "ip", 0, 0 },
     { "NativeStart", native_start, "ip", 0, 0 }, { "NativeSignal", native_signal, "ii", 0, 0 },
+    { "NativeMove", native_move, "ipp", 0, 0 }, { "NativeChange", native_change, "ipp", 0, 0 },
     { "NativeApp", native_app, "ipi", 0, 0 }, { "NativeLooks", native_looks, "i", 0, 0 }, { "NativeAnswer", native_answer, "i", 0, 0 },
 };
 static const mbi_module modules[] = { { "native.dll", exports, sizeof exports / sizeof *exports, "1.0.0.0" } };

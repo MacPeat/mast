@@ -30,6 +30,8 @@ static int writes(const char *path) {
 }
 #define NATIVE(name, type) __declspec(dllimport) int WINAPI name(type);
 NATIVE(NativeRead, const char *) NATIVE(NativeWrite, const char *) NATIVE(NativeList, const char *) NATIVE(NativeStart, const char *) NATIVE(NativeSignal, int)
+__declspec(dllimport) int WINAPI NativeMove(const char *, const char *);
+__declspec(dllimport) int WINAPI NativeChange(const char *, const char *);
 __declspec(dllimport) int WINAPI NativeApp(char *, int);
 __declspec(dllimport) int WINAPI NativeLooks(void);
 __declspec(dllimport) int WINAPI NativeAnswer(void);
@@ -50,10 +52,12 @@ static void natively(int boxed) {
     CHECK(NativeRead(granted) == 0, "what the user granted: %d", NativeRead(granted));
     CHECK(NativeRead("/System/Library/CoreServices/SystemVersion.plist") == 0, "macOS itself");
 }
-// The app of the Mac's that this process runs from, which AppKit looks into for all it shows. APART says that it is a copy of the
-// framework's, see host/home.c.
+// The app of the Mac's that this process runs from, which AppKit looks into for all it shows, and those beside it, which its children run
+// from. APART says that they are copies of the framework's, see host/home.c: 1 where the program may do nothing else, 2 in a folder that
+// the user granted it. files.sh put files of its own beside them, and a program.
 static void own_app(int boxed, int apart) {
-    char app[1024] = "", path[1100];
+    char app[1024] = "", path[1200], to[1200], granted[1024] = "";
+    GetEnvironmentVariableA("GRANTED", granted, sizeof granted);
     CHECK(NativeApp(app, sizeof app), "the app's bundle");
     sprintf(path, "%s/Contents/Info.plist", app);
     CHECK(NativeRead(path) == 0, "%s: %d", path, NativeRead(path));
@@ -61,11 +65,31 @@ static void own_app(int boxed, int apart) {
     if (!boxed) return;
     sprintf(path, "%s/Contents/new", app);
     CHECK(NativeWrite(path) == 1, "a new file in it: %d", NativeWrite(path));
+    sprintf(path, "%s/Contents/MacOS/mast-host", app);
+    sprintf(to, "%s.second", granted);
+    CHECK(NativeChange(path, to) == 1, "its program changed: %d", NativeChange(path, to));
     if (!apart) return;
     sprintf(path, "%s/../mast-host-game.app/Contents/Info.plist", app);
-    CHECK(NativeRead(path) == 1, "the app beside it: %d", NativeRead(path));
-    sprintf(path, "%s/../new", app);
-    CHECK(NativeWrite(path) == 1, "a new file beside it: %d", NativeWrite(path));
+    CHECK(NativeRead(path) == 0, "the app beside it: %d", NativeRead(path));
+    static const char *const places[] = { "../mast-host-game.app/Contents/new", "../new", "../../new" };
+    for (int i = 0; i < 3; i++) {
+        sprintf(path, "%s/%s", app, places[i]);
+        CHECK(NativeWrite(path) == 1, "%s, a new file: %d", places[i], NativeWrite(path));
+    }
+    // From the app itself to the folder that all copies are in.
+    for (int i = 0; i < 4; i++) {
+        strcpy(path, app);
+        for (int k = 0; k < i; k++) *strrchr(path, '/') = 0;
+        sprintf(to, "%s.moved", granted);
+        CHECK(NativeMove(path, to) == 1, "%s, another name: %d", path, NativeMove(path, to));
+    }
+    sprintf(path, "%s/../other", app);
+    CHECK(NativeStart(path) == 1, "a program that isn't Mast's beside it: %d", NativeStart(path));
+    static const char *const others[] = { "../other", "../../other", "../../../other/other" };
+    for (int i = 0; i < 3 && apart == 1; i++) {
+        sprintf(path, "%s/%s", app, others[i]);
+        CHECK(NativeRead(path) == 1, "%s, a file: %d", others[i], NativeRead(path));
+    }
 }
 int main(int count, char **words) {
     if (count == 2 && !strcmp(words[1], "box")) {
@@ -86,7 +110,7 @@ int main(int count, char **words) {
     GetEnvironmentVariableA("BOXED", how, sizeof how);
     GetEnvironmentVariableA("APART", apart, sizeof apart);
     natively(*how == '1');
-    own_app(*how == '1', *apart == '1');
+    own_app(*how == '1', atoi(apart));
     CHECK(writes("C:\\in the container.txt"), "the container");
     CHECK(writes("D:\\beside the program.txt"), "the program's own folder");
     CHECK(reads("F:\\granted.txt") && writes("F:\\new.txt"), "a folder that the user granted");
@@ -102,8 +126,7 @@ int main(int count, char **words) {
     ReleaseDC(h, dc);
     CHECK(NativeLooks() == 0, "what AppKit shows: %d", NativeLooks());
     DestroyWindow(h);
-    // From a copy it starts no other program yet: the sandbox lets it start what is in the framework, and mast-host isn't started from there.
-    if (!child && *apart != '1') {
+    if (!child) {
         char path[MAX_PATH], line[MAX_PATH + 16];
         STARTUPINFOA si = { sizeof si };
         PROCESS_INFORMATION pi;
