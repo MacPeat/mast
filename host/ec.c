@@ -13,6 +13,7 @@
 #include <pthread.h>
 #include <pthread/introspection.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -556,6 +557,22 @@ static uint64_t swap_if(uint64_t at, unsigned size, uint64_t old, uint64_t new) 
     return old;
 }
 enum { COMMITTED = 32 };       // COMMITTED_PAGE in runtime/src/vm.rt
+// What went back to the Mac last. An access that came before that is made too: what it writes is lost with the memory, and it reads zeros.
+// Any other to memory that isn't there never looked at the table, and is a fault as ever.
+enum { GONE = 1024 };
+static struct { _Atomic uint64_t at, end; } gone[GONE];
+static _Atomic uint32_t gone_next;
+uint64_t mast_ec_gone(uint64_t at, uint64_t size) {
+    unsigned i = atomic_fetch_add(&gone_next, 1) % GONE;
+    atomic_store(&gone[i].end, 0);
+    atomic_store(&gone[i].at, at);
+    atomic_store(&gone[i].end, at + size);
+    return 0;
+}
+static int went(uint64_t page) {
+    for (unsigned i = 0; i < GONE; i++) if (atomic_load(&gone[i].end) > page && atomic_load(&gone[i].at) <= page) return 1;
+    return 0;
+}
 static int raced(ucontext_t *u) {
     uint32_t esr = u->uc_mcontext->__es.__esr;
     uint64_t far = u->uc_mcontext->__es.__far, pc = u->uc_mcontext->__ss.__pc;
@@ -605,16 +622,28 @@ static int raced(ucontext_t *u) {
     else if ((w & 0xFFFFFFE0) == 0xD50B7420) { kind = ZERO; at = (d == 31 ? 0 : x[d]) & ~63ull; bytes = 64; after = base; n = 32; }
     else if ((w & 0xBFFFF000) == 0x0D40C000) { kind = LANES; size = w >> 10 & 3; bytes = 1u << size; }
     else return 0;
-    // It has to be this access, and all of its pages have to be there still.
+    // It has to be this access, and each of its pages has to be there still, or to have been until just now.
     if (far < at || far >= at + bytes || at >> 47) return 0;
     uint64_t from = at & ~0xFFFull, length = ((at + bytes - 1) & ~0xFFFull) - from + 4096;
+    int lost = 0;
     for (uint64_t p = from; p < from + length; p += 4096) {
         const uint8_t *part = ((const uint8_t *const *)mast_ec_pages)[p >> 32];
-        if (!part || !(part[p >> 12 & 0xFFFFF] & COMMITTED) || part[p >> 12 & 0xFFFFF] & PAGE_CLOCKS) return 0;
+        uint8_t is = part ? part[p >> 12 & 0xFFFFF] : 0;
+        if (is & PAGE_CLOCKS || (!(is & COMMITTED) && !went(p))) return 0;
+        lost |= !(is & COMMITTED);
     }
     mach_vm_address_t view = 0;
     vm_prot_t now, most;
-    if (mach_vm_remap(mach_task_self(), &view, length, 0, VM_FLAGS_ANYWHERE, mach_task_self(), from, FALSE, &now, &most, VM_INHERIT_NONE)) return 0;
+    if (!lost) { if (mach_vm_remap(mach_task_self(), &view, length, 0, VM_FLAGS_ANYWHERE, mach_task_self(), from, FALSE, &now, &most, VM_INHERIT_NONE)) return 0; }
+    else {
+        // Zeros where a page is gone, and the others over them.
+        if (mach_vm_allocate(mach_task_self(), &view, length, VM_FLAGS_ANYWHERE)) return 0;
+        for (uint64_t p = from; p < from + length; p += 4096) {
+            const uint8_t *part = ((const uint8_t *const *)mast_ec_pages)[p >> 32];
+            mach_vm_address_t to = view + (p - from);
+            if (part && part[p >> 12 & 0xFFFFF] & COMMITTED) mach_vm_remap(mach_task_self(), &to, 4096, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), p, FALSE, &now, &most, VM_INHERIT_NONE);
+        }
+    }
     // Where a page can't be read either, an atomic instruction is refused as one that reads.
     int writes = esr >> 6 & 1 || kind == ATOMIC || kind == SWAP || kind == SWAPS, done = !mach_vm_protect(mach_task_self(), view, length, FALSE, VM_PROT_READ | (writes ? VM_PROT_WRITE : 0));
     if (done) {
