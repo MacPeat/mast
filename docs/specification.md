@@ -1367,6 +1367,10 @@ they needed, and what else gains from it:
   run and read, as Windows' does for debuggers. `FindResourceExW` and `LoadResource` go through ntdll's `LdrFindResource_U` and
   `LdrAccessResource` once a program has put its own code there: packed programs keep their resources so.
   `tests/narrow/patched.c`.
+- **Programs with DLLs inside themselves.** Once a program has put its own code before `NtQueryAttributesFile`, `NtOpenFile`,
+  `NtCreateSection` or `NtMapViewOfSection`, the loader finds and maps DLLs through these, `NtClose` and `NtUnmapViewOfSection`, and takes what
+  they map as the module. Mast's own DLLs don't go that way. `patched.rt`,
+  `tests/dlls/inside.c`.
 - **`ReservedForOle` in the thread's block.** Chromium reads a thread's COM apartment there without a call, and stops itself
   if a thread of its pool isn't in the multithreaded one.
 - `RtlGetDeviceFamilyInfoEnum`, `LoadString` in kernelbase, `dbgcore.dll`, `SHGetPropertyStoreFromParsingName`, the 32-bit

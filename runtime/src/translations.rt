@@ -184,8 +184,8 @@ fn wanted(s: &Mac) -> bool {
     off == 0 || peek8(off) == 0
 }
 
-/// The modules that are the program's own, not Mast's.
-fn own_module(m: u64) -> bool { peek(m + module::STATE) & module::SYSTEM == 0 }
+/// The modules that are the program's own, not Mast's, and have a file that mast-translate can load.
+fn own_module(m: u64) -> bool { peek(m + module::STATE) & (module::SYSTEM | module::NO_FILE) == 0 }
 
 /// The hash of an image: of its headers and its executable sections as they are at its preferred base, so that it is the same wherever the
 /// image was mapped. The translations move with the image when they load, see `x86_load`. False if it isn't readable.

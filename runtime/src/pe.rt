@@ -421,7 +421,7 @@ impl Image {
 /// Writes the address that the headers at `b`, with their PE header at `at`, say the image is for.
 pub fn base_field(b: u64, at: u64, base: u64) { if peek16(b + at + 24) == 0x20B { poke(b + at + 48, base); } else { poke32(b + at + 52, base); } }
 
-fn relocate<S: Sys>(s: &S, base: u64, h: &Headers) -> Result<(), u64> {
+pub fn relocate<S: Sys>(s: &S, base: u64, h: &Headers) -> Result<(), u64> {
     if h.stripped { return Err(CONFLICTING_ADDRESSES); }
     let image = Image { base, size: h.size };
     let (start, size) = image.directory(s, RELOCATIONS);
