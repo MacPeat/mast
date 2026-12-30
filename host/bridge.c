@@ -2449,7 +2449,8 @@ static void start(void) {
     if (wanted && *wanted) bridge_level = atoi(wanted);
 #if !defined(__x86_64__) && !defined(MAST_IOS)
     struct sigaction act = { .sa_sigaction = on_fault, .sa_flags = SA_SIGINFO | SA_ONSTACK };
-    sigemptyset(&act.sa_mask);
+    // A signal that wants the thread to stop waits until this is over, or it would find Mast's own code where the program's was.
+    sigfillset(&act.sa_mask);
     sigaction(SIGSEGV, &act, NULL);
     sigaction(SIGBUS, &act, NULL);
 #endif
